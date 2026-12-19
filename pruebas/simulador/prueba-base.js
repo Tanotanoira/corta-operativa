@@ -246,6 +246,15 @@ if (tiene('planillaHosp_')) intento('hospitality', () => {
   ok(/No encuentro/.test(B.api(B.links.tano, { op: 'hospSheet', show: 'S999' }).msg), 'show que no existe');
 });
 
+if (tiene('historialStaff_')) intento('historial de freelancers', () => {
+  const h = B.api(B.links.tano, { op: 'historial', nombre: 'Persona Inventada' });
+  ok(h.ok && Array.isArray(h.shows) && h.notas === '', 'Tano ve el historial (' + (h.shows || []).length + ' shows)');
+  ok(B.api(B.links.tano, { op: 'staffNota', nombre: 'Persona Inventada', notas: 'Faltó una vez' }).ok, 'guarda una nota interna');
+  ok(B.api(B.links.tano, { op: 'staffNota', nombre: 'persona inventada', notas: 'Faltó una vez. Puntual.' }).ok && B.tabla('Staff notas (app)').length === 1, 'la misma persona no se duplica');
+  ok(B.api(B.links.tano, { op: 'historial', nombre: 'Persona Inventada' }).notas === 'Faltó una vez. Puntual.', 'la nota vuelve en el historial');
+  ok(!B.api(B.links.tano, { op: 'historial', nombre: ' ' }).ok, 'sin nombre no busca');
+});
+
 if (tiene('opResp_')) intento('responsables y reemplazo', () => {
   const op = (k, x, uid) => r0(B.sync(k, Object.assign({ uid: uid, tipo: 'resp' }, x)));
   const ve = (k, id) => (B.api(k, { op: 'datos' }).datos.fechas || []).some(f => f.id === id);

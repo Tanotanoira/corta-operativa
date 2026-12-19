@@ -226,6 +226,7 @@ function render(suave) {
   else if (S.vista === 'avisos') h += vistaAvisos();
   else if (S.vista === 'liq') h += vistaLiq();
   else if (S.vista === 'conv') h += vistaConv();
+  else if (S.vista === 'ficha') h += vistaFicha();
   else h += vistaFechas();
   pintar(m, h, suave);
 }
@@ -548,6 +549,8 @@ document.addEventListener('click', async e => {
   if (t.dataset.nova) { e.preventDefault(); const p = t.dataset.nova; await opStaff(f, 'agregar', p, '', 'No va'); toast('Marcado: este show no lleva ' + p + '.', () => opStaff(f, 'quitar', p, '', '', { nombre: '', conf: 'No va' })); return; }
   if (t.dataset.guardarStaff) {
     const nom = ($('#nuevoNom').value || '').trim(), conf = $('#nuevoConf').value, gira = $('#nuevoGira') && $('#nuevoGira').checked; if (!nom) { marcarFalta(['#nuevoNom'], 'Poné el nombre.'); return; }
+    const ch = conf !== 'No' ? choquesDe(f, nom) : [];
+    if (ch.length && !confirm('Ya está en ' + ch.map(g => (g.venue || g.id) + ' (' + g.artista + ')').join(' y ') + ' ese día. ¿Lo cargás igual?')) return;
     S.agregando = '';
     await opStaff(f, 'agregar', t.dataset.guardarStaff, nom, conf);
     if (gira && conf !== 'No') await staffGira(f, t.dataset.guardarStaff, nom, conf);
@@ -622,6 +625,7 @@ document.addEventListener('click', async e => {
 
 document.addEventListener('input', e => { if (e.target.id === 'buscar') { S.buscar = e.target.value; render(); } });
 // botón Atrás del celular: vuelve del show a la lista en vez de cerrar la app
+window.addEventListener('popstate', () => { if (S.vista === 'ficha') { S.vista = S.vistaAntes || 'buscar'; S.ficha = null; render(); window.scrollTo(0, 0); return; } });
 window.addEventListener('popstate', () => { if (S.vista === 'show') { guardarBorrador(); S.ed = null; S.vista = S.volverA; S.agregando = ''; S.pen = ''; S.lugEd = S.contEd = ''; render(); window.scrollTo(0, 0); } });
 
 document.addEventListener('change', async e => {
