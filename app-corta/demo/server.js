@@ -46,6 +46,12 @@ const datos = { yo: { nombre: 'Persona Demo', esTano: true }, fechas, giras: { G
     { id: 'S085', gira: 'G0', fecha: dia(-20), artista: 'Luna Ficticia', venue: 'Teatro del Sur', ciudad: 'Bahía Blanca', tipo: 'Gira', cat: 'Luna Ficticia', cobro: 'Cobrado', notas: '', pago: 'Pagado', conta: '' },
     { id: 'S084', gira: 'G0', fecha: dia(-21), artista: 'Luna Ficticia', venue: 'Sala Costa', ciudad: 'Mar del Plata', tipo: 'Gira', cat: 'Luna Ficticia', cobro: 'Sin cobrar', notas: '', pago: 'Pendiente', conta: '' }] } };
 datos.equipo = ['Persona Demo', 'Otra Persona'];
+// Invitados y prensa (en la Base: Invitados.js). Nombres inventados.
+datos.invitados = { S101: [
+  { id: 'I-demo0001', show: 'S101', lista: 'Invitados', nombre: 'Lucía Inventada', acomp: 1, de: 'Banda', medio: '', estado: 'Confirmado', notas: '', quien: 'Persona Demo', rev: 1 },
+  { id: 'I-demo0002', show: 'S101', lista: 'Invitados', nombre: 'Diego Ficticio', acomp: 0, de: 'Venue', medio: '', estado: 'Pendiente', notas: '', quien: 'Persona Demo', rev: 1 },
+  { id: 'I-demo0003', show: 'S101', lista: 'Prensa', nombre: 'Carla Ejemplo', acomp: 1, de: '', medio: 'Radio Inventada', estado: 'Confirmado', notas: 'Fotos en las 3 primeras', quien: 'Persona Demo', rev: 1 }
+] };
 datos.posteos = [
   { id: 'P01', fecha: dia(0), hora: '19:00', cuenta: 'Los Ejemplos', formato: 'Carrusel', copy: 'MAÑANA 🔥 Teatro Demo, CABA.\nÚltimas entradas en la bio.\n#LosEjemplos', colab: '@teatrodemo, @cortaproducciones', resp: 'Persona Demo', estado: 'Programado', show: 'S101', imgs: [], material: '', link: '', notas: '', quien: 'Persona Demo', rev: 1, mini: '' },
   { id: 'P02', fecha: dia(3), hora: '12:30', cuenta: 'Corta Producciones', formato: 'Post', copy: 'Fiesta Inventada vuelve al Galpón Prueba. Anticipadas ya a la venta.', colab: '@fiestainventada', resp: 'Otra Persona', estado: 'Programado', show: 'S103', imgs: [], material: '', link: '', notas: '', quien: 'Otra Persona', rev: 1, mini: '' }];
@@ -157,6 +163,15 @@ function sync(op, yo) {
     return { uid: op.uid, estado: 'ok', adjunto: Object.assign({ show: op.show, i: op.i }, a) };
   }
   if (op.tipo === 'fecha' || op.tipo === 'gira') return altaDemo(op, yo);
+  if (op.tipo === 'invitado') { // mismas reglas que Invitados.js
+    if (uidsHechos[op.uid]) return { uid: op.uid, estado: 'ok', repetido: true };
+    const l = datos.invitados[op.show] = datos.invitados[op.show] || [], x = l.find(y => y.id === op.id);
+    if (op.accion === 'crear') { if (!x) l.push(Object.assign({ id: op.id, show: op.show, acomp: 0, de: '', medio: '', estado: 'Pendiente', notas: '', quien: yo.nombre, rev: 1 }, op.datos)); }
+    else if (!x) { if (op.accion !== 'borrar') return { uid: op.uid, estado: 'error', msg: 'No encuentro a esa persona en la lista' }; }
+    else if (op.accion === 'editar') { if (op.base != null && op.base !== x.rev) return { uid: op.uid, estado: 'conflicto', msg: 'Mientras tanto alguien cambió a ' + x.nombre + ' en la lista.', actual: Object.assign({}, x) }; Object.assign(x, op.cambios); x.rev++; }
+    else if (op.accion === 'borrar') l.splice(l.indexOf(x), 1);
+    uidsHechos[op.uid] = 1; return { uid: op.uid, estado: 'ok' };
+  }
   if (op.tipo === 'posteo' || op.tipo === 'posteoImg') return posteoDemo(op, yo); // en la Base: Posteos.js // altas y bajas (en la Base: Altas.js)
   if (op.tipo === 'gasto') { datos.gastos[0].lista.unshift({ show: op.show, concepto: op.concepto, monto: '$ ' + op.monto, pagado: op.pagado, fecha: op.fecha, foto: '' }); return { uid: op.uid, estado: 'ok' }; }
   const f = fechas.find(x => x.id === op.show), nom = op.accion === 'agregar' ? op.nombre : op.base.nombre, base = f.staff.find(x => x.puesto === op.puesto && x.nombre === nom);
@@ -170,7 +185,7 @@ http.createServer((q, r) => {
   if (u === '/api-demo') {
     let b = ''; q.on('data', c => b += c).on('end', () => {
       const p = JSON.parse(b), yo = quien(p.k); datos.fin.shows.forEach(x => { x.liq = !!yo.esTano; });
-      const x = p.op === 'conta' ? { ok: true, conta: CONTA } : p.op === 'seguro' ? { ok: true, seguro: { url: 'https://example.com/seguro-demo', n: 5, faltan: ['Beto Ejemplo'], ts: new Date().toISOString() } } : p.op === 'datos' ? { ok: true, datos: Object.assign({}, datos, { fechas: fechas.map(f => { const o = Object.assign({}, f, { contactos: contactosDe(f) }); if (!yo.esTano) { delete o.arreglo; delete o.pago; delete o.conta; } return o; }), roles: require('vm').runInContext('CONT.roles', HR), yo: { nombre: yo.nombre, esTano: !!yo.esTano, conta: !!yo.esTano }, hdrs: HR.hdrsApp_(ssFalsa, fechas, datos.giras), pendCfg: HR.pendCfg_(yo), pend: HR.pendApp_(ssFalsa, yo, fechas), lugares: HR.lugaresApp_(ssFalsa, fechas) }) } : p.op === 'sync' ? { ok: true, res: p.ops.map(o => sync(o, yo)) } : { ok: true, equipo: [{ nombre: 'Persona Demo', mail: '', tel: '', link: 'https://example.com/#k=demo' }] };
+      const x = p.op === 'invitadosSheet' ? (() => { const l = (datos.invitados[p.show] || []).filter(y => y.estado !== 'No va'), n = t => l.filter(y => (y.lista === 'Prensa') === t).reduce((a, y) => a + 1 + (+y.acomp || 0), 0); return { ok: true, url: 'https://docs.google.com/spreadsheets/d/demo-invitados-' + p.show + '/edit', invitados: n(false), prensa: n(true) }; })() : p.op === 'conta' ? { ok: true, conta: CONTA } : p.op === 'seguro' ? { ok: true, seguro: { url: 'https://example.com/seguro-demo', n: 5, faltan: ['Beto Ejemplo'], ts: new Date().toISOString() } } : p.op === 'datos' ? { ok: true, datos: Object.assign({}, datos, { fechas: fechas.map(f => { const o = Object.assign({}, f, { contactos: contactosDe(f) }); if (!yo.esTano) { delete o.arreglo; delete o.pago; delete o.conta; } return o; }), roles: require('vm').runInContext('CONT.roles', HR), yo: { nombre: yo.nombre, esTano: !!yo.esTano, conta: !!yo.esTano }, hdrs: HR.hdrsApp_(ssFalsa, fechas, datos.giras), pendCfg: HR.pendCfg_(yo), pend: HR.pendApp_(ssFalsa, yo, fechas), lugares: HR.lugaresApp_(ssFalsa, fechas) }) } : p.op === 'sync' ? { ok: true, res: p.ops.map(o => sync(o, yo)) } : { ok: true, equipo: [{ nombre: 'Persona Demo', mail: '', tel: '', link: 'https://example.com/#k=demo' }] };
       setTimeout(() => { r.setHeader('Content-Type', 'application/json'); r.end(JSON.stringify(x)); }, 300);
     }); return;
   }

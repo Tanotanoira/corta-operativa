@@ -20,6 +20,32 @@ intento('staff: solo lo carga quien está a cargo', () => {
   ok(r2.estado !== 'error' || !/No tenés asignado/.test(r2.msg), 'Ana (Responsable de S01) sí puede: ' + (r2.resumen || r2.msg));
 });
 
+if (tiene('opInvitado_')) intento('invitados y prensa', () => {
+  const nuevo = (k, id, show, d) => r0(B.sync(k, { tipo: 'invitado', accion: 'crear', id: id, show: show, datos: d }));
+  ok(nuevo(B.links.beto, 'I-bbbb0001', 'S01', { lista: 'Invitados', nombre: 'Nadie' }).estado === 'error', 'Beto no carga invitados en un show que no tiene a cargo');
+  ok(nuevo(B.links.ana, 'I-aaaa0001', 'S01', { lista: 'Invitados', nombre: 'Zoe Inventada', acomp: 1, de: 'Banda' }).estado === 'ok', 'Ana carga un invitado');
+  nuevo(B.links.ana, 'I-aaaa0002', 'S01', { lista: 'Invitados', nombre: 'álvaro Inventado' });
+  nuevo(B.links.ana, 'I-aaaa0003', 'S01', { lista: 'Prensa', nombre: 'Mara Ficticia', medio: 'Radio Inventada', acomp: 1 });
+  nuevo(B.links.ana, 'I-aaaa0004', 'S01', { lista: 'Prensa', nombre: 'Bruno Ficticio', medio: 'Diario Inventado', estado: 'No va' });
+  const rep = nuevo(B.links.ana, 'I-aaaa0001', 'S01', { lista: 'Invitados', nombre: 'Zoe Inventada' });
+  ok(rep.estado === 'ok' && B.tabla('Invitados').filter(x => x.ID === 'I-aaaa0001').length === 1, 'si el cambio llega dos veces no se duplica');
+  ok(nuevo(B.links.ana, 'I-aaaa0005', 'S01', { lista: 'Invitados', nombre: '  ' }).estado === 'error', 'sin nombre no se carga');
+  const ed = r0(B.sync(B.links.ana, { tipo: 'invitado', accion: 'editar', id: 'I-aaaa0001', base: 1, cambios: { estado: 'Confirmado', acomp: 2 } }));
+  ok(ed.estado === 'ok' && B.tabla('Invitados').find(x => x.ID === 'I-aaaa0001')['Acompañantes'] == 2, 'se edita (acompañantes y estado)');
+  ok(r0(B.sync(B.links.ana, { tipo: 'invitado', accion: 'editar', id: 'I-aaaa0001', base: 1, cambios: { acomp: 0 } })).estado === 'conflicto', 'editar con versión vieja da conflicto');
+  const d = B.api(B.links.ana, { op: 'datos' }), db = B.api(B.links.beto, { op: 'datos' });
+  ok((d.datos.invitados.S01 || []).length === 4 && !(db.datos.invitados || {}).S01, 'baja a quien ve el show y no a los demás');
+  ok(B.api(B.links.beto, { op: 'invitadosSheet', show: 'S01' }).ok === false, 'Beto no puede exportar la lista de S01');
+  const x = B.api(B.links.ana, { op: 'invitadosSheet', show: 'S01' });
+  ok(x.ok && /docs\.google\.com/.test(x.url) && x.invitados === 4 && x.prensa === 2, 'exporta a Sheets (personas: ' + x.invitados + ' invitados, ' + x.prensa + ' prensa, sin los "No va")');
+  const h = B.g.planillas[x.url.split('/d/')[1].split('/')[0]].getSheets()[0], v = h.getRange(5, 1, 2, 9).getValues();
+  ok(v[0][0] === 'álvaro Inventado' && v[1][0] === 'Zoe Inventada' && v[0][5] === 'Mara Ficticia' && v[1][5] === '', 'dos columnas, cada una A→Z (tildes y minúsculas bien ordenadas)');
+  const x2 = B.api(B.links.ana, { op: 'invitadosSheet', show: 'S01' });
+  ok(x2.url === x.url, 'volver a exportar actualiza la misma planilla (mismo link)');
+  const b = r0(B.sync(B.links.ana, { tipo: 'invitado', accion: 'borrar', id: 'I-aaaa0002' }));
+  ok(b.estado === 'ok' && /álvaro/.test(b.antes) && !B.tabla('Invitados').some(x => x.ID === 'I-aaaa0002'), 'borrar saca la fila y deja los datos en el Historial');
+});
+
 intento('datos', () => {
   const d = B.api(B.links.tano, { op: 'datos' });
   ok(d.ok && d.datos.fechas.length === 5, 'datos de Tano: 5 fechas');
