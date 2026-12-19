@@ -201,7 +201,7 @@ function crear(op = {}) {
     SpreadsheetApp: tolerante('SpreadsheetApp', {
       openById: id => planillas[id] || (() => { throw new Error('No existe la planilla ' + id); })(),
       openByUrl: u => contexto.SpreadsheetApp.openById((/\/d\/([^/]+)/.exec(u) || [])[1]), getActive: () => contexto._activa, getActiveSpreadsheet: () => contexto._activa,
-      flush() {}, newRichTextValue: constructorRich, getUi: () => ui,
+      create: n => planilla(n), flush() {}, newRichTextValue: constructorRich, getUi: () => ui,
       newDataValidation: () => { const o = tolerante('DVBuilder', { build: () => ({ dv: true }) }); return o; },
       CopyPasteType: { PASTE_DATA_VALIDATION: 'PASTE_DATA_VALIDATION', PASTE_VALUES: 'PASTE_VALUES', PASTE_FORMAT: 'PASTE_FORMAT', PASTE_NORMAL: 'PASTE_NORMAL' },
       BorderStyle: {}, WrapStrategy: {}, ProtectionType: {}, DataValidationCriteria: {}, Dimension: {}, GroupControlTogglePosition: {}

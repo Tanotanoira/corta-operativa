@@ -66,6 +66,7 @@ Colores semánticos **solo** con su significado. Avatares de artistas: colores p
 - **Borradores**: el alta de fechas/giras y el posteo nuevo se guardan solos mientras se escriben; al volver se ofrecen con "Empezar de cero".
 - **Sin dato**: lo que falta se muestra como `[A COMPLETAR]` (lugar: `Lugar [A COMPLETAR]`); "A confirmar" solo cuando el estado del show lo dice.
 - **Posteos en PC**: lista y detalle en dos columnas, como Fechas.
+- **Invitados** (`invitados.js`, pestaña del show): Invitados y Prensa en dos listas A→Z con el total de personas (con acompañantes) · fila con nombre +N, de parte de / medio y chip (Confirmado / Pendiente / No va tachado) · formulario en el lugar · "Copiar lista" (anda sin señal) y "Exportar a Sheets" (una planilla por show, siempre la misma). En PC ancha, las dos listas lado a lado.
 - **Banners**: avisos que requieren acción (instalar en iPhone, conflictos). No para decorar.
 
 ## Prohibido (estética genérica de IA y errores comunes)

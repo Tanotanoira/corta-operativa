@@ -237,6 +237,17 @@ header h1{min-width:0}header h1 small{white-space:nowrap;overflow:hidden;text-ov
 /* Deshacer en el aviso de abajo (en vez de "¿Seguro?" en lo que se puede revertir) */
 .toast .deshacer{margin-left:12px;background:none;border:0;color:var(--n2);font:inherit;font-weight:800;min-height:44px;padding:0 6px;cursor:pointer}
 .toast{display:flex;align-items:center;justify-content:space-between}.toast[hidden]{display:none}
+.seg5 button{font-size:13px;padding-left:2px;padding-right:2px}
+.listas-inv{display:grid;gap:0 14px}
+@media(min-width:1100px){.listas-inv{grid-template-columns:1fr 1fr}}
+.sec .cuenta{font-weight:650;letter-spacing:0;text-transform:none;color:var(--mut);margin-left:6px;font-variant-numeric:tabular-nums}
+.fila-inv{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 0;text-align:left;color:var(--tx);font:inherit;cursor:pointer}
+.fila-inv:last-of-type{border-bottom:0}
+.fila-inv .ni{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.fila-inv .chips{display:flex;gap:6px;flex-shrink:0}
+.fila-inv.apagada .t1{color:var(--mut);text-decoration:line-through}
+.acomp{color:var(--mut);font-weight:650;font-variant-numeric:tabular-nums}
+.acc-inv{margin-top:14px}
 .seg4 button{font-size:13px;padding-left:4px;padding-right:4px}
 .res-busq{padding:2px 14px}.res-busq .stf{text-decoration:none;color:var(--tx)}.res-busq .cu2{flex:1;min-width:0;text-align:left}.res-busq b{display:block;font-weight:700}.res-busq .t2{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #qTodo{margin-bottom:6px}
@@ -257,5 +268,6 @@ header h1{min-width:0}header h1 small{white-space:nowrap;overflow:hidden;text-ov
 <script src="/altas.js"></script>
 <script src="/posteos.js"></script>
 <script src="/buscar.js"></script>
+<script src="/invitados.js"></script>
 </body>
 </html>
