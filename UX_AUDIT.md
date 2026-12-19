@@ -1,102 +1,98 @@
-# Auditoría UX/UI · App de Corta (app.cortaproducciones.ar)
+# Auditoría UX/UI · App de Corta — 2ª ronda (uso en gira, sin señal, roles)
 
-**Fecha:** 19/12/2026 · **Método:** Playwright (Chromium) recorriendo la app como usuario real en escritorio (1440×900) y celular (390×844, iPhone), 40 capturas + axe-core (WCAG 2 A/AA) en cada pantalla + chequeos propios (scroll horizontal, tamaño de botones, textos cortados, foco con teclado).
-**Sobre qué:** la demo con datos inventados (`node app-corta/demo/server.js`), que es el mismo código publicado. No la app real: Playwright abre un navegador limpio sin link personal, y así se pudieron forzar errores, estados vacíos y modo sin señal sin tocar la Base.
-**Objetivo del usuario:** ver qué pasa hoy, resolver lo que falta de cada show y cargar gastos/staff, muchas veces sin señal.
-**Público:** equipo de producción y road manager, desde el celular, de gira, con señal mala y poco tiempo.
-**Cómo repetirla:** `node app-corta/demo/server.js` y en otra terminal `node auditoria/auditar.js` (capturas en `auditoria/capturas`, no se suben a GitHub).
+**Fecha:** 19/12/2026, 05:20 · **Herramienta:** Playwright (Chromium) + axe-core, script `auditoria/auditar2.js` (35 capturas en `auditoria/capturas2`, no se suben a GitHub).
+**Entorno:** la demo con datos inventados y **service worker activo** (`set DEMO_SW=1 && node app-corta/demo/server.js`). No se tocó la Base real: así se pudo marcar pendientes y editar la hoja de ruta sin señal sin ensuciar shows reales. Contabilidad y Finalizados además se revisaron en la app real con los datos de Tano (solo lectura).
+**Contexto evaluado:** celular con una mano, en movimiento, backstage oscuro, señal mala o nula. Objetivo: que nadie pregunte "¿qué falta?" ni "¿a qué hora es?".
+**1ª ronda (más temprano el mismo día):** resuelta y publicada; resumen al final.
 
 ---
 
-## Puntaje
+## Resultado en números
 
-| Área | Puntaje | Por qué |
+| Chequeo | Resultado |
+|---|---|
+| Primera carga hasta ver Hoy (demo, red local) | 0,2 s. Con datos reales la primera bajada tarda ~13 s (se ve el esqueleto). |
+| Recarga **sin señal** hasta ver Hoy | 0,02 s: el service worker y lo guardado en el celu levantan todo, sin pantallas rotas. |
+| Cambios sin señal | Tildar un pendiente y editar la hoja de ruta quedan en "Por subir" (2), con aviso; al volver la señal se suben solos. |
+| Textos `undefined` / `null` / `NaN` | 0 en todas las vistas. |
+| Scroll horizontal de página | 0. La matriz de gira con 3 fechas entra justa (332/332 px); con más fechas scrollea dentro de la tarjeta con la primera columna fija. |
+| axe WCAG A/AA | 1 problema: texto del botón activo de la barra en **modo claro**. |
+| Tocables de menos de 44×44 | 5 tipos, todos fuera de los flujos principales. |
+
+**Bug encontrado y arreglado en el momento:** con señal lenta la app podía quedarse en "Cargando…" (arrancaba antes de terminar de bajar `cierre.js`). Ahora `inicio()` espera a que carguen todos los scripts (`app.js`, último renglón).
+
+---
+
+## Diagnóstico por pantalla
+
+**Hoy** — Bien: en menos de 3 segundos se lee qué show viene, cuándo y cómo está el staff; el día del show, la tarjeta dice lo próximo con cuenta regresiva y el cronograma marca lo hecho y lo que sigue. Problemas: en iPhone sin instalar y sin señal se apilan **dos avisos** (instalar + sin señal) que empujan todo ~240 px; en PC la columna izquierda queda corta.
+
+**Pendientes** — Bien agrupado y lo de gira junto ("2 fechas"); el círculo responde en 46 px. Problema: cuando el staff vencido de un mismo show son 4 puestos, son 4 renglones casi iguales; conviene "Staff de Club Muestra · 4 puestos".
+
+**Fechas / Detalle del show** — Lista, calendario y matriz se leen bien. Problemas: en Staff el **teléfono** es un link de 17 px de alto; en la Hoja de ruta, "Google Maps / Waze" son links angostos (31 px) y el chip "Sin terminar" mide 40 px; en el editor, ↑ y ✕ miden 40 px y los atajos (Salida, Llegada…) 35 px de alto.
+
+**Finalizados** — Bien: contadores que filtran, nota del parcial visible, nota obligatoria si es parcial. En la app real: 6 shows, sin filas de ejemplo.
+
+**Contabilidad** — Bien en el celu. En PC las tablas quedan muy estiradas (4 columnas en 1100 px).
+
+**Gastos** — Bien tras la 1ª ronda. Para el road manager aparece directo en la barra.
+
+**Por subir** — Claro: cambios con hora y "Subir ahora". Se llega tocando la pastilla o desde ⋯.
+
+**Cabecera (todas)** — Con señal mala la pastilla crece ("Sin señal · 2 por subir") y **corta el título** ("Pendi…", "Fecha…", "Por subir" en dos líneas).
+
+## Roles y reglas de negocio (código + interfaz)
+
+- La Base filtra por persona en `datosApp_` (`base-operativa/Api.js`, `asignados_`). La demo no filtra por persona: esto se verificó en el código.
+- **Road manager:** barra Hoy · Pendientes · Fechas · Finalizados · **Gastos** directo. No ve Contabilidad ni liquidaciones (`liquidacionVisible_` en `Personas.js` es falso para artistas con road manager; `contaApp_` en `Cierre.js` solo devuelve producciones propias). No aparecen botones ni pantallas vacías.
+- **Productor del equipo:** ve Contabilidad solo si es responsable de alguna producción que no sea management (`yo.conta`), y ahí solo sus shows y "Para vos"; marca el cobro solo de esas (`opCobro_`).
+- **Dueño:** todo; "Arreglo" y "Pago" marcados "(solo Tano)".
+- **[A COMPLETAR]:** contactos, hoja de ruta y Finalizados lo usan. Lugar o fecha faltantes dicen "A confirmar", que en el negocio significa otra cosa. Recomendación: "A confirmar" solo cuando lo dice el Estado; si el dato falta, `[A COMPLETAR]` (`app.js` `vistaShow`, `tarjeta`; `tareas.js` `vistaHoy`, `cardAhora`).
+
+## Ergonomía en gira
+
+| Elemento < 44 px | Medida | Dónde | Cambio |
+|---|---|---|---|
+| Teléfono del staff | 79×17 | Show › Staff | `app.js` `puestoHtml`: el link `tel:` como botón "Llamar" de 44 px |
+| Google Maps / Waze | 31×44 | Hoja de ruta | `index.html` `.mapas a{padding:0 10px}` |
+| Chip "Sin terminar / Lista" | 90×40 | Hoja de ruta | `.hcab .est{min-height:44px}` |
+| ↑ y ✕ del editor | 40×45 | Editor de hoja | `.ed .ac .btn{min-width:44px}` |
+| Atajos (Salida, Llegada…) | 35 alto | Editor de hoja | `.rapidos .chip{min-height:44px}` |
+| Círculos de tildar | 26 (zona 46) | Pendientes | Bien: el `::after` agranda la zona. |
+
+**Lectura en oscuridad:** el contraste está bien (texto `#f4f4f5` sobre `#0e0e10`, gris 6:1). El problema es el **tamaño**: fechas de la tira, chips y detalles van en 11–12 px; a un brazo de distancia en backstage cuesta. Subir a 13 px `.t2`, `.chip`, `.tira small`, `.tarea .cu span` (`index.html`).
+
+**Sin señal:** sólido. Mejorable: no repetir el cartel grande en cada pantalla; con la pastilla y el aviso al guardar alcanza.
+
+**Tablas en el celu:** la matriz scrollea dentro de la tarjeta con la primera columna fija. Para giras de 5+ fechas: filtro "solo lo que falta".
+
+---
+
+## Hallazgos con archivo y lugar
+
+| # | Mejora | Archivo · lugar |
 |---|---|---|
-| Claridad visual | **7/10** | Jerarquía clara en Hoy, Calendario y Por gira; los botones principales naranjas no llegan al contraste mínimo, Pendientes está todo en rojo y no hay título de pantalla. |
-| Flujo de usuario | **7/10** | Lo principal está a 1–2 toques y funciona sin señal; errores solo con un aviso abajo que queda pegado, y "Por subir" quedó escondido en la pastilla. |
-| Responsive | **8/10** | Sin scroll horizontal en ninguna pantalla (390 ni 1440); el renglón de cada persona en Staff queda apretado en el celu y la columna izquierda de Hoy en PC queda vacía. |
-| Accesibilidad | **5/10** | Contraste insuficiente en botones naranjas, avatares y modo claro; formulario de Gastos sin etiquetas asociadas; muchos botones de 29–36 px (mínimo 44); encabezados saltan de h1 a h3. El foco con teclado sí se ve bien. |
+| 1 | Título cortado por la pastilla | `index.html`: ocultar `header h1 small` en < 400 px y limitar `#estado`; `app.js` `render()`: pastilla corta ("Sin señal · 2") |
+| 2 | Dos avisos apilados | `app.js` `render()`: cartel de sin señal una vez por sesión o solo en Por subir |
+| 3 | Barra activa en modo claro | `index.html`: `[data-tema="claro"] nav button.on{color:var(--n2)}` |
+| 4 | Tocables chicos | `index.html` (`.mapas a`, `.hcab .est`, `.ed .ac .btn`, `.rapidos .chip`) y `app.js` `puestoHtml` |
+| 5 | Texto chico para backstage | `index.html`: `.t2`, `.chip`, `.tira small`, `.tarea .cu span` a 13 px |
+| 6 | Staff vencido repetido por puesto | `tareas.js` `gruposTareas()` |
+| 7 | "A confirmar" vs `[A COMPLETAR]` | `app.js` `vistaShow`, `tarjeta`; `tareas.js` `vistaHoy`, `cardAhora` |
+| 8 | Contabilidad estirada en PC | `index.html`: grid de 2 columnas o `max-width` para `.tabla` en ≥ 900 px |
+| 9 | Matriz de gira larga | `app.js` `vistaGiras()`: filtro "solo lo que falta" |
+| 10 | Primera bajada de ~13 s | `base-operativa/Api.js` `datosApp_`: abre cada planilla de staff en cada bajada; cachear por archivo o bajar staff solo de los próximos 30 días |
+
+## Top 5 Quick Wins
+
+1. Barra activa legible en modo claro (único error de axe que queda).
+2. Un solo aviso de "sin señal" (pastilla + aviso al guardar).
+3. Título que no se corte (pastilla corta, subtítulo oculto en celus angostos).
+4. Todo a 44 px (teléfono del staff como "Llamar", Maps/Waze, chip de la hoja, editor).
+5. Detalles a 13 px para leer en backstage.
 
 ---
 
-## Hallazgos críticos (rompen o confunden)
+## 1ª ronda (resuelta y publicada el mismo día)
 
-1. **Botones naranjas con texto blanco: contraste 3,1:1 (mínimo 4,5:1).** En todas las pantallas: "Hoja de ruta", "Cómo llegar", "Guardar gasto", "Copiar mi link", número de vencidos en la barra. De día, al sol y en la ruta, es lo primero que deja de leerse. *Componentes: `.btn.p`, `.accesos .pri`, `.badge`, `.diah`.*
-2. **Formulario de Gastos.** Show, Pagó y Fecha no tienen etiqueta asociada (axe: crítico). Si se manda vacío, solo aparece "Completá concepto y monto." en un aviso abajo durante 4 segundos (corrección: en la primera versión de este informe decía que quedaba pegado; no, se va solo) y el campo que falta no se marca. El botón de foto es el nativo del navegador ("Choose File / No file chosen", en inglés en PC). El monto muestra "0" como si fuera un valor. *Pantalla: Gastos.*
-3. **Botones chicos en acciones frecuentes (menos de 44 px).** "+ Agregar", "Convocar", "Copiar", "Renovar", botones de Choques de agenda y "Sin responsable" (29 px de alto); el selector de tema (36 px); la pastilla de estado (30 px), que ahora es **la única entrada a "Por subir"**. Con el pulgar, en un micro, se erra. *Componentes: `.btn.s`, `#estado`, `#tema`, `.volver`.*
-4. **Banner de iPhone ocupa ~20% de cada pantalla.** Antes de instalar la app en Safari aparece arriba de todo en Hoy, Pendientes, Fechas, Gastos y el show. Es la primera impresión de cada persona del equipo nueva. *Pantallas: todas, solo iPhone sin instalar.*
-5. **Modo claro con textos que casi no se leen.** "HOY" de la tira de días (2:1), el naranja sobre fondo durazno del banner y de la tarjeta del próximo show (2,5:1). *Pantalla: Hoy en modo claro.*
-
-## Fricciones de UX y microcopy
-
-- **Pendientes, todo en rojo.** Cuando hay muchos vencidos, el rojo deja de priorizar; además cada renglón repite "venció hace X días" en dos líneas. Sugerencia: rojo solo en el chip "Vencido" y el texto de detalle en gris.
-- **"?" y "○" no se explican solos.** El círculo marca resuelto y el "?" abre para elegir persona; la ayuda está en letra de 12 px arriba a la derecha. Sugerencia: "+" (o un ícono de persona) para staff, y que el primer uso muestre una línea de ayuda.
-- **Pestañas del show "Resumen 2 · Staff 1":** el número no dice qué cuenta. Sugerencia: punto rojo o "2 faltan".
-- **Sin título de pantalla.** Arriba siempre dice "Corta"; el nombre de la pantalla solo está en la barra de abajo. Los lectores de pantalla saltan de h1 ("Corta") a h3. Sugerencia: título "Hoy", "Pendientes", "Fechas"… en la cabecera (h1) y las secciones en h2.
-- **Staff en el celu:** nombre, teléfono, "Faltan datos para el seguro", Convocar, el desplegable y la ✕ en un mismo renglón: el nombre y el teléfono se parten en 2–3 líneas. Sugerencia: nombre y estado arriba, acciones abajo.
-- **"Sin señal":** la pastilla lo dice, pero no que se puede seguir trabajando. Sugerencia: "Sin señal · se guarda en el celu".
-- **Carga inicial:** con datos reales la primera bajada tarda ~13 s y solo se ve el texto "Bajando tus fechas…". Sugerencia: esqueleto de tarjetas y lo guardado primero.
-- **Fecha del gasto en formato mm/dd** en Chrome de PC (12/19/2026). En el celu sale bien.
-- **PC, pantalla Hoy:** la columna izquierda queda casi vacía y el staff a la derecha. Sugerencia: cronograma/próximo show a la izquierda y staff + pendientes debajo, o 3 columnas.
-- **Avatares:** iniciales blancas sobre violeta/rojo a 9–11 px no llegan al contraste. Menor (son decorativos y el nombre está al lado): se puede marcar `aria-hidden`.
-
-## Lo que está bien (no tocar)
-
-- Sin scroll horizontal ni elementos fuera de pantalla en ninguna vista.
-- Foco con teclado visible (contorno naranja de 2 px).
-- Calendario mensual y matriz "Por gira": se entienden de un vistazo.
-- Estado vacío de búsqueda claro ("Nada coincide con la búsqueda") y la cruz para borrar.
-- Funciona sin señal y avisa en la pastilla; los cambios quedan en cola.
-- Sin errores de JavaScript en la consola (el único aviso es el service worker, que la demo no sirve a propósito).
-
----
-
-## Plan de acción priorizado
-
-### Quick wins (CSS y textos, menos de una hora en total)
-
-1. **Contraste de los botones naranjas:** fondo naranja más oscuro solo en botones (≈ `#D9480F`, 4,6:1 con blanco) o texto negro sobre el naranja actual. El naranja de marca queda para íconos, bordes y detalles. *Decisión de marca: elegir una de las dos.*
-2. **Todos los botones a 44 px mínimo:** `.btn.s`, `#estado`, `#tema`, `.volver`, botones de Choques y Sin responsable.
-3. **Gastos:** `for=` en las etiquetas de Show, Pagó y Fecha; placeholder del monto vacío; botón propio "Sacar foto del ticket"; el aviso de error se va solo y el campo que falta queda marcado en rojo con foco.
-4. **Pendientes:** detalle en gris y rojo solo en el chip; "+" en vez de "?" para staff.
-5. **Modo claro:** color de "HOY" y de los textos naranjas sobre fondo claro con contraste ≥ 4,5:1.
-6. **Pastilla:** "Sin señal · se guarda en el celu".
-7. **Avatares** `aria-hidden="true"`.
-
-### Mejoras estructurales (para hacer juntos después de que apruebes)
-
-1. **Título de pantalla en la cabecera** (h1 con el nombre de la vista) y encabezados en orden en todas las pantallas.
-2. **Banner de iPhone:** una sola vez, compacto y descartable, solo en Hoy; después un recordatorio chico en Equipo.
-3. **Renglón de staff en el celu:** rediseño en dos líneas (persona + estado / acciones) y botones de 44 px.
-4. **Validación de formularios unificada:** error junto al campo, `aria-invalid`, aviso que se va solo; aplicar en Gastos, contactos, ficha del lugar y editor de la hoja de ruta.
-5. **Carga inicial:** esqueleto de tarjetas mientras baja todo y mostrar primero lo guardado en el celu.
-6. **Hoy en PC:** reacomodar en 2–3 columnas para no dejar media pantalla vacía.
-7. **Pestañas del show:** reemplazar el número por un indicador que se entienda ("2 faltan" o punto rojo).
-
----
-
-## Resultado después de los cambios (19/12, aprobados por Tano: todo, con naranja más oscuro)
-
-Misma auditoría, mismas pantallas (46 capturas, ahora con Finalizados, Contabilidad y el menú Más).
-
-| | Antes | Después |
-|---|---|---|
-| Problemas de accesibilidad (axe) | 72 de contraste + etiquetas faltantes + orden de encabezados | 0 (el último, un chip amarillo en modo claro, corregido después de la corrida) |
-| Botones de menos de 44 px | ~40 distintos | 0 (quedan solo los círculos de tildar, que miden 26 px pero responden en 46 px) |
-| Scroll horizontal | no | no |
-
-Hecho:
-- Naranja de botones `#CC4410` (4,8:1 con blanco); el naranja de marca `#FF5A1F` queda para logo, bordes y detalles. Avatares con los mismos tonos más oscuros. Modo claro: naranja de texto `#A8360A`, gris, verde y amarillo más oscuros.
-- Todo lo tocable mide 44 px o más.
-- Gastos: etiquetas asociadas, botón propio "Sacar o elegir foto", monto con ejemplo; el error marca el campo en rojo, dice qué falta y lleva el foco.
-- Mismo aviso de error en staff ("Poné el nombre") y contactos.
-- Título de cada pantalla arriba (Hoy, Pendientes, Fechas…) y encabezados en orden (h1 → h2 → h3).
-- Aviso de iPhone: corto, solo en Hoy y con "Ahora no" (vuelve en 7 días).
-- Staff en el celu en dos líneas (persona arriba, acciones abajo).
-- Pendientes: detalle en gris, rojo solo en el chip; "+" para elegir persona.
-- Pestañas del show con número en globo rojo y texto para lectores ("2 por resolver").
-- Sin señal: la pastilla lo dice y aparece una línea "lo que cargues queda guardado en el celu".
-- Carga inicial con esqueleto de tarjetas.
-- PC: Hoy suma "Para resolver" en la columna derecha.
-
-Pendiente (menor): la fecha del gasto se ve mm/dd en Chrome de PC con Windows en inglés (lo decide el navegador; en el celu sale bien).
+Contraste de botones (naranja `#CC4410`), avatares y modo claro; tocables principales a 44 px; Gastos con etiquetas, botón de foto propio y error en el campo; títulos de pantalla y encabezados en orden; aviso de iPhone corto y descartable; staff en dos líneas; Pendientes con rojo solo en el chip y "+" para staff; esqueleto de carga; "Para resolver" en Hoy de PC. axe pasó de 72 problemas a 1.
