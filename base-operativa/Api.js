@@ -116,8 +116,22 @@ function cacheJson_(clave, fn, seg) {
   const c = CacheService.getScriptCache(), v = c.get(clave);
   if (v) { try { return JSON.parse(v); } catch (e) {} }
   const x = fn();
-  try { const s = JSON.stringify(x); if (s.length < 95000) c.put(clave, s, seg || APP.cacheSeg); } catch (e) {}
+  try { const s = JSON.stringify(x); if (s.length < 95000) c.putAll({ [clave]: s, ['t_' + clave]: String(Date.now()) }, seg || APP.cacheSeg); } catch (e) {}
   return x;
+}
+
+/** Planillas de staff y documentos editados a mano desde que se guardaron en caché: se vuelven a leer.
+ *  Una sola búsqueda en Drive por carga; compara la hora de edición con la de la caché. */
+function limpiarEditados_() {
+  const c = CacheService.getScriptCache(), ahora = Date.now(), ult = +(c.get('ult_chk') || 0) || ahora - 6 * 3600000;
+  c.put('ult_chk', String(ahora), 21600);
+  const desde = Utilities.formatDate(new Date(ult - 120000), 'UTC', "yyyy-MM-dd'T'HH:mm:ss");
+  const it = DriveApp.searchFiles("modifiedDate > '" + desde + "' and trashed = false and (mimeType = 'application/vnd.google-apps.spreadsheet' or mimeType = 'application/vnd.google-apps.document')");
+  const fs = []; while (it.hasNext() && fs.length < 300) { const f = it.next(); fs.push({ id: f.getId(), t: f.getLastUpdated().getTime() }); }
+  if (!fs.length) return;
+  const claves = [].concat.apply([], fs.map(f => ['stf_' + f.id, 'hdr_' + f.id])), ts = c.getAll(claves.map(k => 't_' + k));
+  const fuera = claves.filter((k, i) => { const t = +(ts['t_' + k] || 0); return t && fs[i >> 1].t > t; });
+  if (fuera.length) c.removeAll(fuera);
 }
 
 function staffApp_(fid) {
@@ -143,6 +157,7 @@ function hojaRutaApp_(docId) {
 function datosApp_(yo) {
   const ss = base_(), nom = yo.nombre.toLowerCase();
   const hoy = soloDia_(new Date()), desde = new Date(hoy.getTime() - APP.diasAtras * 86400000);
+  try { limpiarEditados_(); } catch (e) { console.error('editados: ' + e); }
   const dS = datosBase_(), dG = datosHoja_(ss, GIRA.hoja); marca_('shows y giras');
   const dc = datosContactos_(ss), cont = porId_(dc); marca_('contactos');
   const fechas = [], giras = {}, hojas = {}, tano = yo.esTano ? yo.nombre : tanoP_(ss).nombre;

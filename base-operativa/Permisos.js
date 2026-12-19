@@ -95,6 +95,7 @@ function sincronizarFila_(sh, fila) {
 }
 
 function alEditarShows(e) {
+  try { subirVer_('fin'); } catch (err) {} // la app vuelve a leer los finalizados
   const sh = e.range.getSheet();
   if (sh.getName() === PERS.hojaTano) { alEditarPersonal(e); return; }
   if (sh.getName() === GIRA.hoja) { alEditarGirasBase_(e); return; }

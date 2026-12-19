@@ -299,6 +299,7 @@ function nuevoShow_(p) {
 
 /** onEdit de cada planilla personal (y de la pestaña de Tano, vía alEditarShows). */
 function alEditarPersonal(e) {
+  try { subirVer_('fin'); subirVer_('gst'); } catch (err) {} // la app vuelve a leer finalizados y gastos
   const shP = e.range.getSheet();
   if (shP.getName() === GIRA.hojaP) { alEditarGirasPersonal_(e); return; }
   if (shP.getName() === CONT.hojaP) { alEditarContactosPersonal_(e); return; }

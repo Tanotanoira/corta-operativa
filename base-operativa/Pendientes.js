@@ -13,7 +13,7 @@ const PEND = {
   items: [
     { i: 'Rider', g: 'Técnica', dias: 21 }, { i: 'Backline', g: 'Técnica', dias: 14 },
     { i: 'Sonidista', g: 'Técnica', dias: 14 }, { i: 'Monitorista', g: 'Técnica', dias: 14 }, { i: 'Luces', g: 'Técnica', dias: 14 }, { i: 'Stage', g: 'Técnica', dias: 14 },
-    { i: 'Fotógrafo', g: 'Comunicación y logística', dias: 10 }, { i: 'Flyer/logos enviados', g: 'Comunicación y logística', dias: 21 }, { i: 'Anunciado', g: 'Comunicación y logística', dias: 21, extra: true, siempre: true },
+    { i: 'Fotógrafo', g: 'Comunicación y logística', dias: 10 }, { i: 'Flyer/logos enviados', g: 'Comunicación y logística', dias: 21 }, { i: 'Anunciado', g: 'Comunicación y logística', dias: 60, extra: true, siempre: true, soloPropios: true }, // 2 meses antes; en festivales lo anuncia el festival
     { i: 'Diseñar flyer', g: 'Comunicación y logística', dias: 30, extra: true }, { i: 'Armar ticketera', g: 'Comunicación y logística', dias: 30, extra: true },
     { i: 'Publicar flyer', g: 'Comunicación y logística', dias: 28, extra: true }, { i: 'Pasajes', g: 'Comunicación y logística', dias: 21 },
     { i: 'Definir horarios', g: 'Comunicación y logística', dias: 10, extra: true }, { i: 'Seguros', g: 'Comunicación y logística', dias: 7 },
@@ -51,7 +51,7 @@ function leerPend_(ss) {
   return out;
 }
 
-function pendCfg_(yo) { return PEND.items.filter(x => yo.esTano || !x.tano).map(x => ({ i: x.i, g: x.g, dias: x.dias, extra: !!x.extra, siempre: !!x.siempre })); }
+function pendCfg_(yo) { return PEND.items.filter(x => yo.esTano || !x.tano).map(x => ({ i: x.i, g: x.g, dias: x.dias, extra: !!x.extra, siempre: !!x.siempre, soloPropios: !!x.soloPropios })); }
 
 /** Lo que baja a la app: solo shows que la persona ve y pendientes que le corresponden. */
 function pendApp_(ss, yo, fechas) {

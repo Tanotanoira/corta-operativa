@@ -49,7 +49,7 @@ function lienzo(doc, medidor) {
       l.forEach(w => {
         if (doc && w.t !== ' ') {
           fuente(w.b, tam, w.u ? HP.azul : (w.col || col || HP.tx)); doc.text(w.t, xx, yy);
-          if (w.u) { doc.setDrawColor.apply(doc, HP.azul); doc.setLineWidth(0.4); doc.line(xx, yy + 1.2, xx + w.a, yy + 1.2); doc.link(xx, yy - tam, w.a, tam + 2, { url: w.u }); }
+          if (w.u) { doc.setDrawColor.apply(doc, HP.azul); doc.setLineWidth(0.4); doc.line(xx, yy + 1.2, xx + w.a, yy + 1.2); doc.link(xx - 1, yy + 3, w.a + 2, -(tam + 6), { url: w.u }); }
         }
         xx += w.a;
       });
@@ -97,7 +97,7 @@ async function pdfHoja(f) {
   catch (e) { toast('Para el primer PDF hace falta señal (se baja una sola vez).'); return; }
   const clave = claveHoja(f), dias = diasHoja(clave), g = (hojaVista(clave).general || {}).d, W = HP.W, M = HP.M;
   if (!dias.length && !g) { toast('La hoja de ruta está vacía.'); return; }
-  const art = limpio(f.artista || 'Corta Producciones'), tit = limpio(tituloHoja(f)), esGrecia = /grecia/i.test(art);
+  const art = limpio(f.artista || 'Corta Producciones'), tit = limpio(tituloHoja(f));
   const fechas = dias.map(x => fechaDe(x.d.fecha)).filter(Boolean);
   const d0 = fechas[0], d1 = fechas[fechas.length - 1];
   const rango = !d0 ? '' : d0.getTime() === d1.getTime() ? d0.getDate() + ' DE ' + MES_L[d0.getMonth()] + ' ' + d0.getFullYear()
@@ -164,8 +164,7 @@ async function pdfHoja(f) {
     const hP = 58; c.rect(M, c.y, W - 2 * M, hP, HP.osc, 9);
     if (c.dib) {
       const L = HDR_LOGOS, pone = (lg, h, xc) => { const w = lg.w * h / lg.h; doc.addImage(lg.src, 'PNG', xc - w / 2, c.y + (hP - h) / 2, w, h); };
-      if (esGrecia) { pone(L.dupla, 16, M + 46); pone(L.laGrecia, 30, W / 2); pone(L.corta, 21, W - M - 52); }
-      else pone(L.corta, 26, W / 2);
+      pone(L.corta, 26, W / 2); // en todas las hojas, solo Corta Producciones
       doc.setFont('helvetica', 'normal'); doc.setFontSize(5.8); doc.setTextColor.apply(doc, HP.gris);
       doc.text([art, tit, n + '/' + paginas.length, 'Horarios ART'].join(' · '), W / 2, c.y + hP + 14, { align: 'center' });
     }
