@@ -92,7 +92,7 @@ function lienzo(doc, medidor) {
 }
 
 /** Arma y baja (o comparte) el PDF de la hoja de ruta del show o gira. */
-async function pdfHoja(f) {
+async function pdfHoja(f, soloDoc) { // soloDoc: devuelve el PDF sin descargar (pruebas)
   try { await Promise.all([cargarJs('/vendor/jspdf.umd.min.js', () => window.jspdf), cargarJs('/hdrlogos.js', () => typeof HDR_LOGOS !== 'undefined')]); }
   catch (e) { toast('Para el primer PDF hace falta señal (se baja una sola vez).'); return; }
   const clave = claveHoja(f), dias = diasHoja(clave), g = (hojaVista(clave).general || {}).d, W = HP.W, M = HP.M;
@@ -137,7 +137,16 @@ async function pdfHoja(f) {
       if (d.acceso) c.parrafo([{ t: 'Acceso:', b: 1 }, { t: ' ' + limpio(d.acceso) }], 7.2, 9.6);
       const ho = d.hotel || {};
       if (ho.nombre || ho.dir) c.parrafo([{ t: 'Hotel:', b: 1 }, { t: ' ' + limpio([ho.nombre, ho.dir].filter(Boolean).join(', ')) + '.' }].concat(links(ho.dir || ho.nombre),
-        ho.tel ? [{ t: ' · ' }, { t: limpio(ho.tel), u: telUrl(ho.tel) }] : [], ho.notas ? [{ t: '\n' + limpio(ho.notas) }] : []), 7.2, 9.6);
+        ho.tel ? [{ t: ' · ' }, { t: limpio(ho.tel), u: telUrl(ho.tel) }] : [],
+        ho.checkin || ho.checkout ? [{ t: '\n' + [ho.checkin ? 'Check-in ' + limpio(ho.checkin) : '', ho.checkout ? 'Check-out ' + limpio(ho.checkout) : ''].filter(Boolean).join(' · ') }] : [],
+        ho.reserva ? [{ t: '\nReserva: ' }, { t: limpio(ho.reserva), b: 1 }] : [],
+        ho.notas ? [{ t: '\n' + limpio(ho.notas) }] : []), 7.2, 9.6);
+      (d.tramos || []).filter(x => x.num || x.desde || x.hasta || x.sale).forEach(x => {
+        const ruta = [x.desde, x.hasta].filter(Boolean).map(limpio).join(' a ');
+        const hs = [x.sale ? 'sale ' + limpio(x.sale) : '', x.llega ? 'llega ' + limpio(x.llega) : ''].filter(Boolean).join(', ');
+        c.parrafo([{ t: limpio(x.tipo || 'Viaje') + (x.num ? ' ' + limpio(x.num) : '') + ':', b: 1 }, { t: ' ' + [ruta, hs].filter(Boolean).join(' · ') + '.' }]
+          .concat(x.reserva ? [{ t: ' Reserva: ' }, { t: limpio(x.reserva), b: 1 }] : [], x.quienes ? [{ t: '\nViajan: ' + limpio(x.quienes) }] : [], x.notas ? [{ t: '\n' + limpio(x.notas) }] : []), 7.2, 9.6);
+      });
       if (d.traslados) c.parrafo([{ t: 'Traslados:', b: 1 }, { t: ' ' + limpio(d.traslados) }], 7.2, 9.6);
       c.y += 6;
       d.bloques.filter(b => b.filas.length).forEach((b, i, bs) => c.tabla(b, i === bs.length - 1));
@@ -174,11 +183,12 @@ async function pdfHoja(f) {
 
   paginas.forEach((p, i) => {
     const alto = pagina(lienzo(null, medidor), p, i + 1);
-    if (!doc) doc = new jsPDF({ unit: 'pt', format: [W, alto], compress: true }); else doc.addPage([W, alto]);
+    if (!doc) doc = new jsPDF({ unit: 'pt', format: [W, alto], compress: !soloDoc }); else doc.addPage([W, alto]);
     pagina(lienzo(doc), p, i + 1);
   });
   doc.setProperties({ title: 'HDR ' + art + ' - ' + tit, author: 'Corta Producciones' });
   const nombre = ('HDR ' + art + ' - ' + tit + (rango ? ' ' + rango : '')).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
+  if (soloDoc) return doc;
   const blob = doc.output('blob');
   // en el celu, compartir (WhatsApp, Guardar en Archivos); en la compu, descargar
   try {
