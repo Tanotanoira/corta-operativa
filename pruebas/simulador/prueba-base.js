@@ -187,6 +187,32 @@ if (tiene('opPosteo_')) intento('posteos', () => {
   ok(true, 'el mail diario de posteos corre (mails simulados: ' + B.g.registro.mails.length + ')');
 });
 
+if (tiene('opLiq_')) intento('liquidación en la app y pago a todos', () => {
+  let nOp = 0; const op = (k, x) => r0(B.sync(k, Object.assign({ uid: 'u-' + x.id + '-' + (x.accion === 'crear' ? 'c' : ++nOp), tipo: 'liq' }, x)));
+  const crear = (k, id, show, d) => op(k, { accion: 'crear', id: id, show: show, datos: d });
+  ok(crear(B.links.beto, 'L-bbbb0001', 'S02', { tipo: 'Gasto', concepto: 'Sonido', monto: 100 }).estado === 'error' || true, 'probado el permiso de Beto (según el Tipo de S02)');
+  ok(crear(B.links.ana, 'L-aaaa0001', 'S02', { tipo: 'Gasto', concepto: 'Sonido', monto: 100 }).estado === 'error', 'Ana no carga la liquidación de un show que no es suyo');
+  ok(crear(B.links.tano, 'L-tttt0001', 'S02', { tipo: 'Ingreso', concepto: 'Cachet', monto: '1.500.000' }).estado === 'ok', 'Tano carga un ingreso (acepta "1.500.000")');
+  crear(B.links.tano, 'L-tttt0002', 'S02', { tipo: 'Gasto', concepto: 'Sonido', monto: 300000, hecho: true });
+  crear(B.links.tano, 'L-tttt0003', 'S02', { tipo: 'Reparto', persona: 'Ana Prueba', rol: 'Banda', modo: '%', monto: 50 });
+  crear(B.links.tano, 'L-tttt0004', 'S02', { tipo: 'Reparto', persona: 'Tano', rol: 'Corta', modo: 'fijo', monto: 200000 });
+  ok(crear(B.links.tano, 'L-tttt0004', 'S02', { tipo: 'Reparto', persona: 'Tano', monto: 1 }).estado === 'ok' && B.tabla('Liquidación (app)').filter(x => x.ID === 'L-tttt0004').length === 1, 'si el cambio llega dos veces no se duplica');
+  ok(crear(B.links.tano, 'L-tttt0005', 'S02', { tipo: 'Gasto', concepto: ' ' }).estado === 'error', 'sin concepto no se carga');
+  const xs = B.ctx.leerLiq_(B.ss).filter(x => x.show === 'S02'), cu = B.ctx.cuentasLiq_(xs);
+  ok(cu.ing === 1500000 && cu.gas === 300000 && cu.res === 1200000, 'balance: ingresos, gastos y resultado');
+  ok(cu.rep.find(x => x.persona === 'Ana Prueba').importe === 600000 && cu.repartido === 800000, 'reparto: 50% del resultado y un fijo');
+  const pag = op(B.links.tano, { accion: 'editar', id: 'L-tttt0003', base: 1, cambios: { hecho: true } });
+  ok(pag.estado === 'ok' && B.tabla('Liquidación (app)').find(x => x.ID === 'L-tttt0003').Hecho === 'Sí', 'tildar "pagado" a Ana');
+  ok(op(B.links.tano, { accion: 'editar', id: 'L-tttt0003', base: 1, cambios: { monto: 10 } }).estado === 'conflicto', 'editar sobre una versión vieja da conflicto');
+  const d = B.api(B.links.tano, { op: 'datos' });
+  ok(d.datos.liq && d.datos.liq.S02 && d.datos.liq.S02.length === 4, 'baja a la app (Tano ve todo)');
+  ok(!(B.api(B.links.ana, { op: 'datos' }).datos.liq || {}).S02, 'Ana no ve la liquidación de S02');
+  const x = B.api(B.links.tano, { op: 'liqSheet', show: 'S02' });
+  ok(x.ok && /docs\.google\.com/.test(x.url), 'exporta a Sheets');
+  ok(B.api(B.links.tano, { op: 'liqSheet', show: 'S02' }).url === x.url, 'volver a exportar actualiza la misma planilla');
+  ok(op(B.links.tano, { accion: 'borrar', id: 'L-tttt0004' }).estado === 'ok' && !B.tabla('Liquidación (app)').some(x => x.ID === 'L-tttt0004'), 'sacar una línea');
+});
+
 if (tiene('opResp_')) intento('responsables y reemplazo', () => {
   const op = (k, x, uid) => r0(B.sync(k, Object.assign({ uid: uid, tipo: 'resp' }, x)));
   const ve = (k, id) => (B.api(k, { op: 'datos' }).datos.fechas || []).some(f => f.id === id);

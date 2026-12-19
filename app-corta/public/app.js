@@ -224,6 +224,7 @@ function render(suave) {
   else if (S.vista === 'buscar') h += vistaBuscar();
   else if (S.vista === 'calsus') h += vistaCalendarioSus();
   else if (S.vista === 'avisos') h += vistaAvisos();
+  else if (S.vista === 'liq') h += vistaLiq();
   else h += vistaFechas();
   pintar(m, h, suave);
 }
@@ -371,7 +372,7 @@ function vistaShow() {
     kv('Fecha', d ? DIAS[d.getDay()] + ' ' + d.toLocaleDateString('es-AR') : f.fechaTxt || (f.estado === 'A confirmar' ? 'A confirmar' : '[A COMPLETAR]')) + kv('Ciudad', f.ciudad) + kv('ID', f.id + (g ? ' · ' + f.gira + ' ' + (g.nombre || '') : '')) +
     kv('Estado', f.estado) + kv('Formato', f.formato) + kvResp(f) + '</div>';
   h += '<div class="links">' + (f.hdr ? '<a href="' + esc(f.hdr) + '" target="_blank">Hoja de ruta (Drive)</a>' : '') + (f.staffUrl ? '<a href="' + esc(f.staffUrl) + '" target="_blank">Planilla de staff</a>' : '') +
-    (f.conta ? '<a href="' + esc(f.conta) + '" target="_blank">Liquidación</a>' : '') + '</div>';
+    (f.conta ? '<a href="' + esc(f.conta) + '" target="_blank">Liquidación (Sheets)</a>' : '') + botonLiq(f.id) + '</div>';
   h += pieShow(f);
   return h;
 }
