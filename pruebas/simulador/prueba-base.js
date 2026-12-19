@@ -64,6 +64,28 @@ if (tiene('icsCalendario_')) intento('calendario para suscribirse', () => {
   ok(/BEGIN:VCALENDAR/.test(ics({ cal: n.url.split('/cal/')[1].replace('.ics', ''), posteos: '1' })), 'con posteos=1 también responde');
 });
 
+if (tiene('opPlata_')) intento('seña y saldo', () => {
+  const dia = n => { const d = new Date(Date.now() + n * 86400000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }; // hora de Buenos Aires (TZ fijada arriba)
+  const plata = (k, cambios, base) => r0(B.sync(k, { tipo: 'plata', show: 'S01', base: base || {}, cambios: cambios }));
+  ok(plata(B.links.beto, { sena: '1000' }).estado === 'error', 'Beto no carga la plata de un show que no es suyo');
+  const r = plata(B.links.tano, { sena: '$ 150.000', senaVence: dia(-2), saldo: '350000,50', saldoVence: dia(10), moneda: 'ARS' });
+  ok(r.estado === 'ok' && r.plata.sena === 150000 && r.plata.saldo === 350000.5, 'montos con formato argentino se leen bien: ' + r.resumen);
+  const fila = () => B.tabla('Cobros').find(x => x.ID === 'S01');
+  ok(fila() && fila().Cobro === 'Sin cobrar' && 'Seña vence' in fila(), 'queda en la pestaña Cobros, con las columnas nuevas a la derecha');
+  ok(plata(B.links.tano, { sena: 'mucho' }).estado === 'error' && B.ctx.leerPlanes_(B.ss).S01.sena === 150000, 'un monto con letras no borra lo que había');
+  ok(plata(B.links.tano, { sena: '1' }, { sena: 99 }).estado === 'conflicto', 'si alguien la cambió mientras tanto, conflicto');
+  let v = B.ctx.vencimientosPlata_(B.ss);
+  ok(v.length === 1 && v[0].parte === 'Seña' && v[0].dias === -2, 'la seña vencida aparece para avisar (el saldo todavía no)');
+  const mails = B.g.registro.mails.length; B.ctx.recordatoriosPlata_(B.ss);
+  ok(B.g.registro.mails.length === mails + 1 && /1 vencidos/.test(B.g.registro.mails.slice(-1)[0].subject || JSON.stringify(B.g.registro.mails.slice(-1)[0])), 'mail a Tano con lo vencido');
+  ok(plata(B.links.tano, { senaCob: dia(0) }).estado === 'ok' && fila().Cobro === 'Parcial', 'seña cobrada → Parcial');
+  ok(B.ctx.vencimientosPlata_(B.ss).length === 0, 'cobrada no avisa más');
+  ok(plata(B.links.tano, { saldoCob: dia(0) }).estado === 'ok' && fila().Cobro === 'Cobrado', 'saldo cobrado → Cobrado');
+  const d = B.api(B.links.tano, { op: 'datos' }).datos.fechas.find(f => f.id === 'S01');
+  ok(d.plata && d.plata.v === 'Cobrado' && d.plata.sena === 150000 && d.plata.senaCob === dia(0), 'baja a la app de Tano');
+  ok(!B.api(B.links.beto, { op: 'datos' }).datos.fechas.some(f => f.plata && f.plata.sena), 'a quien no corresponde no le baja');
+});
+
 intento('datos', () => {
   const d = B.api(B.links.tano, { op: 'datos' });
   ok(d.ok && d.datos.fechas.length === 5, 'datos de Tano: 5 fechas');

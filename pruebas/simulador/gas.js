@@ -77,7 +77,12 @@ function crear(op = {}) {
       deleteRows(r, n) { for (const m of ['v', 'f', 'l', 'nf', 'dv']) c[m].splice(r - 1, n); maxR -= n; return SH; },
       appendRow(xs) { const r = ultimaFila() + 1; xs.forEach((x, j) => poner('v', r, j + 1, x)); return SH; },
       getRange(a, b, nr, nc) {
-        if (typeof a === 'string') { const m = /^([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/.exec(a); const col = s => s.split('').reduce((t, ch) => t * 26 + ch.charCodeAt(0) - 64, 0); const r1 = +m[2], c1 = col(m[1]); return rango(r1, c1, m[3] ? +m[4] - r1 + 1 : 1, m[3] ? col(m[3]) - c1 + 1 : 1); }
+        if (typeof a === 'string') { // A1, A1:C9, A:C, E2:E1000
+          const col = s => s.split('').reduce((t, ch) => t * 26 + ch.charCodeAt(0) - 64, 0);
+          const m = /^([A-Z]+)(\d*)(?::([A-Z]+)(\d*))?$/.exec(a); if (!m) throw new Error('Rango no simulado: ' + a);
+          const c1 = col(m[1]), c2 = m[3] ? col(m[3]) : c1, r1 = m[2] ? +m[2] : 1, r2 = m[3] ? (m[4] ? +m[4] : Math.max(maxR, 1)) : r1;
+          return rango(r1, c1, r2 - r1 + 1, c2 - c1 + 1);
+        }
         return rango(a, b, nr || 1, nc || 1);
       },
       getDataRange: () => rango(1, 1, Math.max(ultimaFila(), 1), Math.max(ultimaCol(), 1)),
