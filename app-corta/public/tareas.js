@@ -83,6 +83,7 @@ function vistaHoy() {
   if (ancho() && hayPend()) { const gs = TAREAS = gruposTareas(); if (gs.length) der += '<h2 class="sec">Para resolver</h2><div class="card">' + gs.slice(0, 6).map((g, i) => filaTarea(g, i)).join('') + (gs.length > 6 ? '<button class="btn s" data-v="tareas" style="margin-top:8px">Ver los ' + gs.length + '</button>' : '') + '</div>'; }
   const ch = choques();
   if (ch.length) der += '<h2 class="sec">Choques de agenda</h2>' + ch.map(c => '<div class="card alerta"><div class="t1">' + esc(c.nombre) + ' está en ' + c.shows.length + ' shows el ' + esc(fechaCorta(c.shows[0])) + '</div><div class="links">' + c.shows.map(f => '<button class="btn s" data-show="' + esc(f.id) + '" data-tab="staff">' + esc(f.venue || f.artista) + '</button>').join('') + '</div></div>').join('');
+  izq = cardPosteosDia(sel) + izq; // posteos.js: solo si ese día hay algo para postear
   return h + '<div class="hoy"><div>' + izq + '</div><div>' + der + '</div></div>';
 }
 

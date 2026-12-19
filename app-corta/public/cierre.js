@@ -4,7 +4,7 @@ ICO.fin = svg('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>');
 ICO.conta = svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>');
 ICO.mas = svg('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>');
 const COBROS = ['Sin cobrar', 'Parcial', 'Cobrado'], NIVEL_COBRO = { 'Sin cobrar': 'bad', Parcial: 'warn', Cobrado: 'ok' };
-const TITULOS = { hoy: 'Hoy', tareas: 'Pendientes', fechas: 'Fechas', fin: 'Finalizados', conta: 'Contabilidad', gastos: 'Gastos', equipo: 'Equipo', pend: 'Por subir', mas: 'Más' };
+const TITULOS = { hoy: 'Hoy', tareas: 'Pendientes', fechas: 'Fechas', fin: 'Finalizados', conta: 'Contabilidad', gastos: 'Gastos', equipo: 'Equipo', pend: 'Por subir', mas: 'Más', posteos: 'Posteos' };
 
 /* ---------- Avisos de error junto al campo ---------- */
 function marcarFalta(sels, msg) {
