@@ -117,10 +117,26 @@ label{display:block;font-size:12px;color:var(--mut);margin:12px 2px 6px;font-wei
 @media (min-width:900px){.hoy{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}.hoy>div:last-child h3{margin-top:4px}}
 button:focus-visible,a:focus-visible{outline:2px solid var(--n);outline-offset:2px}
 .diah{display:inline-block;background:var(--n);color:#fff;border-radius:999px;padding:5px 13px;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
-.hoja h2{margin-top:10px}.hoja .enc{background:var(--nbg);border-radius:12px;padding:10px 12px;margin:12px 0;font-size:14px}
-.hoja h4,.ed h4{margin:16px 0 6px;font-size:12px;color:var(--mut);letter-spacing:.08em;text-transform:uppercase}
-.hf{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:14px;overflow-wrap:break-word}
-.hf .q{white-space:pre-wrap}.hf .dur{color:var(--mut);font-size:13px}.hf.sig{background:var(--nbg);margin:0 -14px;padding:9px 14px}
+.hoja h2{margin-top:10px}.pre{white-space:pre-wrap}.pie{margin-top:12px}.pie:empty{display:none}
+.hoja h4,.ed h4{margin:20px 0 8px;font-size:12px;color:var(--mut);letter-spacing:.08em;text-transform:uppercase}
+.hcab{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:4px 4px 10px}.hcab .chip{margin:0;padding:6px 10px;font-size:12px}.est{background:none;border:0;padding:6px 0;cursor:pointer;font-family:inherit}
+.tira{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;scrollbar-width:none}.tira::-webkit-scrollbar{display:none}
+.tira button{flex:none;width:78px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:9px 6px;color:var(--mut);font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+.tira span{font-size:11px;font-weight:700;text-transform:uppercase}.tira b{font-size:20px;line-height:24px;color:var(--tx)}.tira b svg{width:20px;height:20px;display:block;margin:2px 0}.tira small{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tira .on{background:var(--nbg);border-color:var(--n)}.tira .on span{color:var(--n2)}
+.claves{display:flex;background:var(--card2);border-radius:14px;margin:14px 0;padding:12px 4px}.claves div{flex:1;text-align:center;min-width:0}.claves div+div{border-left:1px solid var(--line)}
+.claves span{display:block;font-size:11px;color:var(--mut);font-weight:650}.claves b{font-size:17px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ic{width:30px;height:30px;border-radius:9px;background:var(--card2);color:var(--mut);display:grid;place-items:center;flex:none}.ic svg{width:17px;height:17px}
+.ficha{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line);font-size:14px}.ficha .cu{min-width:0;overflow-wrap:break-word}.ficha .et{display:block;font-size:12px;color:var(--mut)}
+.t2+.ficha{margin-top:14px}.card.hoja>h4:first-child{margin-top:4px}
+.hf{display:flex;gap:12px;padding:0 0 16px;font-size:14px;position:relative}.hf:last-child{padding-bottom:4px}
+.hf .hr{width:58px;flex:none;padding-top:5px;font-variant-numeric:tabular-nums;overflow-wrap:break-word}.hf .hr b{display:block}.hf .hr span{font-size:12px;color:var(--mut)}
+.hf:not(:last-child)::before{content:"";position:absolute;left:84px;top:30px;bottom:0;width:2px;background:var(--line)}
+.hf .cu{flex:1;min-width:0;padding-top:5px;overflow-wrap:break-word}.hf .q{white-space:pre-wrap}.hf .dur{color:var(--mut);font-size:12px;padding-top:7px;white-space:nowrap}
+.hf.show .ic{background:var(--n);color:#fff}.hf.show .q{font-weight:750}.hf.prueba .ic,.hf.puertas .ic{background:var(--nbg);color:var(--n2)}.hf.sin .hr b{color:var(--mut);font-weight:500}
+.hf.sig .ic{box-shadow:0 0 0 3px color-mix(in srgb,var(--n) 45%,transparent)}.hf.sig .hr b{color:var(--n2)}
+.edt{display:flex;align-items:center;gap:10px;font-weight:700;margin-bottom:10px}.rapidos{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.rapidos .chip{margin:0;border:1px solid var(--line);padding:8px 11px;font-size:13px;font-family:inherit;color:var(--tx)}
+.ed details summary{color:var(--mut);font-size:13px;padding:8px 0}
 .mapas{display:flex;gap:14px;font-size:13px}.mapas a{color:var(--n2);padding:6px 0}
 .imp{background:var(--badbg);color:var(--bad);border-radius:10px;padding:9px 12px;font-weight:700;margin:6px 0;font-size:14px}
 summary{cursor:pointer;padding:6px 0;font-weight:650;font-size:14px}
@@ -128,15 +144,15 @@ summary{cursor:pointer;padding:6px 0;font-weight:650;font-size:14px}
 .ed .r1{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-bottom:8px}.ed .r2{display:grid;grid-template-columns:90px 1fr;gap:8px}
 .ed .ac{display:flex;gap:6px;justify-content:flex-end}.ed .ac .btn{min-width:40px;justify-content:center}
 .ed .tilde{display:flex;gap:8px;align-items:center;margin:0}.ed .tilde input{width:20px;height:20px}
-.guardar{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 58px);display:flex;gap:8px;background:var(--bg);padding:10px 0;margin-top:12px}.guardar .btn{flex:1;justify-content:center}
+.guardar{box-shadow:0 16px 0 var(--bg);position:sticky;bottom:calc(env(safe-area-inset-bottom) + 58px);display:flex;gap:8px;background:var(--bg);padding:10px 0;margin-top:12px}.guardar .btn{flex:1;justify-content:center}
 @media (min-width:900px){.guardar{bottom:0}}
 #impresa{display:none}
 @page{size:A4;margin:14mm}
 @media print{
   html,html[data-tema]{color-scheme:light}html,body{background:#fff!important;color:#111}body.imprimiendo>*{display:none!important}body.imprimiendo>#impresa{display:block!important}
-  #impresa{--tx:#111;--mut:#666;--line:#ddd;--nbg:#fff1eb;--badbg:#fdeaea;--bad:#b3261e;--n2:#c23f0c;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #impresa{--card2:#f1f1f3;--tx:#111;--mut:#666;--line:#ddd;--nbg:#fff1eb;--badbg:#fdeaea;--bad:#b3261e;--n2:#c23f0c;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #impresa .tapa{background:#111;color:#fff;border-radius:10px;padding:16px 18px;margin-bottom:16px}#impresa .tapa h1{margin:4px 0 0;font-size:24px}
-  #impresa .hoja-dia{break-before:page}#impresa .hoja-dia.primero{break-before:auto}.hf,.imp,.req{break-inside:avoid}h4{break-after:avoid}
+  #impresa .hoja-dia{break-before:page}#impresa .hoja-dia.primero{break-before:auto}.hf,.imp,.req,.ficha,.claves{break-inside:avoid}.hf{padding-bottom:10px}h4{break-after:avoid}
 }
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 </style>

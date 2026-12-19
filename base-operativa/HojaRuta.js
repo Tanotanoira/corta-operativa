@@ -44,17 +44,19 @@ function limpiarParteHdr_(parte, d) {
   const l = (x, n) => (Array.isArray(x) ? x : []).slice(0, n);
   if (parte === 'general') {
     return {
-      viajan: t(d.viajan, 2000), notas: t(d.notas, 4000),
+      lista: !!d.lista, viajan: t(d.viajan, 2000), notas: t(d.notas, 4000),
       checklist: l(d.checklist, 60).map(x => ({ t: t(x && x.t), imp: !!(x && x.imp) })).filter(x => x.t),
       contactos: l(d.contactos, 40).map(x => ({ rol: t(x && x.rol, 120), nombre: t(x && x.nombre, 120), tel: t(x && x.tel, 40) })).filter(x => x.nombre || x.tel)
     };
   }
+  const ho = d.hotel || {};
   return {
+    dir: t(d.dir), acceso: t(d.acceso, 600), hotel: { nombre: t(ho.nombre, 160), dir: t(ho.dir), tel: t(ho.tel, 40), notas: t(ho.notas, 600) },
     fecha: /^\d{4}-\d{2}-\d{2}$/.test(d.fecha || '') ? d.fecha : '', titulo: t(d.titulo, 160), ciudad: t(d.ciudad, 160),
     encHora: t(d.encHora, 40), encLugar: t(d.encLugar), traslados: t(d.traslados, 600), notas: t(d.notas, 3000),
     bloques: l(d.bloques, 8).map(b => ({
       titulo: t(b && b.titulo, 120),
-      filas: l(b && b.filas, 50).map(f => ({ h: t(f && f.h, 40), q: t(f && f.q, 600), dur: t(f && f.dur, 40), dir: t(f && f.dir) })).filter(f => f.h || f.q)
+      filas: l(b && b.filas, 50).map(f => ({ h: t(f && f.h, 40), fin: t(f && f.fin, 40), q: t(f && f.q, 600), dur: t(f && f.dur, 40), dir: t(f && f.dir) })).filter(f => f.h || f.q)
     })).filter(b => b.titulo || b.filas.length)
   };
 }
@@ -127,10 +129,14 @@ function renglonesHdr_(partes) {
     const f = d.fecha ? d.fecha.split('-').reverse().join('/') : 'Fecha a confirmar';
     out.push({ t: 'h1', x: f + ' · ' + d.titulo + (d.ciudad ? ' · ' + d.ciudad : '') });
     if (d.encHora || d.encLugar) out.push({ t: 'p', x: 'Punto de encuentro: ' + [d.encHora, d.encLugar].filter(Boolean).join(' · ') });
+    if (d.dir) out.push({ t: 'p', x: 'Dirección: ' + d.dir });
+    if (d.acceso) out.push({ t: 'p', x: 'Acceso y carga: ' + d.acceso });
     if (d.traslados) out.push({ t: 'p', x: 'Traslados: ' + d.traslados });
+    const ho = d.hotel || {}, hotel = [ho.nombre, ho.dir, ho.tel, ho.notas].filter(Boolean).join(' · ');
+    if (hotel) out.push({ t: 'p', x: 'Hotel: ' + hotel });
     d.bloques.forEach(b => {
       if (b.titulo) out.push({ t: 'h2', x: b.titulo });
-      if (b.filas.length) out.push({ t: 'tabla', x: [['Hora', 'Qué', 'Dur.']].concat(b.filas.map(r => [r.h, r.q + (r.dir ? ' (' + r.dir + ')' : ''), r.dur])) });
+      if (b.filas.length) out.push({ t: 'tabla', x: [['Hora', 'Qué', 'Dur.']].concat(b.filas.map(r => [r.h + (r.fin ? ' a ' + r.fin : ''), r.q + (r.dir ? ' (' + r.dir + ')' : ''), r.dur])) });
     });
     if (d.notas) out.push({ t: 'p', x: 'Notas: ' + d.notas });
   });
