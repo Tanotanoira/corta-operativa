@@ -151,13 +151,22 @@ function extrasPen(f, x) {
   if (x.r === 'Comidas') return alimHtml(f);
   if (!ADJ_ITEMS[x.r] || !S.datos.adj) return '';
   const xs = adjVista(f, x.r), r = esc(x.r);
-  return '<div class="adj"><label>' + ADJ_ITEMS[x.r] + ' · archivos y links</label>' + (xs.length ? xs.map(a =>
+  return (x.r === 'Seguros' ? segHtml(f) : '') + '<div class="adj"><label>' + ADJ_ITEMS[x.r] + ' · archivos y links</label>' + (xs.length ? xs.map(a =>
     '<div class="ad"><span class="chip">' + (a.clase === 'link' ? 'Link' : 'Archivo') + '</span>' + (a.u ? '<a href="' + esc(a.u) + '" target="_blank" rel="noopener">' + esc(a.n) + '</a>' : '<span>' + esc(a.n) + '</span>') +
     (a.pend ? '<span class="pend">⏳</span>' : '') + '<button class="btn s peligro" data-t="adjX" data-k="' + esc(a.k) + '" data-i="' + r + '" aria-label="Sacar ' + esc(a.n) + '">✕</button></div>').join('') : '<div class="t2">Nada adjunto todavía.</div>') +
     (S.adjLink === x.r ? '<input id="adjUrl" type="url" placeholder="https://…" autocapitalize="off" style="margin-top:8px"><input id="adjNom" placeholder="Nombre (opcional)" style="margin-top:8px">' +
       '<div class="accesos"><button data-t="adjLinkC">Cancelar</button><button class="pri" data-t="adjLinkG" data-i="' + r + '">Guardar link</button></div>'
       : '<div class="accesos"><label class="subir">Adjuntar archivo<input type="file" id="adjF" data-i="' + r + '" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt"></label><button data-t="adjLink" data-i="' + r + '">Agregar link</button></div>') +
     '<div class="t2">Se sube solo, sin tocar Guardar. Sin señal queda en espera.</div></div>';
+}
+/** Planilla para la aseguradora: la arma la Base en Drive (Google Sheets). Los DNI no pasan por el celu. */
+function segHtml(f) {
+  const s = (S.seg || {})[f.id];
+  return '<div class="adj"><label>Planilla para la aseguradora</label>' +
+    (s ? '<div class="ad"><span class="chip">Sheets</span><a href="' + esc(s.url) + '" target="_blank" rel="noopener">Abrir planilla · ' + s.n + (s.n === 1 ? ' persona' : ' personas') + '</a></div>' +
+      (s.faltan.length ? '<div class="seguro bad">Faltan datos de ' + esc(s.faltan.join(', ')) + ': completalos en la Base de staff y actualizá.</div>' : '') : '') +
+    '<div class="accesos"><button data-t="seguro"' + (S.segCargando === f.id ? ' disabled' : '') + '>' + (S.segCargando === f.id ? 'Armando la planilla…' : s ? 'Actualizar planilla' : 'Armar planilla para el seguro') + '</button></div>' +
+    '<div class="t2">Google Sheets con nombre, DNI, nacimiento, nacionalidad y rol de todos los que van. Se descarga en Excel o PDF desde Sheets. Necesita señal.</div></div>';
 }
 async function crudoB64(file) {
   return new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = mal; r.readAsDataURL(file); });
@@ -216,6 +225,16 @@ document.addEventListener('click', async ev => {
     return;
   }
   const f = S.datos.fechas.find(x => x.id === S.show); if (!f) return;
+  if (a === 'seguro') {
+    if (!navigator.onLine) { toast('Necesitás señal para armar la planilla.'); return; }
+    S.segCargando = f.id; renderQuieto();
+    try {
+      const r = await api({ op: 'seguro', show: f.id }, 120000);
+      if (r.ok) { (S.seg = S.seg || {})[f.id] = r.seguro; toast('Planilla lista: ' + r.seguro.n + (r.seguro.n === 1 ? ' persona.' : ' personas.')); }
+      else toast(r.msg || 'No pude armar la planilla.');
+    } catch (e) { toast('No pude armar la planilla: probá de nuevo con mejor señal.'); }
+    S.segCargando = ''; renderQuieto(); return;
+  }
   if (a === 'adjLink') { S.adjLink = t.dataset.i; renderQuieto(); const i = $('#adjUrl'); if (i) i.focus(); return; }
   if (a === 'adjLinkC') { S.adjLink = ''; renderQuieto(); return; }
   if (a === 'adjLinkG') {

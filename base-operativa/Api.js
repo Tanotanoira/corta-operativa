@@ -26,6 +26,7 @@ function doPost(e) {
     if (!yo) return jsonOut_({ ok: false, error: 'auth', msg: 'Este link no es válido. Pedile a Tano el tuyo.' });
     if (req.op === 'datos') return jsonOut_({ ok: true, datos: datosApp_(yo) });
     if (req.op === 'sync') return jsonOut_({ ok: true, res: syncApp_(yo, req.ops || []) });
+    if (req.op === 'seguro') return jsonOut_({ ok: true, seguro: planillaSeguro_(yo, String(req.show || '')) });
     if (req.op === 'links' || req.op === 'renovar') {
       if (!yo.esTano) return jsonOut_({ ok: false, error: 'permiso', msg: 'Solo Tano.' });
       if (req.op === 'renovar') borrarTokens_(String(req.nombre || ''));
