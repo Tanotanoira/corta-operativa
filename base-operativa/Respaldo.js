@@ -6,16 +6,18 @@
  *     Se guardan las últimas 90 copias; las más viejas van a la papelera.
  *  2. GitHub (repo privado corta-respaldos): cada 6 horas su workflow pide "respaldo" a la API y guarda cada pestaña en CSV,
  *     el staff de cada show y el texto de cada hoja de ruta. Cada respaldo es un commit.
- *  3. Liquidaciones (cada show y gira, el Resumen y las plantillas) y planillas del equipo (con sus gastos): copia en Drive
- *     cada vez que cambian, como mucho una por archivo por día, en "Respaldos de la Base/Liquidaciones y equipo/<fecha>".
+ *  3. Liquidaciones de cada show y gira, Staff y seguro, hojas de ruta y lo que haya en la carpeta de cada integrante:
+ *     copia en Drive cada vez que cambian, como mucho una por archivo por día, en "Respaldos de la Base/Liquidaciones y equipo/<fecha>".
  *     Corre en cada pedido de GitHub (cada 6 horas) y en la copia diaria. No borra copias viejas.
  *  La clave del pedido vive en corta-respaldos (quien la lee ya ve los datos); acá solo está su huella SHA-256.
  *  Cómo recuperar: RESPALDO.md.
  */
 const RESP = { carpeta: 'Respaldos de la Base', guardar: 90, hora: 4, clave: 'respaldoToken', diaria: 20 * 3600 * 1000,
   huella: 'ea001c889c614c7892b121cb21dbb3dead6ed98ac233e799d997f938d1a2ba0c' };
-// Liquidaciones y planillas del equipo. tope: tiempo máximo por pedido (lo que no entra sale en el siguiente). minimo: una copia por archivo por día.
-const RESP_ARCH = { carpeta: 'Liquidaciones y equipo', tope: 45 * 1000, minimo: 20 * 3600 * 1000, prefijo: 'respArch_', avisoUlt: 'respArchAviso' };
+// tope: tiempo máximo por pedido (lo que no entra sale en el siguiente). minimo: una copia por archivo por día.
+const RESP_ARCH = { carpeta: 'Liquidaciones y equipo', tope: 45 * 1000, minimo: 20 * 3600 * 1000, prefijo: 'respArch_', avisoUlt: 'respArchAviso',
+  maxBytes: 25 * 1024 * 1024 }; // archivos subidos de más de 25 MB (videos) no se copian
+// Liquidaciones, staff y seguro, hojas de ruta y lo que haya en las carpetas del equipo.
 
 /** Menú (solo Tano, una vez): disparador diario de la copia en Drive y la clave para GitHub. */
 function activarRespaldo() {
@@ -67,7 +69,7 @@ function soloTano_(c) {
   try { c.getViewers().forEach(u => { if (!esOwner_(u.getEmail())) c.removeViewer(u); }); } catch (e) {}
 }
 
-/** Subcarpeta del día para las copias de liquidaciones y planillas del equipo. */
+/** Subcarpeta del día para las copias de liquidaciones, staff, hojas de ruta y carpetas del equipo. */
 function carpetaRespArch_() {
   const sub = (padre, nombre) => { const it = padre.getFoldersByName(nombre); return it.hasNext() ? it.next() : padre.createFolder(nombre); };
   const c = sub(carpetaResp_(), RESP_ARCH.carpeta); soloTano_(c);
@@ -75,27 +77,37 @@ function carpetaRespArch_() {
   return d;
 }
 
-/** Archivos fuera de la Base que hay que respaldar: {id: tipo}. */
+/** Archivos fuera de la Base que hay que respaldar: {id: tipo}.
+ *  No entran la Base, el Resumen de liquidaciones ni las planillas "Shows de …": esos los copia todas las semanas
+ *  el script aparte de Tano (carpeta "Respaldos Corta"). */
 function archivosParaRespaldo_() {
-  const ids = {}, sumar = (id, tipo) => { if (id && id !== BASE_ID && !ids[id]) ids[id] = tipo; };
-  // liquidaciones: toda la carpeta de Contabilidad (incluye el Resumen y las plantillas) y lo que linkea la Base
+  const pr = propsP_(), ss = base_(), resumen = pr.getProperty('resumenId'), eq = equipo_(ss), planillas = {};
+  eq.forEach(p => { if (p.fileId) planillas[p.fileId] = true; });
+  const ids = {}, sumar = (id, tipo) => { if (id && id !== BASE_ID && id !== resumen && !planillas[id] && !ids[id]) ids[id] = tipo; };
+  // liquidaciones: toda la carpeta de Contabilidad (incluye las plantillas) y lo que linkea la Base
   const fs = DriveApp.getFolderById(CFG.carpetaConta).getFilesByType(MimeType.GOOGLE_SHEETS);
   while (fs.hasNext()) sumar(fs.next().getId(), 'liquidación');
-  sumar(propsP_().getProperty('resumenId'), 'resumen');
-  const ss = base_();
+  // por cada show y gira (activos y terminados): liquidación, staff y seguro, hoja de ruta
   ['Shows', PAGO.hoja, GIRA.hoja, GIRA.hojaTerm].forEach(nm => {
-    const d = datosHoja_(ss, nm); if (d) d.urls.forEach(u => sumar(fidDe_(u['Contabilidad']), 'liquidación'));
+    const d = datosHoja_(ss, nm); if (!d) return;
+    d.urls.forEach(u => { sumar(fidDe_(u['Contabilidad']), 'liquidación'); sumar(fidDe_(u['Staff y seguro']), 'staff'); sumar(fidDe_(u['Hoja de ruta']), 'hoja de ruta'); });
   });
-  // planillas del equipo (Shows de cada uno, con sus gastos)
-  equipo_(ss).forEach(p => sumar(p.fileId, 'equipo'));
+  // lo que cada integrante tenga en su carpeta (los accesos directos apuntan a archivos que ya están arriba)
+  const recorrer = (c, prof) => {
+    const it = c.getFiles();
+    while (it.hasNext()) { const f = it.next(); if (f.getMimeType() !== MimeType.SHORTCUT && f.getSize() < RESP_ARCH.maxBytes) sumar(f.getId(), 'carpeta del equipo'); }
+    if (prof < 3) { const sub = c.getFolders(); while (sub.hasNext()) recorrer(sub.next(), prof + 1); }
+  };
+  eq.forEach(p => { if (!p.carpetaId) return; try { recorrer(DriveApp.getFolderById(p.carpetaId), 0); } catch (e) { console.error('carpeta de ' + p.nombre + ': ' + e); } });
   return ids;
 }
 
-/** Copia en Drive las liquidaciones y planillas del equipo que cambiaron desde su última copia (como mucho una por día cada una). */
+/** Copia en Drive los archivos de archivosParaRespaldo_ que cambiaron desde su última copia (como mucho una por día cada una). */
 function respaldoArchivos_() {
   const t0 = Date.now(), pr = propsP_(), ids = archivosParaRespaldo_(), errores = [];
   let destino = null, copias = 0, pendientes = 0;
   Object.keys(ids).forEach(id => {
+    if (Date.now() - t0 > 2 * RESP_ARCH.tope) { pendientes++; return; } // revisar también tiene un tope: el resto, en el próximo pedido
     try {
       const f = DriveApp.getFileById(id), u = f.getLastUpdated().getTime();
       const prev = JSON.parse(pr.getProperty(RESP_ARCH.prefijo + id) || '{}');
@@ -113,7 +125,7 @@ function respaldoArchivos_() {
     // un mail por día como mucho
     if (Date.now() - Number(pr.getProperty(RESP_ARCH.avisoUlt) || 0) > RESP_ARCH.minimo) {
       pr.setProperty(RESP_ARCH.avisoUlt, String(Date.now()));
-      try { MailApp.sendEmail(OWNER, '[Corta] No se pudieron respaldar ' + errores.length + ' archivos (liquidaciones / equipo)', errores.join('\n')); } catch (e) {}
+      try { MailApp.sendEmail(OWNER, '[Corta] No se pudieron respaldar ' + errores.length + ' archivos (liquidaciones, staff, hojas de ruta)', errores.join('\n')); } catch (e) {}
     }
   }
   return { copias: copias, pendientes: pendientes, errores: errores.length };
