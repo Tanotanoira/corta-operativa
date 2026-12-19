@@ -232,6 +232,8 @@ function staffDeShow_(sh, enc, fila, fid, L) {
   if (enc3[4] !== venue) st.getRange('F3').setValue(venue);
   if (fv instanceof Date) { if (enc3[6] !== Utilities.formatDate(fv, 'America/Argentina/Buenos_Aires', 'dd/MM/yyyy')) st.getRange('H3').setValue(fv).setNumberFormat('dd/mm/yyyy'); }
   else if (enc3[6] !== 'A confirmar') st.getRange('H3').setValue('A confirmar');
+  // banda y management que van siempre con el artista (Listas, columna D)
+  try { if (asegurarFijos_(ss, st, gd('Artista'), L)) { SpreadsheetApp.flush(); CacheService.getScriptCache().remove('stf_' + fid); } } catch (e) { console.error('fijos ' + gd('ID') + ': ' + e); }
   // puestos → requisitos
   // un puesto puede tener varias personas (p. ej. dos de stage): Resuelto si hay al menos una confirmada y nadie pendiente
   const v = st.getRange(STF.fila0, 1, STF.nFilas, STF.nCols).getDisplayValues(), grupos = {}, res = {};
