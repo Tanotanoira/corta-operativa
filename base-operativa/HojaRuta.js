@@ -51,7 +51,9 @@ function limpiarParteHdr_(parte, d) {
   }
   const ho = d.hotel || {};
   return {
-    dir: t(d.dir), acceso: t(d.acceso, 600), hotel: { nombre: t(ho.nombre, 160), dir: t(ho.dir), tel: t(ho.tel, 40), notas: t(ho.notas, 600) },
+    dir: t(d.dir), acceso: t(d.acceso, 600), hotel: { nombre: t(ho.nombre, 160), dir: t(ho.dir), tel: t(ho.tel, 40), notas: t(ho.notas, 600), checkin: t(ho.checkin, 40), checkout: t(ho.checkout, 40), reserva: t(ho.reserva, 80) },
+    tramos: l(d.tramos, 12).map(x => ({ tipo: t(x && x.tipo, 40), num: t(x && x.num, 60), desde: t(x && x.desde, 160), hasta: t(x && x.hasta, 160), sale: t(x && x.sale, 40), llega: t(x && x.llega, 40),
+      reserva: t(x && x.reserva, 80), quienes: t(x && x.quienes, 600), notas: t(x && x.notas, 400) })).filter(x => x.num || x.desde || x.hasta || x.sale || x.reserva),
     fecha: /^\d{4}-\d{2}-\d{2}$/.test(d.fecha || '') ? d.fecha : '', titulo: t(d.titulo, 160), ciudad: t(d.ciudad, 160),
     encHora: t(d.encHora, 40), encLugar: t(d.encLugar), traslados: t(d.traslados, 600), notas: t(d.notas, 3000),
     bloques: l(d.bloques, 8).map(b => ({

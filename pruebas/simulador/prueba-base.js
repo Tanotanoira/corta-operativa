@@ -86,6 +86,13 @@ if (tiene('opPlata_')) intento('seña y saldo', () => {
   ok(!B.api(B.links.beto, { op: 'datos' }).datos.fechas.some(f => f.plata && f.plata.sena), 'a quien no corresponde no le baja');
 });
 
+if (tiene('limpiarParteHdr_')) intento('hoja de ruta: viajes y hotel como datos', () => {
+  const d = B.ctx.limpiarParteHdr_('d1', { fecha: '2027-01-05', titulo: 'Viaje', hotel: { nombre: 'Hotel Inventado', checkin: '14:00', reserva: 'H1' }, bloques: [],
+    tramos: [{ tipo: 'Vuelo', num: 'XX1', desde: 'A', hasta: 'B', sale: '08:10', reserva: 'R1', quienes: 'Banda', basura: 'no' }, { tipo: 'Micro' }] });
+  ok(d.tramos.length === 1 && d.tramos[0].num === 'XX1' && d.tramos[0].reserva === 'R1' && !('basura' in d.tramos[0]), 'guarda los tramos con datos y descarta los vacíos y campos de más');
+  ok(d.hotel.checkin === '14:00' && d.hotel.reserva === 'H1', 'hotel con check-in y reserva');
+});
+
 intento('datos', () => {
   const d = B.api(B.links.tano, { op: 'datos' });
   ok(d.ok && d.datos.fechas.length === 5, 'datos de Tano: 5 fechas');
