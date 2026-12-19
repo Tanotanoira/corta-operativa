@@ -2,7 +2,8 @@
  *  - Finalizados: shows que ya pasaron. Las fechas de una gira aparecen recién cuando terminó la gira entera:
  *    todos sus shows pasaron y el último día de la hoja de ruta (la vuelta) también.
  *  - Cobro de cada show: Sin cobrar / Parcial / Cobrado + notas (qué se pagó, qué falta). Pestaña "Cobros" de la Base.
- *    Solo Tano (como las liquidaciones en la app).
+ *    Tano, y el responsable de una producción (no management) en sus shows: la misma regla que las liquidaciones.
+ *  - Las filas de ejemplo (artista que empieza con "EJEMPLO") no se muestran.
  *  - Contabilidad (solo Tano): sale de la pestaña Detalle del "Resumen de liquidaciones" (se arma solo todos los días).
  */
 const CIERRE = {
@@ -40,7 +41,7 @@ function finHojaGiras_(ss) {
 function finalizadosApp_(ss, yo) {
   const nom = yo.nombre.toLowerCase(), hoy = soloDia_(new Date()), hoyIso = Utilities.formatDate(hoy, APP.tz, 'yyyy-MM-dd');
   const desde = new Date(hoy.getFullYear(), hoy.getMonth() - CIERRE.meses, 1), iso = f => Utilities.formatDate(f, APP.tz, 'yyyy-MM-dd');
-  const cobros = yo.esTano ? leerCobros_(ss) : {}, finHdr = finHojaGiras_(ss), filas = [], giras = {};
+  const cobros = leerCobros_(ss), tanoL = tanoP_(ss).nombre.toLowerCase(), finHdr = finHojaGiras_(ss), filas = [], giras = {};
   const fuentes = [[datosBase_(), false], [datosTerminados_(ss), false], [datosHoja_(ss, GIRA.hoja), true], [datosHoja_(ss, GIRA.hojaTerm), true]];
   fuentes.forEach(([d, esGira]) => {
     if (!d) return;
@@ -48,7 +49,7 @@ function finalizadosApp_(ss, yo) {
       const g = nm => { const c = d.enc.indexOf(nm); return c < 0 ? '' : String(d.disp[i][c] || '').trim(); };
       const id = idFila_(d, i);
       if (esGira && !id) { const gid = giraFila_(d, i); giras[gid] = giras[gid] || { nombre: g('Evento / Venue'), fechas: [] }; giras[gid].nombre = g('Evento / Venue') || giras[gid].nombre; return; }
-      if (!id || g('Estado') === 'Cancelado') return;
+      if (!id || g('Estado') === 'Cancelado' || /^ejemplo/i.test(g('Artista'))) return;
       if (!yo.esTano && asignados_(d, i).indexOf(nom) < 0) return;
       const f = d.vals[i][d.enc.indexOf('Fecha')]; if (!(f instanceof Date)) return;
       const gid = esGira ? giraFila_(d, i) : '';
@@ -58,7 +59,7 @@ function finalizadosApp_(ss, yo) {
       const tipo = esGira ? 'Gira' : g('Tipo');
       const o = { id: id, gira: gid, fecha: iso(f), artista: g('Artista'), venue: g('Evento / Venue'), ciudad: g('Ciudad'), tipo: tipo,
         cat: ['Producción', 'Booking'].indexOf(tipo) >= 0 ? 'Corta Producciones' : (g('Artista') || 'Sin artista') };
-      if (yo.esTano) { const c = cobros[id] || {}; Object.assign(o, { pago: g(PAGO.col), conta: d.urls[i]['Contabilidad'] || '', arreglo: g('Arreglo'), cobro: c.v || 'Sin cobrar', notas: c.notas || '', quien: c.quien || '' }); }
+      if (yo.esTano || liquidacionVisible_(d, i, yo, tanoL)) { const c = cobros[id] || {}; Object.assign(o, { liq: true, conta: d.urls[i]['Contabilidad'] || '', cobro: c.v || 'Sin cobrar', notas: c.notas || '', quien: c.quien || '' }, yo.esTano ? { pago: g(PAGO.col), arreglo: g('Arreglo') } : {}); }
       filas.push(o);
     });
   });
@@ -69,11 +70,12 @@ function finalizadosApp_(ss, yo) {
     shows: filas.filter(x => !x.gira || (fin[x.gira] && fin[x.gira] < hoyIso)).sort((a, b) => a.fecha < b.fecha ? 1 : -1) };
 }
 
-/** op: {show, base: {v, notas}, cambios: {v?, notas?}}  Solo Tano. */
+/** op: {show, base: {v, notas}, cambios: {v?, notas?}}  Tano o el responsable de la producción. */
 function opCobro_(yo, op) {
-  if (!yo.esTano) return { estado: 'error', msg: 'El cobro lo marca solo Tano' };
   const ss = base_(), id = String(op.show || ''), s = showApp_(ss, id, yo);
   if (!s) return { estado: 'error', msg: 'No encuentro el show ' + id };
+  if (!yo.esTano && !(s.puede && liquidacionVisible_({ enc: s.enc, disp: s.sh.getRange(s.fila, 1, 1, s.enc.length).getDisplayValues() }, 0, yo, tanoP_(ss).nombre.toLowerCase())))
+    return { estado: 'error', msg: 'El cobro de ' + id + ' lo marca Tano o el responsable de la producción' };
   const c = op.cambios || {}, b = op.base || {}, act = leerCobros_(ss)[id] || { v: 'Sin cobrar', notas: '' };
   if ('v' in c && CIERRE.estados.indexOf(c.v) < 0) return { estado: 'error', msg: 'Estado de cobro desconocido' };
   const campos = Object.keys(c).filter(k => (k === 'v' || k === 'notas') && String(c[k] || '') !== String(act[k] || ''));
@@ -89,16 +91,18 @@ function opCobro_(yo, op) {
 
 /** Contabilidad para la app (solo Tano): filas del Detalle del resumen de liquidaciones + cobro. */
 function contaApp_(yo, actualizar) {
-  if (!yo.esTano) throw new Error('Solo Tano');
-  if (actualizar || !propsP_().getProperty('resumenId')) actualizarResumen();
+  if (yo.esTano && (actualizar || !propsP_().getProperty('resumenId'))) actualizarResumen();
+  const nom = yo.nombre.toLowerCase();
   const ss = archivoResumen_(), det = ss.getSheetByName('Detalle'); if (!det) return { filas: [], ts: '' };
   const n = det.getLastRow() - 3; if (n < 1) return { filas: [], ts: '' };
   const v = det.getRange(4, 1, n, 13).getValues(), fo = det.getRange(4, 13, n, 1).getFormulas(), cob = leerCobros_(base_());
   const filas = v.map((r, k) => {
-    if (!r[1]) return null;
+    if (!r[1] || /^ejemplo/i.test(String(r[2] || ''))) return null;
+    const tipo = String(r[4] || ''), rN = String(r[5] || '').trim(), sN = String(r[6] || '').trim(), mio = [rN.toLowerCase(), sN.toLowerCase()].indexOf(nom) >= 0;
+    if (!yo.esTano && !(mio && ['Producción', 'Booking'].indexOf(tipo) >= 0 && !rmDe_(String(r[2] || '')))) return null; // el equipo: solo sus producciones
     const u = /HYPERLINK\("([^"]+)"/i.exec(fo[k][0] || ''), c = cob[String(r[1]).trim()] || {};
     return { fecha: r[0] instanceof Date ? Utilities.formatDate(r[0], APP.tz, 'yyyy-MM-dd') : '', fechaTxt: r[0] instanceof Date ? '' : String(r[0] || ''), id: String(r[1]).trim(), artista: String(r[2] || ''), evento: String(r[3] || ''),
-      tipo: String(r[4] || ''), total: Number(r[7]) || 0, corta: Number(r[8]) || 0, resp: Number(r[9]) || 0, seg: Number(r[10]) || 0, pago: String(r[11] || ''), url: u ? u[1] : '', cobro: c.v || 'Sin cobrar', notas: c.notas || '' };
+      tipo: tipo, respNom: rN, segNom: sN, total: Number(r[7]) || 0, corta: yo.esTano ? Number(r[8]) || 0 : 0, resp: Number(r[9]) || 0, seg: Number(r[10]) || 0, tuyo: (rN.toLowerCase() === nom ? Number(r[9]) || 0 : 0) + (sN.toLowerCase() === nom ? Number(r[10]) || 0 : 0), pago: String(r[11] || ''), url: u ? u[1] : '', cobro: c.v || 'Sin cobrar', notas: c.notas || '' };
   }).filter(Boolean);
-  return { filas: filas, ts: Utilities.formatDate(DriveApp.getFileById(ss.getId()).getLastUpdated(), APP.tz, 'dd/MM HH:mm'), url: ss.getUrl() };
+  return { filas: filas, ts: Utilities.formatDate(DriveApp.getFileById(ss.getId()).getLastUpdated(), APP.tz, 'dd/MM HH:mm'), url: yo.esTano ? ss.getUrl() : '' };
 }

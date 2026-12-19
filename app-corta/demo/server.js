@@ -47,7 +47,7 @@ const datos = { yo: { nombre: 'Persona Demo', esTano: true }, fechas, giras: { G
     { id: 'S084', gira: 'G0', fecha: dia(-21), artista: 'Luna Ficticia', venue: 'Sala Costa', ciudad: 'Mar del Plata', tipo: 'Gira', cat: 'Luna Ficticia', cobro: 'Sin cobrar', notas: '', pago: 'Pendiente', conta: '' }] } };
 const CONTA = { ts: '19/12 07:00', url: 'https://example.com/resumen', filas: [
   { fecha: dia(-4), id: 'S090', artista: 'Los Ejemplos', evento: 'Club Viejo', tipo: 'Management', total: 450000, corta: 67500, pago: 'Pendiente', url: 'https://example.com/liq', cobro: 'Sin cobrar', notas: '' },
-  { fecha: dia(-11), id: 'S089', artista: 'Fiesta Inventada', evento: 'Galpón Pasado', tipo: 'Producción', total: 2300000, corta: 690000, pago: 'Pendiente', url: 'https://example.com/liq', cobro: 'Parcial', notas: '' },
+  { fecha: dia(-11), id: 'S089', artista: 'Fiesta Inventada', evento: 'Galpón Pasado', tipo: 'Producción', respNom: 'Otra Persona', segNom: '', resp: 1610000, seg: 0, tuyo: 0, total: 2300000, corta: 690000, pago: 'Pendiente', url: 'https://example.com/liq', cobro: 'Parcial', notas: '' },
   { fecha: dia(-20), id: 'S085', artista: 'Luna Ficticia', evento: 'Teatro del Sur', tipo: 'Management', total: 800000, corta: 120000, pago: 'Pagado', url: '', cobro: 'Cobrado', notas: '' },
   { fecha: dia(-21), id: 'S084', artista: 'Luna Ficticia', evento: 'Sala Costa', tipo: 'Management', total: 600000, corta: 90000, pago: 'Pendiente', url: '', cobro: 'Sin cobrar', notas: '' }] };
 /* HojaRuta.js de verdad, con una planilla en memoria. Con k=otra… entra otra persona; con k=ajena… una sin shows asignados. */
@@ -105,8 +105,8 @@ http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x').pathname;
   if (u === '/api-demo') {
     let b = ''; q.on('data', c => b += c).on('end', () => {
-      const p = JSON.parse(b), yo = quien(p.k);
-      const x = p.op === 'conta' ? { ok: true, conta: CONTA } : p.op === 'seguro' ? { ok: true, seguro: { url: 'https://example.com/seguro-demo', n: 5, faltan: ['Beto Ejemplo'], ts: new Date().toISOString() } } : p.op === 'datos' ? { ok: true, datos: Object.assign({}, datos, { fechas: fechas.map(f => { const o = Object.assign({}, f, { contactos: contactosDe(f) }); if (!yo.esTano) { delete o.arreglo; delete o.pago; delete o.conta; } return o; }), roles: require('vm').runInContext('CONT.roles', HR), yo: { nombre: yo.nombre, esTano: !!yo.esTano }, hdrs: HR.hdrsApp_(ssFalsa, fechas, datos.giras), pendCfg: HR.pendCfg_(yo), pend: HR.pendApp_(ssFalsa, yo, fechas), lugares: HR.lugaresApp_(ssFalsa, fechas) }) } : p.op === 'sync' ? { ok: true, res: p.ops.map(o => sync(o, yo)) } : { ok: true, equipo: [{ nombre: 'Persona Demo', mail: '', tel: '', link: 'https://example.com/#k=demo' }] };
+      const p = JSON.parse(b), yo = quien(p.k); datos.fin.shows.forEach(x => { x.liq = !!yo.esTano; });
+      const x = p.op === 'conta' ? { ok: true, conta: CONTA } : p.op === 'seguro' ? { ok: true, seguro: { url: 'https://example.com/seguro-demo', n: 5, faltan: ['Beto Ejemplo'], ts: new Date().toISOString() } } : p.op === 'datos' ? { ok: true, datos: Object.assign({}, datos, { fechas: fechas.map(f => { const o = Object.assign({}, f, { contactos: contactosDe(f) }); if (!yo.esTano) { delete o.arreglo; delete o.pago; delete o.conta; } return o; }), roles: require('vm').runInContext('CONT.roles', HR), yo: { nombre: yo.nombre, esTano: !!yo.esTano, conta: !!yo.esTano }, hdrs: HR.hdrsApp_(ssFalsa, fechas, datos.giras), pendCfg: HR.pendCfg_(yo), pend: HR.pendApp_(ssFalsa, yo, fechas), lugares: HR.lugaresApp_(ssFalsa, fechas) }) } : p.op === 'sync' ? { ok: true, res: p.ops.map(o => sync(o, yo)) } : { ok: true, equipo: [{ nombre: 'Persona Demo', mail: '', tel: '', link: 'https://example.com/#k=demo' }] };
       setTimeout(() => { r.setHeader('Content-Type', 'application/json'); r.end(JSON.stringify(x)); }, 300);
     }); return;
   }

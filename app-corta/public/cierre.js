@@ -18,45 +18,54 @@ function marcarFalta(sels, msg) {
   els[0].focus();
 }
 
-/* ---------- Finalizados ---------- */
+/* ---------- Cobro (Finalizados y Contabilidad) ----------
+ * Lo marca Tano y, en sus producciones (no management), el responsable: la Base solo manda "cobro" a quien puede verlo. */
 function cobroVista(x) {
   const c = { v: x.cobro || 'Sin cobrar', notas: x.notas || '' };
   S.cola.forEach(o => { if (o.op.tipo === 'cobro' && o.op.show === x.id) { Object.assign(c, o.op.cambios); c.pend = true; } });
   return c;
 }
 const finLista = () => (S.datos.fin && S.datos.fin.shows) || [];
+/** El show con su cobro: de Finalizados o, si no está ahí, de la Contabilidad. */
+const conCobro = id => finLista().find(z => z.id === id && z.liq) || (S.conta && S.conta.filas.find(z => z.id === id));
+function panelCobro(x) {
+  const c = cobroVista(x);
+  return '<div class="panel"><label id="lc' + esc(x.id) + '">Cobro</label><div class="seg" role="radiogroup" aria-labelledby="lc' + esc(x.id) + '">' + COBROS.map(v => '<button role="radio" aria-checked="' + (S.finV === v) + '" data-c="finV" data-x="' + v + '" class="' + (S.finV === v ? 'on' : '') + '">' + v + '</button>').join('') + '</div>' +
+    (S.finV !== 'Sin cobrar' || c.notas ? '<label for="finNota">' + (S.finV === 'Parcial' ? 'Qué se pagó y qué falta' : 'Notas') + '</label><textarea id="finNota" placeholder="Ej.: cobramos la seña de $ 500.000; falta el saldo, lo paga el lunes por transferencia">' + esc(c.notas) + '</textarea>' : '') +
+    ((x.conta || x.url) ? '<div class="links"><a href="' + esc(x.conta || x.url) + '" target="_blank" rel="noopener">Liquidación</a>' + (x.pago ? '<span class="chip">Pago a todos: ' + esc(x.pago) + '</span>' : '') + '</div>' : '') +
+    '<div class="accesos"><button data-c="cerrarFin">Cancelar</button><button class="pri" data-c="guardarFin" data-x="' + esc(x.id) + '">Guardar</button></div></div>';
+}
+
+/* ---------- Finalizados ---------- */
 function vistaFinalizados() {
-  if (!S.datos.fin) return '<div class="vacio">Abrí la app con señal para bajar los finalizados.</div>';
-  const tano = S.datos.yo.esTano, xs = finLista(), cnt = v => xs.filter(x => cobroVista(x).v === v).length;
+  if (!S.datos.fin) {
+    if (S.online && !S.sync) sincronizar();
+    return S.online ? '<div class="esq" aria-hidden="true"><i></i><i></i></div><div class="vacio">Bajando los finalizados…</div>' : '<div class="vacio">Sin señal: los finalizados bajan la próxima vez que haya señal.</div>';
+  }
+  const xs = finLista(), conC = xs.filter(x => x.liq), cnt = v => conC.filter(x => cobroVista(x).v === v).length;
   let h = '';
-  if (tano) h += '<div class="cuenta3">' + [['Sin cobrar', 'r'], ['Parcial', 'a'], ['Cobrado', '']].map(c => '<button data-c="filtroFin" data-x="' + c[0] + '" class="' + c[1] + (S.fF === c[0] ? ' on' : '') + '" aria-pressed="' + (S.fF === c[0]) + '"><b>' + cnt(c[0]) + '</b><span>' + c[0] + '</span></button>').join('') + '</div>';
-  const ys = xs.filter(x => !S.fF || cobroVista(x).v === S.fF);
+  if (conC.length) h += '<div class="cuenta3">' + [['Sin cobrar', 'r'], ['Parcial', 'a'], ['Cobrado', '']].map(c => '<button data-c="filtroFin" data-x="' + c[0] + '" class="' + c[1] + (S.fF === c[0] ? ' on' : '') + '" aria-pressed="' + (S.fF === c[0]) + '"><b>' + cnt(c[0]) + '</b><span>' + c[0] + '</span></button>').join('') + '</div>';
+  const ys = xs.filter(x => !S.fF || (x.liq && cobroVista(x).v === S.fF));
   if (!ys.length) return h + '<div class="vacio">' + (S.fF ? 'Nada en "' + esc(S.fF) + '". <button class="btn s" data-c="filtroFin" data-x="' + esc(S.fF) + '">Ver todo</button>' : 'Todavía no hay shows terminados.') + '</div>';
   let mes = '';
   ys.forEach(x => {
     const d = fechaDe(x.fecha), m = MESES[d.getMonth()] + ' ' + d.getFullYear();
     if (m !== mes) { mes = m; h += '<h2 class="sec">' + esc(m) + '</h2>'; }
-    h += tarjetaFin(x, tano);
+    h += tarjetaFin(x);
   });
   return h;
 }
-function tarjetaFin(x, tano) {
-  const d = fechaDe(x.fecha), c = tano ? cobroVista(x) : null, abierto = S.finEd === x.id, g = x.gira && S.datos.fin.giras[x.gira];
-  let h = '<div class="card"><' + (tano ? 'button class="fila finb" data-c="abrirFin" data-x="' + esc(x.id) + '" aria-expanded="' + abierto + '"' : 'div class="fila"') + '>' +
+function tarjetaFin(x) {
+  const d = fechaDe(x.fecha), c = x.liq ? cobroVista(x) : null, abierto = S.finEd === x.id, g = x.gira && S.datos.fin.giras[x.gira];
+  return '<div class="card"><' + (c ? 'button class="fila finb" data-c="abrirFin" data-x="' + esc(x.id) + '" aria-expanded="' + abierto + '"' : 'div class="fila"') + '>' +
     '<div class="dia"><div class="d">' + d.getDate() + '</div><div class="s">' + DIAS[d.getDay()] + '</div></div>' + avatar(x.cat || x.artista, 36) +
-    '<div style="flex:1;min-width:0;text-align:left"><div class="t1">' + esc(x.venue || 'A confirmar') + '</div><div class="t2">' + esc([x.artista, x.ciudad, g ? g.nombre || x.gira : ''].filter(Boolean).join(' · ')) + '</div>' +
+    '<div style="flex:1;min-width:0;text-align:left"><div class="t1">' + esc(x.venue || '[A COMPLETAR]') + '</div><div class="t2">' + esc([x.artista, x.ciudad, g ? g.nombre || x.gira : ''].filter(Boolean).join(' · ')) + '</div>' +
     (c && c.notas && !abierto ? '<div class="t2 nota-c">' + esc(c.notas) + '</div>' : '') + '</div>' +
-    (c ? '<span class="chip ' + NIVEL_COBRO[c.v] + '">' + esc(c.v) + (c.pend ? ' ⏳' : '') + '</span>' : '') + '</' + (tano ? 'button' : 'div') + '>';
-  if (abierto) {
-    h += '<div class="panel"><label>Cobro</label><div class="seg" role="radiogroup" aria-label="Cobro">' + COBROS.map(v => '<button role="radio" aria-checked="' + (S.finV === v) + '" data-c="finV" data-x="' + v + '" class="' + (S.finV === v ? 'on' : '') + '">' + v + '</button>').join('') + '</div>' +
-      (S.finV !== 'Sin cobrar' || c.notas ? '<label for="finNota">' + (S.finV === 'Parcial' ? 'Qué se pagó y qué falta' : 'Notas') + '</label><textarea id="finNota" placeholder="Ej.: cobramos la seña de $ 500.000; falta el saldo, lo paga el lunes por transferencia">' + esc(c.notas) + '</textarea>' : '') +
-      (x.conta ? '<div class="links"><a href="' + esc(x.conta) + '" target="_blank" rel="noopener">Liquidación</a>' + (x.pago ? '<span class="chip">Pago a todos: ' + esc(x.pago) + '</span>' : '') + '</div>' : '') +
-      '<div class="accesos"><button data-c="cerrarFin">Cancelar</button><button class="pri" data-c="guardarFin" data-x="' + esc(x.id) + '">Guardar</button></div></div>';
-  }
-  return h + '</div>';
+    (c ? '<span class="chip ' + NIVEL_COBRO[c.v] + '">' + esc(c.v) + (c.pend ? ' ⏳' : '') + '</span>' : '') + '</' + (c ? 'button' : 'div') + '>' + (abierto && c ? panelCobro(x) : '') + '</div>';
 }
 
-/* ---------- Contabilidad ---------- */
+/* ---------- Contabilidad ----------
+ * Tano: todo (total, por banda, por persona y por show). El equipo: solo sus producciones (no management), con lo que le toca. */
 async function cargarConta(actualizar) {
   if (S.contaCargando) return;
   if (!navigator.onLine) { toast('Sin señal: se muestra lo último que bajó.'); return; }
@@ -68,25 +77,40 @@ async function cargarConta(actualizar) {
   S.contaCargando = false; render();
 }
 const sumar = (xs, k) => xs.reduce((a, x) => a + (x[k] || 0), 0);
+const PRODU = ['Producción', 'Booking'];
 function vistaConta() {
-  if (!S.datos.yo.esTano) return '<div class="vacio">La contabilidad la ve solo Tano.</div>';
+  const tano = S.datos.yo.esTano;
+  if (!tano && !S.datos.yo.conta) return '<div class="vacio">Acá vas a ver la liquidación de las producciones donde seas responsable.</div>';
   if (!S.conta && !S.contaCargando) { DB.get('conta').then(c => { if (c && !S.conta) { S.conta = c; render(); } }); cargarConta(); }
-  if (!S.conta) return '<div class="card"><div class="t1">Bajando la contabilidad…</div><div class="t2">Sale del resumen de liquidaciones.</div></div>';
-  const todas = S.conta.filas, anios = [...new Set(todas.map(x => (x.fecha || '').slice(0, 4)).filter(Boolean))].sort().reverse();
-  if (!S.anio || anios.indexOf(S.anio) < 0) S.anio = anios.indexOf(hoyISO().slice(0, 4)) >= 0 ? hoyISO().slice(0, 4) : anios[0] || '';
-  const xs = todas.filter(x => !S.anio || (x.fecha || '').slice(0, 4) === S.anio).map(x => { const fy = finLista().find(z => z.id === x.id); return Object.assign({}, x, { paso: !!x.fecha && x.fecha < hoyISO(), cobro: cobroVista(fy || { id: x.id, cobro: x.cobro, notas: x.notas }).v }); }), ya = xs.filter(x => x.paso);
-  let h = (anios.length > 1 ? '<div class="seg">' + anios.map(a => '<button data-c="anio" data-x="' + a + '" class="' + (a === S.anio ? 'on' : '') + '">' + a + '</button>').join('') + '</div>' : '') +
-    '<div class="resu"><div><span>Total productora</span><b>' + plata(sumar(xs, 'total')) + '</b></div><div><span>Para Corta</span><b>' + plata(sumar(xs, 'corta')) + '</b></div>' +
+  if (!S.conta) return '<div class="esq" aria-hidden="true"><i></i><i></i></div><div class="vacio">Bajando la contabilidad…</div>';
+  const todas = S.conta.filas, anios = [...new Set(todas.map(x => (x.fecha || '').slice(0, 4)).filter(Boolean))].sort().reverse(), hoy = hoyISO();
+  if (!S.anio || anios.indexOf(S.anio) < 0) S.anio = anios.indexOf(hoy.slice(0, 4)) >= 0 ? hoy.slice(0, 4) : anios[0] || '';
+  const xs = todas.filter(x => !S.anio || (x.fecha || '').slice(0, 4) === S.anio).map(x => Object.assign({}, x, { paso: !!x.fecha && x.fecha < hoy, cobro: cobroVista(conCobro(x.id) || x).v })), ya = xs.filter(x => x.paso);
+  let h = anios.length > 1 ? '<div class="seg">' + anios.map(a => '<button data-c="anio" data-x="' + a + '" class="' + (a === S.anio ? 'on' : '') + '">' + a + '</button>').join('') + '</div>' : '';
+  h += '<div class="resu"><div><span>' + (tano ? 'Total productora' : 'Total de tus producciones') + '</span><b>' + plata(sumar(xs, 'total')) + '</b></div><div><span>' + (tano ? 'Para Corta' : 'Para vos') + '</span><b>' + plata(sumar(xs, tano ? 'corta' : 'tuyo')) + '</b></div>' +
     '<div><span>Shows</span><b>' + xs.length + '</b></div><div><span>Ya hechos: sin cobrar / parcial</span><b class="' + (ya.some(x => x.cobro !== 'Cobrado') ? 'warn' : '') + '">' + ya.filter(x => x.cobro === 'Sin cobrar').length + ' / ' + ya.filter(x => x.cobro === 'Parcial').length + '</b></div></div>';
-  const arts = [...new Set(xs.map(x => x.artista || 'Sin artista'))].map(a => { const ys = xs.filter(x => (x.artista || 'Sin artista') === a); return { a: a, n: ys.length, total: sumar(ys, 'total'), corta: sumar(ys, 'corta') }; }).sort((a, b) => b.corta - a.corta);
-  h += '<h2 class="sec">Por banda</h2><div class="card"><table class="tabla"><thead><tr><th>Artista</th><th>Shows</th><th>Total</th><th>Corta</th></tr></thead><tbody>' +
-    arts.map(r => '<tr><th scope="row"><span class="fila" style="gap:8px">' + avatar(r.a, 24) + esc(r.a) + '</span></th><td>' + r.n + '</td><td>' + plata(r.total) + '</td><td>' + plata(r.corta) + '</td></tr>').join('') + '</tbody></table></div>';
-  h += '<h2 class="sec">Por show</h2>' + (xs.length ? xs.map(x => { const d = fechaDe(x.fecha);
-    return '<div class="card"><div class="fila"><div class="dia"><div class="d">' + (d ? d.getDate() : '–') + '</div><div class="s">' + (d ? MESES[d.getMonth()].slice(0, 3) : '') + '</div></div><div style="flex:1;min-width:0"><div class="t1">' + esc(x.evento || x.id) + '</div><div class="t2">' + esc([x.artista, x.tipo, x.id].filter(Boolean).join(' · ')) + '</div></div>' +
-      '<div class="montos"><b>' + plata(x.corta) + '</b><span>de ' + plata(x.total) + '</span></div></div><div class="faltan">' + (x.paso ? '<span class="chip ' + NIVEL_COBRO[x.cobro] + '">' + esc(x.cobro) + '</span>' : '<span class="chip">Todavía no se hizo</span>') + (x.pago ? '<span class="chip">Pago a todos: ' + esc(x.pago) + '</span>' : '') +
-      (x.url ? '<a class="chip" href="' + esc(x.url) + '" target="_blank" rel="noopener">Liquidación</a>' : '') + '</div></div>'; }).join('') : '<div class="vacio">No hay liquidaciones de ' + esc(S.anio) + '.</div>');
+  if (tano) {
+    const arts = [...new Set(xs.map(x => x.artista || 'Sin artista'))].map(a => { const ys = xs.filter(x => (x.artista || 'Sin artista') === a); return { a: a, n: ys.length, total: sumar(ys, 'total'), corta: sumar(ys, 'corta') }; }).sort((a, b) => b.corta - a.corta);
+    h += '<h2 class="sec">Por banda</h2><div class="card"><table class="tabla"><thead><tr><th>Artista</th><th>Shows</th><th>Total</th><th>Corta</th></tr></thead><tbody>' +
+      arts.map(r => '<tr><th scope="row"><span class="fila" style="gap:8px">' + avatar(r.a, 24) + esc(r.a) + '</span></th><td>' + r.n + '</td><td>' + plata(r.total) + '</td><td>' + plata(r.corta) + '</td></tr>').join('') + '</tbody></table></div>';
+    // producciones fuera de management, por responsable del equipo
+    const pr = xs.filter(x => PRODU.indexOf(x.tipo) >= 0), yo = S.datos.yo.nombre.toLowerCase();
+    const gente = [...new Set(pr.flatMap(x => [x.respNom, x.segNom]).filter(n => n && n.toLowerCase() !== yo))].sort();
+    h += '<h2 class="sec">Producciones del equipo (fuera de management)</h2>' + (gente.length ? '<div class="card"><table class="tabla"><thead><tr><th>Persona</th><th>Shows</th><th>Total</th><th>Para la persona</th></tr></thead><tbody>' +
+      gente.map(n => { const ys = pr.filter(x => [x.respNom, x.segNom].indexOf(n) >= 0), p = ys.reduce((a, x) => a + (x.respNom === n ? x.resp : 0) + (x.segNom === n ? x.seg : 0), 0);
+        return '<tr><th scope="row">' + esc(n) + '</th><td>' + ys.length + '</td><td>' + plata(sumar(ys, 'total')) + '</td><td>' + plata(p) + '</td></tr>'; }).join('') + '</tbody></table></div>'
+      : '<div class="card"><div class="t2">En ' + esc(S.anio) + ' no hay producciones con alguien del equipo como responsable.</div></div>');
+  }
+  h += '<h2 class="sec">' + (tano ? 'Por show' : 'Tus producciones') + '</h2>' + (xs.length ? xs.map(x => {
+    const d = fechaDe(x.fecha), y = conCobro(x.id) || x, abierto = S.finEd === x.id;
+    return '<div class="card"><div class="fila"><div class="dia"><div class="d">' + (d ? d.getDate() : '–') + '</div><div class="s">' + (d ? MESES[d.getMonth()].slice(0, 3) : '') + '</div></div><div style="flex:1;min-width:0"><div class="t1">' + esc(x.evento || x.id) + '</div><div class="t2">' + esc([x.artista, x.tipo, x.respNom && PRODU.indexOf(x.tipo) >= 0 ? 'resp. ' + x.respNom : '', x.id].filter(Boolean).join(' · ')) + '</div></div>' +
+      '<div class="montos"><b>' + plata(tano ? x.corta : x.tuyo) + '</b><span>de ' + plata(x.total) + '</span></div></div>' +
+      (cobroVista(y).notas && !abierto ? '<div class="t2 nota-c">' + esc(cobroVista(y).notas) + '</div>' : '') +
+      '<div class="faltan">' + (x.paso ? '<button class="chip ' + NIVEL_COBRO[x.cobro] + '" data-c="abrirFin" data-x="' + esc(x.id) + '" aria-expanded="' + abierto + '">' + esc(x.cobro) + ' · cambiar</button>' : '<span class="chip">Todavía no se hizo</span>') +
+      (x.pago ? '<span class="chip">Pago a todos: ' + esc(x.pago) + '</span>' : '') + (x.url ? '<a class="chip" href="' + esc(x.url) + '" target="_blank" rel="noopener">Liquidación</a>' : '') + '</div>' +
+      (abierto ? panelCobro(Object.assign({}, y, { url: x.url, pago: x.pago })) : '') + '</div>'; }).join('') : '<div class="vacio">No hay liquidaciones de ' + esc(S.anio) + '.</div>');
   return h + '<div class="t2" style="margin:14px 4px">Resumen de liquidaciones · actualizado ' + esc(S.conta.ts || '') + '. Se arma solo todos los días a las 7.</div>' +
-    '<div class="accesos"><button data-c="contaAct"' + (S.contaCargando ? ' disabled' : '') + '>' + (S.contaCargando ? 'Actualizando…' : 'Actualizar ahora') + '</button>' + (S.conta.url ? '<a href="' + esc(S.conta.url) + '" target="_blank" rel="noopener">Abrir en Sheets</a>' : '') + '</div>';
+    (tano ? '<div class="accesos"><button data-c="contaAct"' + (S.contaCargando ? ' disabled' : '') + '>' + (S.contaCargando ? 'Actualizando…' : 'Actualizar ahora') + '</button>' + (S.conta.url ? '<a href="' + esc(S.conta.url) + '" target="_blank" rel="noopener">Abrir en Sheets</a>' : '') + '</div>' : '');
 }
 
 /* ---------- Más ---------- */
@@ -100,17 +124,17 @@ document.addEventListener('click', async ev => {
   const t = ev.target.closest('[data-c]'); if (!t || !S.datos) return;
   const a = t.dataset.c, x = t.dataset.x;
   if (a === 'filtroFin') { S.fF = S.fF === x ? '' : x; render(); return; }
-  if (a === 'abrirFin') { if (S.finEd === x) { S.finEd = ''; } else { const y = finLista().find(z => z.id === x); S.finEd = x; S.finV = cobroVista(y).v; } render(); return; }
+  if (a === 'abrirFin') { if (S.finEd === x) S.finEd = ''; else { const y = conCobro(x); if (!y) return; S.finEd = x; S.finV = cobroVista(y).v; } render(); return; }
   if (a === 'finV') { S.finV = x; render(); const n = $('#finNota'); if (n && x === 'Parcial') n.focus(); return; }
   if (a === 'cerrarFin') { S.finEd = ''; render(); return; }
   if (a === 'guardarFin') {
-    const y = finLista().find(z => z.id === x); if (!y) return;
+    const y = conCobro(x); if (!y) return;
     const c = cobroVista(y), nota = $('#finNota') ? $('#finNota').value.trim() : c.notas, nuevo = { v: S.finV, notas: nota }, cambios = {};
     if (nuevo.v === 'Parcial' && !nota) { marcarFalta(['#finNota'], 'Anotá qué se pagó y qué falta.'); return; }
     Object.keys(nuevo).forEach(k => { if (nuevo[k] !== c[k]) cambios[k] = nuevo[k]; });
     S.finEd = '';
     if (!Object.keys(cambios).length) { render(); return; }
-    await encolar({ uid: uid(), tipo: 'cobro', show: y.id, base: { v: y.cobro || 'Sin cobrar', notas: y.notas || '' }, cambios: cambios }, (y.venue || y.id) + ' · cobro: ' + nuevo.v); return;
+    await encolar({ uid: uid(), tipo: 'cobro', show: y.id, base: { v: y.cobro || 'Sin cobrar', notas: y.notas || '' }, cambios: cambios }, (y.venue || y.evento || y.id) + ' · cobro: ' + nuevo.v); return;
   }
   if (a === 'anio') { S.anio = x; render(); return; }
   if (a === 'contaAct') { cargarConta(true); return; }

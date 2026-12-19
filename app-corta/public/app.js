@@ -168,7 +168,7 @@ function render(suave) {
   if (!S.k || !S.datos) nav.innerHTML = '';
   else {
     const nV = nVencidos(), tabs = [['hoy', 'Hoy', ICO.hoy], ['tareas', 'Pendientes' + (nV ? '<span class="badge">' + nV + '</span>' : ''), ICO.tarea], ['fechas', 'Fechas', ICO.cal], ['fin', 'Finalizados', ICO.fin]], extra = [];
-    if (S.datos.yo.esTano) tabs.push(['conta', 'Contabilidad', ICO.conta]);
+    if (S.datos.yo.esTano || S.datos.yo.conta) tabs.push(['conta', 'Contabilidad', ICO.conta]); // Tano, o responsable de alguna producción
     if ((S.datos.gastos || []).length) (tabs.length < 5 ? tabs : extra).push(['gastos', 'Gastos', ICO.plata]);
     if (S.datos.yo.esTano) extra.push(['equipo', 'Equipo', ICO.gente]);
     S.extra = extra; $('#masB').hidden = !extra.length; // lo que no entra en la barra va al botón ⋯ de arriba

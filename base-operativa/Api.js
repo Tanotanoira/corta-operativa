@@ -165,6 +165,7 @@ function datosApp_(yo) {
     // categoría para la app: eventos de la productora aparte de los artistas de management
     o.cat = ['Producción', 'Booking'].indexOf(o.tipo) >= 0 ? 'Corta Producciones' : (g('Artista') || 'Sin artista');
     if (yo.esTano) { o.arreglo = g('Arreglo') || ''; o.pago = g(PAGO.col); o.conta = d.urls[i]['Contabilidad'] || ''; }
+    else if (liquidacionVisible_(d, i, yo, tano.toLowerCase())) o.conta = d.urls[i]['Contabilidad'] || ''; // responsable de una producción (no management): ve su liquidación
     const sf = fidDe_(o.staffUrl);
     if (sf) { try { o.staff = staffApp_(sf); } catch (e) { console.error('staff ' + id + ': ' + e); } }
     if (hdrId && !hojas[hdrId]) hojas[hdrId] = hojaRutaApp_(hdrId);
@@ -181,7 +182,8 @@ function datosApp_(yo) {
     const x = rms[k]; if (!yo.esTano && x.rm.toLowerCase() !== nom) return;
     gastos.push({ art: x.art, rm: x.rm, opciones: opcionesGastos_(ss, x.art), lista: listaGastosApp_(ss, x) });
   });
-  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrsApp_(ss, fechas, giras), pendCfg: pendCfg_(yo), pend: pendApp_(ss, yo, fechas), lugares: lugaresApp_(ss, fechas), staffDir: staffDir, gastos: gastos, adj: adjApp_(ss, fechas), alim: alimApp_(ss), fin: finalizadosApp_(ss, yo),
+  const fin = finalizadosApp_(ss, yo);
+  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano, conta: !!yo.esTano || fechas.some(f => f.conta) || fin.shows.some(x => x.liq) }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrsApp_(ss, fechas, giras), pendCfg: pendCfg_(yo), pend: pendApp_(ss, yo, fechas), lugares: lugaresApp_(ss, fechas), staffDir: staffDir, gastos: gastos, adj: adjApp_(ss, fechas), alim: alimApp_(ss), fin: fin,
     puestos: STF.puestos, conf: STF.conf, roles: CONT.roles, ts: new Date().toISOString() };
 }
 
