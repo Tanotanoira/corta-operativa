@@ -68,7 +68,7 @@ function vistaHoy() {
     izq += cardAhora(f, esHoy, filas);
     izq += '<div class="card hoja">' + (filas.length ? cronograma(filas, esHoy, shows.length > 1 ? f.venue : '') : '<div class="t1">Cronograma</div><div class="t2" style="margin:4px 0 2px">Todavía no hay horarios cargados para este día.</div>') +
       accesosShow(f, 'mapa') + (filas.length ? '' : '<button class="btn s" style="margin-top:10px" data-show="' + esc(f.id) + '" data-tab="hoja">Cargar horarios</button>') + '</div>';
-    der += cardStaff(f, esHoy ? 'Staff de hoy' : 'Staff · ' + fechaCorta(f)) + avisoVenc([f], shows.length > 1);
+    der += cardStaff(f, esHoy ? 'Staff de hoy' : 'Staff · ' + fechaCorta(f)) + (esHoy ? cardHosp(f, true) : '') + avisoVenc([f], shows.length > 1);
   });
   else {
     hojaDe(sel).forEach(hj => { izq += '<div class="card hoja">' + cronograma(hj.filas, esHoy, hj.d.titulo) + '</div>'; });
@@ -157,7 +157,7 @@ function notaPen(x) {
   return '<label for="pNota">' + (lug ? 'Qué hay en el lugar' : 'Nota') + '</label><textarea id="pNota" placeholder="' + (lug ? 'Lo que mandó el lugar: consola, monitores, equipos, qué hay que llevar…' : 'Quién, cómo, qué falta…') + '">' + esc(x.d) + '</textarea>';
 }
 function extrasPen(f, x) {
-  if (x.r === 'Comidas') return alimHtml(f);
+  if (x.r === 'Comidas') return cardHosp(f, true) + alimHtml(f);
   if (!ADJ_ITEMS[x.r] || !S.datos.adj) return '';
   const xs = adjVista(f, x.r), r = esc(x.r);
   return (x.r === 'Seguros' ? segHtml(f) : '') + '<div class="adj"><label>' + ADJ_ITEMS[x.r] + ' · archivos y links</label>' + (xs.length ? xs.map(a =>

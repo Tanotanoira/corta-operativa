@@ -50,7 +50,8 @@ function doPost(e) {
       const datos = datosApp_(yo);
       return jsonOut_(PERF_ ? { ok: true, datos: datos, perf: PERF_.l } : { ok: true, datos: datos });
     }
-    if (req.op === 'liqSheet') return jsonOut_(exportarLiq_(yo, String(req.show || '')));
+    if (req.op === 'hospSheet') return jsonOut_(planillaHosp_(yo, String(req.show || '')));
+  if (req.op === 'liqSheet') return jsonOut_(exportarLiq_(yo, String(req.show || '')));
     if (req.op === 'pushSub') return jsonOut_(opPushSub_(yo, req));
     if (req.op === 'pushProbar') return jsonOut_(pushProbar_(yo));
     if (req.op === 'sync') return jsonOut_({ ok: true, res: syncApp_(yo, req.ops || []) });

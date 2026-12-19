@@ -368,7 +368,7 @@ function vistaShow() {
   if (S.tab === 'hoja') return S.ed ? editorHoja(f) : h + cardSetlist(f) + tabHoja(f);
   if (S.tab === 'contactos') return h + tabContactos(f);
   if (S.tab === 'invitados') return h + tabInvitados(f);
-  h += cardImportante(f) + cardCobro(f) + cardPendientes(f) + cardLugar(f);
+  h += cardImportante(f) + cardCobro(f) + cardPendientes(f) + cardHosp(f) + cardLugar(f);
   h += '<h2 class="sec">Datos</h2><div class="card">' +
     kv('Fecha', d ? DIAS[d.getDay()] + ' ' + d.toLocaleDateString('es-AR') : f.fechaTxt || (f.estado === 'A confirmar' ? 'A confirmar' : '[A COMPLETAR]')) + kv('Ciudad', f.ciudad) + kv('ID', f.id + (g ? ' · ' + f.gira + ' ' + (g.nombre || '') : '')) +
     kv('Estado', f.estado) + kv('Formato', f.formato) + kvResp(f) + '</div>';
