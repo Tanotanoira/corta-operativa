@@ -1,0 +1,21 @@
+name: Convocatorias
+
+# Todos los lunes a las 9 (Buenos Aires) busca festivales, mercados y convocatorias en Google Noticias
+# y suma lo nuevo a la pestaña "Convocatorias" de la Base (la app lo muestra en Más → Convocatorias). No usa Claude.
+on:
+  schedule:
+    - cron: '0 12 * * 1'
+  workflow_dispatch:
+
+jobs:
+  buscar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Buscar y cargar en la Base
+        env:
+          CONVOCATORIAS_TOKEN: ${{ secrets.CONVOCATORIAS_TOKEN }}
+        run: node scripts/convocatorias.mjs

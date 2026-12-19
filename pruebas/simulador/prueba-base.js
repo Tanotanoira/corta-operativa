@@ -187,6 +187,25 @@ if (tiene('opPosteo_')) intento('posteos', () => {
   ok(true, 'el mail diario de posteos corre (mails simulados: ' + B.g.registro.mails.length + ')');
 });
 
+if (tiene('opConv_')) intento('convocatorias', () => {
+  const vm = require('vm'); vm.runInContext("CONV.huella = huella_('tokenConvPrueba')", B.ctx);
+  const d = B.api(B.links.beto, { op: 'datos' });
+  ok(d.datos.conv.length >= 6 && d.datos.conv.some(x => /BIME/.test(x.nombre)), 'la primera vez arranca con los mercados de referencia (' + d.datos.conv.length + ')');
+  ok(B.ctx.cargaConvApp_('otra', []) === null, 'la búsqueda semanal rechaza una clave equivocada');
+  const it = [{ titulo: 'Festival Inventado abre la convocatoria para bandas - Diario A', link: 'https://a.example/1', fuente: 'Diario A', fecha: 'Mon, 14 Dec 2026', query: 'convocatoria bandas festival' },
+    { titulo: 'Festival Inventado abre la convocatoria para bandas - Diario B', link: 'https://b.example/1', fuente: 'Diario B' }, { titulo: 'Sin link', link: 'nada' }];
+  const r = B.ctx.cargaConvApp_('tokenConvPrueba', it);
+  ok(r && r.nuevas === 1, 'suma lo nuevo sin repetir (mismo nombre en dos diarios) y sin links raros');
+  ok(B.ctx.cargaConvApp_('tokenConvPrueba', it).nuevas === 0, 'la semana siguiente no la vuelve a sumar');
+  const x = B.tabla('Convocatorias').find(y => /Festival Inventado/.test(y.Nombre));
+  ok(x && x.Estado === 'Nueva' && x.Tipo === 'Festival' && /Búsqueda semanal/.test(x.Encontrado), 'entra como Nueva, con tipo y de dónde salió');
+  const e = r0(B.sync(B.links.beto, { uid: 'u-cv-1', tipo: 'conv', accion: 'editar', id: x.ID, base: 1, cambios: { estado: 'Para postular', artistas: 'La Grecia', cierre: '2027-01-15' } }));
+  ok(e.estado === 'ok' && B.tabla('Convocatorias').find(y => y.ID === x.ID).Estado === 'Para postular', 'cualquiera del equipo la marca "Para postular" con artista y cierre');
+  ok(r0(B.sync(B.links.ana, { uid: 'u-cv-2', tipo: 'conv', accion: 'editar', id: x.ID, base: 1, cambios: { estado: 'Descartado' } })).estado === 'conflicto', 'cambiarla sobre una versión vieja da conflicto');
+  const c = r0(B.sync(B.links.ana, { uid: 'u-cv-3', tipo: 'conv', accion: 'crear', id: 'C-aaaa0001', datos: { nombre: 'Mercado Inventado', tipo: 'Mercado', link: 'javascript:alert(1)' } }));
+  ok(c.estado === 'ok' && c.conv.link === '', 'cargar una a mano (un link raro no se guarda)');
+});
+
 if (tiene('opLiq_')) intento('liquidación en la app y pago a todos', () => {
   let nOp = 0; const op = (k, x) => r0(B.sync(k, Object.assign({ uid: 'u-' + x.id + '-' + (x.accion === 'crear' ? 'c' : ++nOp), tipo: 'liq' }, x)));
   const crear = (k, id, show, d) => op(k, { accion: 'crear', id: id, show: show, datos: d });
