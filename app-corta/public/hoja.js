@@ -249,7 +249,7 @@ document.addEventListener('click', async ev => {
     await encolar({ uid: uid(), tipo: 'hoja', clave: clave, parte: 'general', base: g ? g.rev : '', datos: d }, 'Hoja de ruta ' + clave + ' · ' + (d.lista ? 'marcada como lista' : 'sin terminar')); return;
   }
   if (a === 'tirar') { await tirarBorrador(clave, t.dataset.parte); render(); return; }
-  if (a === 'pdf') { imprimirHoja(f); return; }
+  if (a === 'pdf') { if (S.haciendoPdf) return; S.haciendoPdf = true; t.disabled = true; try { await pdfHoja(f); } catch (err) { console.error(err); toast('No se pudo armar el PDF.'); } finally { S.haciendoPdf = false; t.disabled = false; } return; }
   if (a === 'wa') { compartirTexto(textoDia(f, hojaVista(clave)[t.dataset.parte].d)); return; }
   if (a === 'armar') { // un día por show; el id del día es el del show para que dos personas no lo dupliquen
     if (S.armando) return;
