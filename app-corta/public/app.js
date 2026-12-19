@@ -33,7 +33,7 @@ const DB = {
 };
 
 /* ---------- Estado ---------- */
-const S = { k: '', datos: null, cola: [], conflictos: [], errores: [], ult: null, sync: false, vista: 'hoy', show: null, tab: 'resumen', volverA: 'hoy', porGira: false, buscar: '', formN: 0, artGasto: '', online: navigator.onLine };
+const S = { k: '', datos: null, cola: [], conflictos: [], errores: [], ult: null, sync: false, vista: 'hoy', show: null, tab: 'resumen', volverA: 'hoy', porGira: false, ed: null, borradores: {}, buscar: '', formN: 0, artGasto: '', online: navigator.onLine };
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/-/g, '');
 const $ = s => document.querySelector(s);
@@ -57,7 +57,8 @@ async function api(cuerpo, ms) {
 }
 
 async function sincronizar() {
-  if (S.sync || !S.k) return;
+  if (S.sync) { S.otraVez = true; return; } // llegó algo mientras sincronizaba: se sube apenas termina
+  if (!S.k) return;
   if (!navigator.onLine) { S.online = false; render(true); return; }
   S.sync = true; render(true);
   try {
@@ -74,7 +75,9 @@ async function sincronizar() {
         if (x.estado === 'ok') {
           await DB.sacar(o.uid);
           if (x.staff && S.datos) { const f = S.datos.fechas.find(z => z.id === o.op.show); if (f) f.staff = x.staff; }
+          if (x.hoja && S.datos && S.datos.hdrs) (S.datos.hdrs[x.hoja.clave] = S.datos.hdrs[x.hoja.clave] || {})[x.hoja.parte] = x.hoja.v;
         } else if (x.estado === 'conflicto') {
+          if (o.op.tipo === 'hoja') S.conflictos = S.conflictos.filter(c => !(c.op.tipo === 'hoja' && c.op.clave === o.op.clave && c.op.parte === o.op.parte)); // queda lo más nuevo mío
           S.conflictos.push({ uid: o.uid, op: o.op, desc: o.desc, msg: x.msg, actual: x.actual }); await DB.sacar(o.uid);
         } else if (x.estado === 'error') {
           S.errores.push({ uid: o.uid, op: o.op, desc: o.desc, msg: x.msg, foto: o.foto }); await DB.sacar(o.uid);
@@ -93,6 +96,8 @@ async function sincronizar() {
     console.warn('sync', e);
   } finally {
     S.cola = await DB.cola(); S.sync = false; render(true);
+    const seguir = S.otraVez && S.cola.length && S.online; S.otraVez = false;
+    if (seguir) sincronizar();
   }
 }
 
@@ -125,7 +130,7 @@ function instalada() { return window.matchMedia('(display-mode: standalone)').ma
  * suave = redibujo automático (sincronización): si alguien está escribiendo, no se le toca la pantalla. */
 let claveAntes = '';
 function pintar(m, h, suave) {
-  const clave = [S.vista, S.show, S.tab, S.artGasto, S.agregando, S.formN].join('|'), misma = clave === claveAntes, act = document.activeElement;
+  const clave = [S.vista, S.show, S.tab, S.artGasto, S.agregando, S.formN, S.ed ? S.ed.clave + S.ed.parte : ''].join('|'), misma = clave === claveAntes, act = document.activeElement;
   if (suave && misma && act && m.contains(act) && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName)) return;
   const campos = misma ? [...m.querySelectorAll('input[id],select[id],textarea[id],#gPrev')] : [];
   const det = m.querySelector('.det'), y = misma && det ? det.scrollTop : 0;
@@ -259,6 +264,7 @@ function vistaHoy() {
       '<div class="accesos">' + (lugar(f) ? '<a href="' + esc(mapa(f)) + '" target="_blank" rel="noopener">Cómo llegar</a>' : '') +
       '<button data-show="' + esc(f.id) + '" data-tab="hoja">Hoja de ruta</button><button data-show="' + esc(f.id) + '" data-tab="contactos">Contactos</button></div></div>';
   });
+  h += horariosHoy(prox[0]);
   if (ch.length) {
     h += '<h3>Choques de agenda</h3>';
     ch.forEach(c => { h += '<div class="card alerta"><div class="t1">' + esc(c.nombre) + ' está en ' + c.shows.length + ' shows el ' + esc(fechaCorta(c.shows[0])) + '</div><div class="links">' + c.shows.map(f => '<button class="btn s" data-show="' + esc(f.id) + '" data-tab="staff">' + esc(f.venue || f.artista) + '</button>').join('') + '</div></div>'; });
@@ -333,7 +339,7 @@ function vistaShow() {
   const tabs = [['resumen', 'Resumen', nF], ['staff', 'Staff', sinConf], ['hoja', 'Hoja', 0], ['contactos', 'Contactos', 0]];
   h += '<div class="seg">' + tabs.map(t => '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '">' + t[1] + (t[2] ? ' <b>' + t[2] + '</b>' : '') + '</button>').join('') + '</div>';
   if (S.tab === 'staff') return h + tabStaff(f);
-  if (S.tab === 'hoja') return h + tabHoja(f);
+  if (S.tab === 'hoja') return S.ed ? editorHoja(f) : h + tabHoja(f);
   if (S.tab === 'contactos') return h + tabContactos(f);
   // primero lo que falta
   const orden = f.reqs.slice().sort((a, b) => (REQ_OK.indexOf(a.v) >= 0) - (REQ_OK.indexOf(b.v) >= 0));
@@ -384,12 +390,6 @@ function tabContactos(f) {
   }).join('') : '<div class="t2">Sin contactos cargados.</div>') + '</div>';
 }
 
-function tabHoja(f) {
-  const txt = f.hdrId && S.datos.hojas[f.hdrId];
-  return (f.hdr ? '<div class="links"><a href="' + esc(f.hdr) + '" target="_blank" rel="noopener">Abrir en Drive</a></div>' : '') +
-    (txt ? '<div class="card hdr">' + esc(txt) + '</div><div class="t2">Guardada en este dispositivo: se lee sin señal.</div>' : '<div class="vacio">' + (f.hdr ? 'Todavía no se guardó el texto de la hoja.' : 'Este show todavía no tiene hoja de ruta.') + '</div>');
-}
-
 /** Resumen para mandar por WhatsApp. No lleva arreglo, liquidación ni teléfonos. */
 function resumenShow(f) {
   const st = staffVista(f).filter(x => x.nombre && x.conf !== 'No' && x.conf !== 'No va');
@@ -426,7 +426,7 @@ function vistaPend() {
     h += '<h3>Conflictos: decidí cuál queda</h3>';
     S.conflictos.forEach(c => {
       h += '<div class="card"><div class="t1">' + esc(c.desc) + '</div><div class="t2">' + esc(c.msg) + '</div>' +
-        '<button class="btn p s" data-c-mio="' + c.uid + '">Dejar lo mío</button><button class="btn s" data-c-suyo="' + c.uid + '">Dejar lo que está</button></div>';
+        (c.op.tipo === 'hoja' ? compararHoja(c) : '') + '<button class="btn p s" data-c-mio="' + c.uid + '">Dejar lo mío</button><button class="btn s" data-c-suyo="' + c.uid + '">Dejar lo que está</button></div>';
     });
   }
   if (S.errores.length) {
@@ -490,6 +490,7 @@ async function fotoB64(file) {
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-v],[data-show],[data-a],[data-agregar],[data-guardar-staff],[data-quitar],[data-nova],[data-c-mio],[data-c-suyo],[data-e-re],[data-e-x],[data-copiar],[data-renovar],[data-filtro],[data-modo],[data-tab],#estado,#tema');
   if (!t) return;
+  if (S.ed && (t.dataset.v || t.dataset.show || t.dataset.tab)) { const toc = S.ed.tocado; await guardarBorrador(); S.ed = null; if (toc) toast('Tu borrador quedó guardado en este dispositivo.'); }
   if (t.id === 'tema') {
     const nuevo = document.documentElement.dataset.tema === 'claro' ? 'oscuro' : 'claro';
     document.documentElement.dataset.tema = nuevo; try { localStorage.setItem('tema', nuevo); } catch (err) {}
@@ -531,6 +532,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.cMio) {
     const c = S.conflictos.find(x => x.uid === t.dataset.cMio); if (!c) return;
     S.conflictos = S.conflictos.filter(x => x !== c); await DB.set('conflictos', S.conflictos);
+    if (c.op.tipo === 'hoja') { await encolar(Object.assign({}, c.op, { uid: uid(), base: c.actual ? c.actual.rev : '' }), c.desc); return; }
     const op = Object.assign({}, c.op, { uid: uid(), base: c.actual ? Object.assign({}, c.op.base, { conf: c.actual.conf }) : c.op.base });
     if (!c.actual) { // la persona ya no estaba en el puesto
       if (op.accion === 'quitar') { toast('Listo: ya no estaba.'); render(); return; }
@@ -582,7 +584,7 @@ document.addEventListener('click', async e => {
 
 document.addEventListener('input', e => { if (e.target.id === 'buscar') { S.buscar = e.target.value; render(); } });
 // botón Atrás del celular: vuelve del show a la lista en vez de cerrar la app
-window.addEventListener('popstate', () => { if (S.vista === 'show') { S.vista = S.volverA; S.agregando = ''; render(); window.scrollTo(0, 0); } });
+window.addEventListener('popstate', () => { if (S.vista === 'show') { guardarBorrador(); S.ed = null; S.vista = S.volverA; S.agregando = ''; render(); window.scrollTo(0, 0); } });
 
 document.addEventListener('change', async e => {
   const t = e.target;
@@ -613,6 +615,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   S.conflictos = (await DB.get('conflictos')) || [];
   S.errores = (await DB.get('errores')) || [];
   S.cola = await DB.cola();
+  S.borradores = (await DB.get('borradores')) || {};
   render();
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

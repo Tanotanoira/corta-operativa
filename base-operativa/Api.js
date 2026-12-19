@@ -121,7 +121,7 @@ function staffApp_(fid) {
 
 function hojaRutaApp_(docId) {
   return cacheJson_('hdr_' + docId, () => {
-    try { return DocumentApp.openById(docId).getBody().getText().slice(0, 30000); } catch (e) { return ''; }
+    try { return sinCopiaHdr_(DocumentApp.openById(docId).getBody().getText()).slice(0, 30000); } catch (e) { return ''; }
   });
 }
 
@@ -175,7 +175,7 @@ function datosApp_(yo) {
     const x = rms[k]; if (!yo.esTano && x.rm.toLowerCase() !== nom) return;
     gastos.push({ art: x.art, rm: x.rm, opciones: opcionesGastos_(ss, x.art), lista: listaGastosApp_(ss, x) });
   });
-  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano }, fechas: fechas, giras: giras, hojas: hojas, staffDir: staffDir, gastos: gastos,
+  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrsApp_(ss, fechas, giras), staffDir: staffDir, gastos: gastos,
     puestos: STF.puestos, conf: STF.conf, ts: new Date().toISOString() };
 }
 
@@ -216,6 +216,7 @@ function syncApp_(yo, ops) {
         if (op.tipo === 'gasto') r = opGasto_(yo, op);
         else if (op.tipo === 'staff') r = opStaff_(yo, op);
         else if (op.tipo === 'persona') r = opPersona_(yo, op);
+        else if (op.tipo === 'hoja') r = opHoja_(yo, op);
         else r = { estado: 'error', msg: 'Tipo de cambio desconocido' };
       } catch (e) { console.error(e); r = { estado: 'error', msg: String((e && e.message) || e) }; }
       r.uid = op.uid;

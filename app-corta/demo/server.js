@@ -39,7 +39,27 @@ const fechas = [
 const datos = { yo: { nombre: 'Persona Demo', esTano: true }, fechas, giras: { G1: { gid: 'G1', nombre: 'Gira de Ejemplo', artista: 'Los Ejemplos', fechas: '', hdr: '' } }, hojas: { h1: HOJA },
   staffDir: dir.map(x => ({ n: x[0], rol: x[1], tel: x[2] })), puestos: PUESTOS, conf: ['Pendiente', 'Sí', 'No', 'No va'],
   gastos: [{ art: 'Los Ejemplos', rm: 'Persona Demo', opciones: fechas.filter(f => f.artista === 'Los Ejemplos').map(f => f.id + ' · ' + f.venue), lista: [{ show: 'S101 · Teatro Demo', concepto: 'Peajes', monto: '$ 12.000', pagado: 'Persona Demo', fecha: '1/12/2026', foto: '' }] }] };
-function sync(op) {
+/* HojaRuta.js de verdad, con una planilla en memoria. Con k=otra… entra otra persona; con k=ajena… una sin shows asignados. */
+const filas = [];
+const hojaFalsa = { getLastRow: () => filas.length, setFrozenRows() {}, hideSheet() {}, getRange: (f, c, n) => { const r = { setValues: v => { v.forEach((x, i) => { filas[f - 1 + i] = x; }); return r; }, getValues: () => filas.slice(f - 1, f - 1 + n), setNumberFormat: () => r, setFontWeight: () => r, setBackground: () => r, setFontColor: () => r }; return r; } };
+let creada = false;
+const ssFalsa = { getSheetByName: () => creada ? hojaFalsa : null, insertSheet: () => { creada = true; return hojaFalsa; } };
+const HR = require('vm').createContext({ console, GIRA: { hoja: 'Giras', hojaTerm: 'x' }, base_: () => ssFalsa, SpreadsheetApp: { flush() {} },
+  showApp_: (ss, id, yo) => fechas.some(f => f.id === id) ? { puede: !yo.ajena, enc: [] } : null,
+  datosHoja_: (ss, h) => h === 'Giras' ? { vals: fechas.filter(f => f.gira), urls: [] } : null, giraFila_: (d, i) => d.vals[i].gira, asignados_: () => ['persona demo', 'otra persona'], idFila_: (d, i) => d.vals[i].id });
+require('vm').runInContext(fs.readFileSync(path.join(__dirname, '..', '..', 'base-operativa', 'HojaRuta.js'), 'utf8'), HR);
+const quien = k => /^otra/.test(k) ? { nombre: 'Otra Persona' } : /^ajena/.test(k) ? { nombre: 'Persona Ajena', ajena: true } : { nombre: 'Persona Demo', esTano: true };
+const fl = (h, q, dur, dir) => ({ h, q, dur: dur || '', dir: dir || '' });
+const semilla = (clave, parte, d) => HR.opHoja_(quien(''), { uid: 'semilla' + clave + parte, clave, parte, base: '', datos: d });
+semilla('S101', 'S101', { fecha: dia(1), titulo: 'Teatro Demo', ciudad: 'CABA', encHora: '13:00', encLugar: 'Sala de ensayo, Av. Siempreviva 123', bloques: [{ titulo: 'Teatro Demo', filas: [fl('14:00', 'Equipo técnico: llegada al venue y armado'), fl('16:30', 'Llegada de músicos. Prueba de sonido', '1 h 30'), fl('20:00', 'Puertas'), fl('21:00', 'Show Los Ejemplos', '1 h 30'), fl('Al cierre', 'Desarme y liberación de camarín')] }] });
+semilla('G1', 'S104', { fecha: dia(19), titulo: 'Anfiteatro Uno', ciudad: 'Rosario', encHora: '07:00', encLugar: 'Terminal de Ómnibus de Retiro, Buenos Aires', traslados: 'coordinados por producción local.', bloques: [
+  { titulo: 'Viaje y hotel', filas: [fl('08:00', 'Salida en micro. Plataformas 1 a 14.'), fl('12:25', 'Llegada. Traslado al hotel.', '', 'Terminal de Ómnibus, Rosario'), fl('12:45', 'Check-in', '', 'Hotel Ejemplo, Rosario'), fl('13:00', 'Almuerzo en el hotel')] },
+  { titulo: 'Anfiteatro Uno', filas: [fl('16:00', 'Equipo técnico: llegada y armado'), fl('16:30', 'Prueba de sonido', '1 h 30'), fl('18:00', 'Vuelta al hotel'), fl('20:00', 'Puertas'), fl('21:00', 'Show Los Ejemplos', '1 h 30'), fl('23:00', 'Cena en el venue')] }] });
+semilla('G1', 'vuelta', { fecha: dia(23), titulo: 'Vuelta a Buenos Aires', ciudad: 'Mendoza → Retiro', encHora: '02:15', encLugar: 'Lobby del Hotel Muestra, Mendoza', bloques: [{ titulo: 'Salidas', filas: [fl('03:30', 'Grupo A: músicos. Plataformas 6 a 15.'), fl('04:00', 'Grupo B: equipo técnico. Plataforma a definir.')] }] });
+semilla('G1', 'general', { checklist: [{ t: 'guitarra de backup', imp: true }, { t: '2 pedaleras, bajo, redoblante, platos y pedal' }], viajan: 'Músicos: cinco personas.\nStaff: Juana (sonido), Dani (stage).', contactos: [{ rol: 'Producción local · Rosario', nombre: 'Gabi Contacto', tel: '+54 9 11 5555-0199' }], notas: 'Chequear plataforma y punto de bajada con los pasajes.' });
+const uidsHechos = {};
+function sync(op, yo) {
+  if (op.tipo === 'hoja') { if (uidsHechos[op.uid]) return { uid: op.uid, estado: 'ok', repetido: true }; const r = HR.opHoja_(yo, op); if (r.estado === 'ok') uidsHechos[op.uid] = 1; return Object.assign(r, { uid: op.uid }); }
   if (op.tipo === 'gasto') { datos.gastos[0].lista.unshift({ show: op.show, concepto: op.concepto, monto: '$ ' + op.monto, pagado: op.pagado, fecha: op.fecha, foto: '' }); return { uid: op.uid, estado: 'ok' }; }
   const f = fechas.find(x => x.id === op.show), nom = op.accion === 'agregar' ? op.nombre : op.base.nombre, base = f.staff.find(x => x.puesto === op.puesto && x.nombre === nom);
   if (op.accion === 'agregar' && !base) { const v = f.staff.find(x => x.puesto === op.puesto && !x.nombre), y = { puesto: op.puesto, nombre: op.nombre, conf: op.conf, tel: tel(op.nombre) }; if (v) Object.assign(v, y); else f.staff.push(y); }
@@ -51,8 +71,8 @@ http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x').pathname;
   if (u === '/api-demo') {
     let b = ''; q.on('data', c => b += c).on('end', () => {
-      const p = JSON.parse(b);
-      const x = p.op === 'datos' ? { ok: true, datos } : p.op === 'sync' ? { ok: true, res: p.ops.map(sync) } : { ok: true, equipo: [{ nombre: 'Persona Demo', mail: '', tel: '', link: 'https://example.com/#k=demo' }] };
+      const p = JSON.parse(b), yo = quien(p.k);
+      const x = p.op === 'datos' ? { ok: true, datos: Object.assign({}, datos, { yo: { nombre: yo.nombre, esTano: !!yo.esTano }, hdrs: HR.hdrsApp_(ssFalsa, fechas, datos.giras) }) } : p.op === 'sync' ? { ok: true, res: p.ops.map(o => sync(o, yo)) } : { ok: true, equipo: [{ nombre: 'Persona Demo', mail: '', tel: '', link: 'https://example.com/#k=demo' }] };
       setTimeout(() => { r.setHeader('Content-Type', 'application/json'); r.end(JSON.stringify(x)); }, 300);
     }); return;
   }

@@ -64,7 +64,7 @@ jobs:
         with:
           node-version: '22'
       - name: Revisar sintaxis
-        run: node --check app-corta/public/app.js && node --check app-corta/public/sw.js
+        run: node --check app-corta/public/app.js && node --check app-corta/public/hoja.js && node --check app-corta/public/sw.js
       - name: Publicar app.cortaproducciones.ar
         working-directory: app-corta
         env:

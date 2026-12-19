@@ -1,6 +1,6 @@
 // Service worker: guarda la app en el teléfono para que abra sin señal. Los datos viven en IndexedDB (app.js).
-const VERSION = 'corta-v4';
-const SHELL = ['/', '/index.html', '/app.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
+const VERSION = 'corta-v5';
+const SHELL = ['/', '/index.html', '/hoja.js', '/app.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
