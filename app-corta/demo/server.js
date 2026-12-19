@@ -110,7 +110,7 @@ http.createServer((q, r) => {
       setTimeout(() => { r.setHeader('Content-Type', 'application/json'); r.end(JSON.stringify(x)); }, 300);
     }); return;
   }
-  if (u === '/sw.js') { r.statusCode = 404; r.end(); return; } // sin service worker: siempre lo último
+  if (u === '/sw.js' && !process.env.DEMO_SW) { r.statusCode = 404; r.end(); return; } // sin service worker: siempre lo último (DEMO_SW=1 lo activa para probar sin señal)
   const f = path.join(PUB, u === '/' ? 'index.html' : path.normalize(u));
   if (!f.startsWith(PUB) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.statusCode = 404; r.end(); return; }
   let c = fs.readFileSync(f);

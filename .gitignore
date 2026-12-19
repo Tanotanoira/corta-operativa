@@ -8,3 +8,4 @@ node_modules/
 .claude/settings.local.json
 __pycache__/
 auditoria/capturas/
+auditoria/capturas2/
