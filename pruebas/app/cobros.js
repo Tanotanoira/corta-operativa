@@ -1,0 +1,35 @@
+/* Prueba de seña y saldo (tarjeta "Cobro" del show y aviso en Hoy) en la demo. */
+const { abrir, contexto, URL, DISP } = require('./comun');
+const log = [], errs = []; const ok = (c, m) => log.push((c ? 'OK   ' : 'FALLA ') + m);
+const cap = n => (process.env.CAPTURAS || '/tmp') + '/' + DISP + '-' + n + '.png';
+(async () => {
+  const b = await abrir(); const c = await contexto(b); const p = await c.newPage();
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/404|Failed to fetch|ERR_INTERNET/.test(m.text()) && errs.push(m.text()));
+  p.on('dialog', d => d.accept());
+  const quieto = async () => { await p.waitForTimeout(300); await p.waitForFunction(() => !S.sync && !S.cola.length, null, { timeout: 20000 }); await p.waitForTimeout(300); };
+  const sec = () => p.evaluate(() => [...document.querySelectorAll('h2.sec')].map(h => h.textContent).find(t => /^Cobro\b/.test(t)) || '');
+  await p.goto(URL + '/#k=demodemodemodemodemodemo'); await p.waitForFunction(() => S.datos && S.ult, null, { timeout: 20000 }); await quieto();
+  const hoy = await p.innerText('#main');
+  ok(/Cobros que vencen/i.test(hoy) && /Venció hace 2 días/.test(hoy) && /\$ 150\.000/.test(hoy), 'Hoy avisa la seña vencida con el monto');
+  await p.screenshot({ path: cap('p1-hoy') });
+  await p.click('.fila-inv[data-show="S101"]'); await p.waitForTimeout(300);
+  ok(/Sin cobrar/.test(await sec()), 'el show muestra "Cobro · Sin cobrar"');
+  ok(/\$ 500\.000/.test(await p.innerText('#main')), 'total seña + saldo');
+  await p.screenshot({ path: cap('p2-cobro') });
+  await p.click('[data-cb="cobre"][data-k="sena"]'); await p.waitForTimeout(200);
+  ok(/Parcial/.test(await sec()), 'Cobré la seña → Parcial al toque (aunque no haya subido)');
+  ok(await p.$('#toast .deshacer') !== null, 'con Deshacer'); await quieto();
+  ok(await p.evaluate(() => S.datos.fechas.find(f => f.id === 'S101').plata.v) === 'Parcial', 'subió y quedó Parcial');
+  await p.click('[data-cb="editar"]'); await p.fill('#cb_saldo', '400.000'); await p.click('[data-cb="guardar"]'); await quieto();
+  ok(await p.evaluate(() => S.datos.fechas.find(f => f.id === 'S101').plata.saldo) === 400000, 'editar monto con puntos de miles');
+  await p.click('[data-cb="editar"]'); await p.fill('#cb_sena', 'mucho'); await p.click('[data-cb="guardar"]'); await p.waitForTimeout(200);
+  ok(await p.$('#cb_sena[aria-invalid="true"], #cb_sena.err') !== null, 'un monto que no es número no se guarda'); await p.click('[data-cb="cerrar"]');
+  await c.setOffline(true); await p.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await p.click('[data-cb="cobre"][data-k="saldo"]'); await p.waitForTimeout(300);
+  ok(/Cobrado/.test(await sec()) && /sin subir/.test(await sec()), 'sin señal: Cobrado con ⏳');
+  await p.screenshot({ path: cap('p3-sin-senal') });
+  await c.setOffline(false); await p.evaluate(() => window.dispatchEvent(new Event('online'))); await quieto();
+  ok(await p.evaluate(() => S.datos.fechas.find(f => f.id === 'S101').plata.v) === 'Cobrado', 'al volver la señal sube y queda Cobrado');
+  await p.evaluate(() => { document.documentElement.dataset.tema = 'claro'; render(); }); await p.screenshot({ path: cap('p4-claro') });
+  await b.close(); console.log(log.join('\n')); console.log(errs.length ? 'ERRORES:\n' + errs.join('\n') : 'Sin errores de consola'); process.exitCode = log.some(l => l.startsWith('FALLA')) || errs.length ? 1 : 0;
+})().catch(e => { console.log(log.join('\n')); console.log('ROTO', e.message); process.exit(1); });

@@ -68,6 +68,7 @@ Colores semánticos **solo** con su significado. Avatares de artistas: colores p
 - **Posteos en PC**: lista y detalle en dos columnas, como Fechas.
 - **Invitados** (`invitados.js`, pestaña del show): Invitados y Prensa en dos listas A→Z con el total de personas (con acompañantes) · fila con nombre +N, de parte de / medio y chip (Confirmado / Pendiente / No va tachado) · formulario en el lugar · "Copiar lista" (anda sin señal) y "Exportar a Sheets" (una planilla por show, siempre la misma). En PC ancha, las dos listas lado a lado.
 - **Sumar a mi calendario** (`calendario.js`, en Más): link personal de solo lectura con botones para Google Calendar y para iPhone/Mac/Outlook (webcal), "Sumar mis posteos", copiar y renovar. Explica que los shows a cargo ya llegan como invitación por mail.
+- **Cobro del show** (`cobros.js`, en el Resumen; solo Tano y producciones propias): seña y saldo con monto, vencimiento y "Cobré la seña / el saldo" con Deshacer; chip de vencimiento (rojo solo si venció) y estado Sin cobrar / Parcial / Cobrado calculado solo. En Hoy, "Cobros que vencen" (vencidos y próximos 7 días).
 - **Banners**: avisos que requieren acción (instalar en iPhone, conflictos). No para decorar.
 
 ## Prohibido (estética genérica de IA y errores comunes)

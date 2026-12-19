@@ -90,6 +90,7 @@ async function sincronizar() {
           if (S.datos && esAlta(o.op)) altaSubida(o.op, x);
           if (S.datos && (o.op.tipo === 'posteo' || o.op.tipo === 'posteoImg')) posteoSubido(o.op, x);
           if (S.datos && o.op.tipo === 'invitado') invitadoSubido(o.op);
+          if (S.datos && x.plata) { const ff = S.datos.fechas.find(z => z.id === o.op.show); if (ff) ff.plata = Object.assign({}, ff.plata, x.plata); }
           if (o.op.tipo === 'contacto' && S.datos) S.datos.fechas.forEach(f => ponerContacto(f.contactos, f, o.op));
           if (x.lugar && S.datos && S.datos.lugares) S.datos.lugares[x.lugar.clave] = x.lugar.v;
           if (x.hoja && S.datos && S.datos.hdrs) (S.datos.hdrs[x.hoja.clave] = S.datos.hdrs[x.hoja.clave] || {})[x.hoja.parte] = x.hoja.v;
@@ -157,7 +158,7 @@ function instalada() { return window.matchMedia('(display-mode: standalone)').ma
  * suave = redibujo automático (sincronización): si alguien está escribiendo, no se le toca la pantalla. */
 let claveAntes = '';
 function pintar(m, h, suave) {
-  const clave = [S.vista, S.vista === 'buscar' ? 'b' : '', S.alta ? S.alta.modo + S.alta.rev : '', S.post, S.ped ? 'ed' + S.ped.rev : '', S.pModo, S.pDia, S.pMes, S.show, S.tab, S.artGasto, S.agregando, S.formN, S.ed ? S.ed.clave + S.ed.parte : '', S.pen, S.lugEd, S.contEd, S.hoyDia, S.tF, S.adjLink, S.finEd, S.finV, S.fF, S.anio, S.invEd, S.invExp].join('|'), misma = clave === claveAntes, act = document.activeElement;
+  const clave = [S.vista, S.vista === 'buscar' ? 'b' : '', S.alta ? S.alta.modo + S.alta.rev : '', S.post, S.ped ? 'ed' + S.ped.rev : '', S.pModo, S.pDia, S.pMes, S.show, S.tab, S.artGasto, S.agregando, S.formN, S.ed ? S.ed.clave + S.ed.parte : '', S.pen, S.lugEd, S.contEd, S.hoyDia, S.tF, S.adjLink, S.finEd, S.finV, S.fF, S.anio, S.invEd, S.invExp, S.cobEd].join('|'), misma = clave === claveAntes, act = document.activeElement;
   if (suave && misma && act && m.contains(act) && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName)) return;
   const campos = misma ? [...m.querySelectorAll('input[id],select[id],textarea[id],#gPrev')] : [];
   const det = m.querySelector('.det'), y = misma && det ? det.scrollTop : 0;
@@ -364,7 +365,7 @@ function vistaShow() {
   if (S.tab === 'hoja') return S.ed ? editorHoja(f) : h + tabHoja(f);
   if (S.tab === 'contactos') return h + tabContactos(f);
   if (S.tab === 'invitados') return h + tabInvitados(f);
-  h += cardImportante(f) + cardPendientes(f) + cardLugar(f);
+  h += cardImportante(f) + cardCobro(f) + cardPendientes(f) + cardLugar(f);
   h += '<h2 class="sec">Datos</h2><div class="card">' +
     kv('Fecha', d ? DIAS[d.getDay()] + ' ' + d.toLocaleDateString('es-AR') : f.fechaTxt || (f.estado === 'A confirmar' ? 'A confirmar' : '[A COMPLETAR]')) + kv('Ciudad', f.ciudad) + kv('ID', f.id + (g ? ' · ' + f.gira + ' ' + (g.nombre || '') : '')) +
     kv('Estado', f.estado) + kv('Formato', f.formato) + kv('Responsables', f.resp.join(' y ')) + '</div>';
@@ -526,7 +527,7 @@ document.addEventListener('click', async e => {
     if (!confirm('¿Renovar el link de ' + n + '? El actual deja de funcionar' + (yo ? ' (en este celu se actualiza solo; en tus otros dispositivos vas a tener que pegar el nuevo)' : '') + '.')) return;
     S.equipo = null; render(); cargarEquipo(n); return;
   }
-  if (t.dataset.v || t.dataset.show || t.dataset.tab) { S.pen = t.dataset.pen || ''; S.lugEd = S.contEd = S.invEd = ''; }
+  if (t.dataset.v || t.dataset.show || t.dataset.tab) { S.pen = t.dataset.pen || ''; S.lugEd = S.contEd = S.invEd = S.cobEd = ''; }
   if (t.id === 'estado') { if (S.cola.length || S.conflictos.length || S.errores.length || S.vista === 'pend') { S.vista = S.vista === 'pend' ? 'hoy' : 'pend'; render(); window.scrollTo(0, 0); } sincronizar(); return; }
   if (t.dataset.v) { S.vista = t.dataset.v; S.agregando = ''; S.tab = 'resumen'; S.post = null; S.ped = null; render(); window.scrollTo(0, 0); return; }
   if (t.dataset.show) {
@@ -562,6 +563,7 @@ document.addEventListener('click', async e => {
     if (c.op.tipo === 'contacto') { // si lo borraron, se vuelve a crear entero
       await encolar(Object.assign({}, c.op, { uid: uid() }, c.actual ? { base: c.actual } : { nuevo: true, cambios: Object.assign({}, c.op.base, c.op.cambios), base: {} }), c.desc); return;
     }
+    if (c.op.tipo === 'plata') { await encolar(Object.assign({}, c.op, { uid: uid(), base: c.actual }), c.desc); return; } // queda lo mío
     if (c.op.tipo === 'invitado') { await encolar(Object.assign({}, c.op, { uid: uid(), base: c.actual ? c.actual.rev : null }), c.desc); return; } // queda lo mío
     if (c.op.tipo === 'posteo') { await encolar(Object.assign({}, c.op, { uid: uid(), base: c.actual ? c.actual.rev : null }), c.desc); return; } // posteos.js: queda lo mío
     if (c.op.tipo === 'hoja' || c.op.tipo === 'lugar') { await encolar(Object.assign({}, c.op, { uid: uid(), base: c.actual ? c.actual.rev : '' }), c.desc); return; }
