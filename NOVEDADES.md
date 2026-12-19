@@ -33,7 +33,7 @@ Pestañas nuevas que se crean solas en la Base la primera vez que se usan: **Inv
 - Conflictos típicos: `VERSION` en `sw.js` (va por `corta-v23`: quedarse con el más alto + 1) y la lista `SHELL` / `<script>` en `index.html` (sumar las dos).
 - Los PR **#6 (espejo en GitLab), #7 (respaldo de liquidaciones, staff y hojas) y #8 (aviso en vez de falla al etiquetar)** son del agente de Tano y siguen abiertos esperando su OK. #6 necesita el token de GitLab (`GITLAB_TOKEN`) y la variable `GITLAB_REPO`.
 
-## 6. Pendiente (necesita algo de Tano)
+## 6. Pendiente (necesita algo de Tano) · los pasos y los pedidos listos para pegar están en `PEDIDOS-TANO.md`
 - **Avisos push**: hace falta un par de claves VAPID guardado como secreto (en Cloudflare o en GitHub). Desde esta sesión no se pueden cargar secretos.
 - **Instagram (publicar desde la app, etiquetas, colaboradores)**: hace falta una app de Meta y una cuenta profesional conectada. Lo que permite la API: etiquetar personas y colaboradores, sí; elegir música, no (solo se puede en la app de Instagram).
 - Simulador: la copia de la plantilla de liquidación de gira todavía no se simula (aparecen avisos "liquidación G0x" en la prueba, atrapados; ya pasaba antes).
