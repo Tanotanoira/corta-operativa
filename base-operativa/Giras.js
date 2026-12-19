@@ -361,7 +361,7 @@ function agregarShowGira_(sh, gid, quien, extra) {
   return id;
 }
 
-/** cab y primera (opcionales, desde la app): datos de la fila de gira y de su primer show. */
+/** cab y primera (opcionales, desde la app): datos de la fila de gira y de su primer show. primera === false: solo la fila de gira (el show se mueve aparte). */
 function nuevaGira_(sh, quien, cab, primera) {
   const enc = encab_(sh), c = nm => enc.indexOf(nm) + 1;
   const gid = siguienteGira_(sh.getParent());
@@ -374,7 +374,7 @@ function nuevaGira_(sh, quien, cab, primera) {
   set('Creado', ahora); set('Última modificación', ahora);
   set('Notas', 'Gira creada por ' + quien.nombre + '. Cargá Artista y el nombre de la gira en Evento / Venue.');
   if (cab) Object.keys(cab).forEach(nm => { if (cab[nm] !== '' && cab[nm] != null) set(nm, cab[nm]); });
-  agregarShowGira_(sh, gid, quien, primera);
+  if (primera !== false) agregarShowGira_(sh, gid, quien, primera);
   return gid;
 }
 

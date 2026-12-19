@@ -4,6 +4,7 @@
  *  - Eliminar una fecha o una gira entera: NO se borra nada. La fila (o el bloque de la gira) pasa a la pestaña
  *    "Eliminados" con todos sus datos y links, y los archivos quedan en Drive. Se recupera a mano desde ahí.
  *    Elimina Tano o el Responsable de esa fecha / gira.
+ *  - Pasar una fecha suelta a una gira (que existe o que se arma con ella): se mueve con el mismo ID y sus archivos.
  *  - Las planillas del equipo, las carpetas y el calendario se actualizan un minuto después (propagarApp),
  *    para que la app no quede esperando.
  */
@@ -211,12 +212,86 @@ function borrarGira_App_(yo, op) {
   return { estado: 'ok', resumen: 'Gira eliminada ' + gid + ' · ' + dato('Artista') + ' · ' + dato('Evento / Venue') + ' (' + ids.filter(x => /^S/i.test(x)).join(', ') + '; quedó en Eliminados)' };
 }
 
+/* ---------- Pasar una fecha suelta a una gira ---------- */
+
+/** Requisitos que cambian de nombre entre Shows y Giras (en Giras no hay Hospitality: van Comidas y Pasajes). */
+const ALTA_REQ_GIRA = { 'Hospitality': 'Comidas' };
+
+/** op: {show, gira (G.., id provisorio o vacío), nueva: {cid, nombre}} → la fila sale de Shows y entra a la gira con el MISMO ID
+ *  (sigue con su Staff y seguro, contactos, pendientes, adjuntos y evento del calendario). Toma Artista y responsables de la gira. */
+function pasarAGira_(yo, op) {
+  const ss = base_(), id = /^S\d+$/i.test(op.show || '') ? op.show : idDeCid_(op.show);
+  const shS = ss.getSheetByName('Shows'), shG = ss.getSheetByName(GIRA.hoja);
+  if (!shG) return { estado: 'error', msg: 'No encuentro la pestaña Giras' };
+  const ya = id ? filaActiva_(ss, id) : null;
+  if (!ya) return { estado: 'error', msg: 'No encuentro ' + (id || op.show) + ' en Shows' };
+  if (ya.sh.getName() === GIRA.hoja) { // reintento: ya está en una gira
+    const g = ya.sh.getRange(ya.fila, ya.enc.indexOf(GIRA.colGira) + 1).getDisplayValue().trim();
+    return { estado: 'ok', gid: g, resumen: id + ' ya estaba en la gira ' + g };
+  }
+  const encS = ya.enc, fS = ya.fila;
+  if (!esResponsable_(shS, encS, fS, yo)) return { estado: 'error', msg: 'Solo Tano o el Responsable de ' + id + ' pueden pasarla a una gira' };
+  const rgS = shS.getRange(fS, 1, 1, encS.length), vals = rgS.getValues()[0], disp = rgS.getDisplayValues()[0], rich = rgS.getRichTextValues()[0];
+  const dS = nm => { const c = encS.indexOf(nm); return c < 0 ? '' : String(disp[c] || '').trim(); };
+  const artista = dS('Artista');
+
+  // gira destino: una que ya existe (mismo artista) o una nueva con los responsables de la fecha
+  let gid = op.gira ? (/^G\d+$/i.test(op.gira) ? op.gira : idDeCid_(op.gira)) : '';
+  if (!gid && op.nueva) {
+    gid = idDeCid_(op.nueva.cid);
+    if (!gid) {
+      gid = nuevaGira_(shG, yo, { 'Artista': artista, 'Evento / Venue': txtAlta_(op.nueva.nombre) || 'Gira ' + artista, 'Responsable': dS('Responsable') || yo.nombre,
+        '2° responsable': dS('2° responsable'), 'Notas': 'Gira armada desde la app por ' + yo.nombre + ' a partir de ' + id + '.' }, false);
+      guardarCid_(op.nueva.cid, gid);
+    }
+  }
+  const b = gid ? bloquesSh_(shG)[gid] : null;
+  if (!b) return { estado: 'error', msg: 'No encuentro la gira ' + (gid || '(todavía no se subió)') };
+  const encG = encab_(shG), cG = nm => encG.indexOf(nm) + 1;
+  const dispCab = shG.getRange(b.header, 1, 1, encG.length).getDisplayValues();
+  if (!yo.esTano && asignados_({ enc: encG, disp: dispCab }, 0).indexOf(yo.nombre.toLowerCase()) < 0) return { estado: 'error', msg: 'No tenés asignada la gira ' + gid };
+  const artG = String(dispCab[0][cG('Artista') - 1] || '').trim();
+  if (artG && artista && artG.toLowerCase() !== artista.toLowerCase()) return { estado: 'error', msg: id + ' es de ' + artista + ' y la gira ' + gid + ' es de ' + artG };
+
+  // fila nueva al final del bloque, con las validaciones de la pestaña
+  const nC = shG.getMaxColumns(), last = b.shows.length ? b.shows[b.shows.length - 1] : b.header;
+  shG.insertRowAfter(last);
+  const fila = last + 1;
+  shG.getRange(shG.getMaxRows(), 1, 1, nC).copyTo(shG.getRange(fila, 1, 1, nC), SpreadsheetApp.CopyPasteType.PASTE_DATA_VALIDATION, false);
+  shG.getRange(fila, 1, 1, nC).clearContent();
+  if (cG(GIRA.colAdd)) shG.getRange(fila, cG(GIRA.colAdd)).clearDataValidations();
+  const saltar = [GIRA.colGira, GIRA.colAdd, 'Tipo', '% listo', 'Falta', 'Última modificación', 'Hoja de ruta'];
+  encS.forEach((nm, k) => {
+    if (!nm || saltar.indexOf(nm) >= 0) return;
+    const destino = ALTA_REQ_GIRA[nm] || (nm.indexOf(DET_PREFIJO) === 0 && ALTA_REQ_GIRA[nm.slice(DET_PREFIJO.length)] ? DET_PREFIJO + ALTA_REQ_GIRA[nm.slice(DET_PREFIJO.length)] : nm);
+    const c = cG(destino); if (!c) return;
+    const cel = shG.getRange(fila, c), rt = rich[k];
+    if (rt && rt.getText() && rt.getRuns().some(x => x.getLinkUrl())) cel.setRichTextValue(rt); // links (Staff y seguro, Contabilidad)
+    else if (vals[k] !== '' && vals[k] != null) cel.setValue(vals[k]);
+  });
+  const set = (nm, v) => { if (cG(nm)) shG.getRange(fila, cG(nm)).setValue(v); };
+  set(GIRA.colGira, gid); set('Última modificación', new Date());
+  GIRA.req.forEach(nm => { if (cG(nm) && !shG.getRange(fila, cG(nm)).getDisplayValue().trim()) set(nm, 'No'); }); // p. ej. Pasajes
+  const hdrPropia = (() => { const c = encS.indexOf('Hoja de ruta'); return c < 0 ? '' : urlCelda_(rich[c], ''); })();
+  if (hdrPropia) set('Notas', [dS('Notas'), 'Hoja de ruta propia (antes de la gira): ' + hdrPropia].filter(Boolean).join('\n')); // la gira tiene una sola hoja de ruta
+  formulasReq_(shG, GIRA.req, fila, 1);
+
+  // sale de Shows (no se archiva: se movió) y la gira se ordena
+  shS.deleteRow(fS);
+  shS.insertRowsAfter(shS.getMaxRows(), 1);
+  SpreadsheetApp.flush();
+  try { heredarGira_(shG, gid); asegurarArchivosGira_(shG, gid); agruparGiras_(shG); } catch (e) { console.error('gira ' + gid + ': ' + e); }
+  propagarDespues_([], true);
+  return { estado: 'ok', gid: gid, resumen: id + ' pasó a la gira ' + gid + (op.nueva ? ' (nueva)' : '') + ' · ' + artista + ' · ' + (dS('Evento / Venue') || 'A confirmar'), antes: 'Shows' };
+}
+
 /* ---------- Entrada desde la cola de la app ---------- */
 
 /** op.tipo 'fecha': accion crear (suelta o en una gira) | borrar */
 function opFecha_(yo, op) {
   if (op.accion === 'crear') return op.gira ? crearFechaGira_(yo, op) : crearFechaSuelta_(yo, op);
   if (op.accion === 'borrar') return borrarFecha_(yo, op);
+  if (op.accion === 'agira') return pasarAGira_(yo, op);
   return { estado: 'error', msg: 'Acción desconocida' };
 }
 

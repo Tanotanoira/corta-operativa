@@ -12,7 +12,7 @@ function pendientes(f) {
   if (f.nuevo) return []; // fecha sin subir: todavía no tiene pendientes en la Base
   const cfg = S.datos.pendCfg || [], reg = (S.datos.pend || {})[f.id] || {};
   const xs = (f.reqs || []).map(q => { const c = cfg.find(y => y.i === q.r) || { g: 'Técnica', dias: null }, g = reg[q.r] || {}; return { r: q.r, v: q.v || 'No', d: q.d || '', resp: g.resp || '', vence: g.vence || '', g: c.g, dias: c.dias, extra: false, staff: esDeStaff(q.r) }; })
-    .concat(cfg.filter(c => c.extra && !(c.soloPropios && /festival/i.test(f.formato || ''))).map(c => { const g = reg[c.i] || {}; return { r: c.i, v: g.v || 'No', d: g.d || '', resp: g.resp || '', vence: g.vence || '', g: c.g, dias: c.dias, extra: true, siempre: !!c.siempre, staff: false }; }));
+    .concat(cfg.filter(c => c.extra && !(c.soloPropios && /festival/i.test(f.formato || ''))).map(c => { const g = reg[c.i] || {}; return { r: c.i, v: g.v || 'No', d: g.d || '', resp: g.resp || '', vence: g.vence || '', g: c.g, dias: c.dias, extra: true, siempre: !!c.siempre, porFecha: !!c.porFecha, staff: false }; }));
   S.cola.forEach(o => { if (o.op.tipo === 'pendiente' && o.op.show === f.id) { const x = xs.find(y => y.r === o.op.i); if (x) Object.assign(x, o.op.cambios, { pend: true }); } });
   // staff: misma regla que la Base, con lo que todavía no se subió
   const st = f.staffUrl ? staffVista(f) : [];
@@ -69,7 +69,7 @@ function filaPend(f, x, edita) {
     h += '<div class="panel">' + (x.r === 'Seguros' ? resumenSeguro(f) : '') + '<div class="r2i"><div><label for="pEst">Estado</label><select id="pEst">' + op('No', x.r === 'Anunciado' ? 'No' : 'Falta', !x.ok) + op('Resuelto', x.r === 'Anunciado' ? 'Sí' : 'Resuelto', x.ok && !na) + op('N/A', 'No aplica', na) + '</select></div>' +
       '<div><label for="pVence">Fecha límite</label><input id="pVence" type="date" value="' + esc(x.limite) + '"></div></div>' +
       '<label for="pResp">Responsable</label><select id="pResp">' + op('', 'Sin asignar', !x.resp) + gente.map(n => op(n, n, n === x.resp)).join('') + '</select>' +
-      notaPen(x) + extrasPen(f, x) + tildeGira('pGira', otrasGira(f).length, 'Estado y responsable también en') +
+      notaPen(x) + extrasPen(f, x) + (x.porFecha ? '' : tildeGira('pGira', otrasGira(f).length, 'Estado y responsable también en')) + // Anunciado: cada fecha de la gira va aparte
       '<div class="accesos"><button data-p="cerrar">Cancelar</button><button class="pri" data-p="guardar" data-i="' + esc(x.r) + '">Guardar</button></div></div>';
   }
   return h;
