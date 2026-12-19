@@ -158,7 +158,7 @@ function render(suave) {
   const nPend = S.cola.length;
   const pill = (c, t) => { est.className = 'pill ' + c; est.innerHTML = '<i></i>' + esc(t); };
   if (S.sync) pill('sync', 'Sincronizando');
-  else if (!S.online) pill('off', 'Sin señal' + (nPend ? ' · ' + nPend + ' por subir' : ''));
+  else if (!S.online) pill('off', 'Sin señal' + (nPend ? ' · ' + nPend : '')); // corta: el detalle está en Por subir
   else if (nPend) pill('pend', nPend + ' por subir');
   else pill('ok', S.ult ? 'Al día ' + String(S.ult.getHours()).padStart(2, '0') + ':' + String(S.ult.getMinutes()).padStart(2, '0') : 'Al día');
   const vt = S.vista === 'show' ? S.volverA : S.vista; $('#titulo').innerHTML = S.datos ? esc((typeof TITULOS !== 'undefined' && TITULOS[vt]) || 'Corta') + '<small>Corta · ' + esc(S.datos.yo.nombre) + '</small>' : 'Corta';
@@ -185,7 +185,6 @@ function render(suave) {
   }
   if (esIOS() && !instalada() && S.vista === 'hoy' && !(() => { try { return Number(localStorage.getItem('iosHasta') || 0) > Date.now(); } catch (e) { return false; } })()) h += '<div class="banner ios"><b>En iPhone, instalá la app</b> para no perder lo que guardás sin señal: <button class="btn s p" data-a="copiarLink">Copiar mi link</button> → Compartir → Agregar a inicio → abrila y pegá el link. <button class="enl" data-a="ocultarIos">Ahora no</button></div>';
   else if (!instalada() && S.instalar) h += '<div class="banner info">Instalá la app en este dispositivo: queda con su ícono y funciona sin señal. <button class="btn s p" data-a="instalar">Instalar</button></div>';
-  if (S.datos && !S.online && S.vista !== 'pend') h += '<div class="banner info">Sin señal: lo que cargues queda guardado en el celu y se sube solo cuando vuelva.</div>';
   if (problemas && S.vista !== 'pend') h += '<div class="banner">Hay <b>' + problemas + '</b> cambio' + (problemas > 1 ? 's' : '') + ' para revisar. <button class="btn s" data-v="pend">Ver</button></div>';
   if (!S.datos) { pintar(m, h + '<div class="vacio">' + (S.online ? '<div class="esq" aria-hidden="true"><i></i><i></i><i></i></div>Bajando tus fechas… la primera vez tarda unos segundos.' : 'Sin señal y todavía no hay nada guardado. Abrila una vez con internet.') + '</div>', suave); return; }
 
@@ -415,7 +414,7 @@ function vistaGastos() {
 }
 
 function vistaPend() {
-  let h = '';
+  let h = !S.online ? '<div class="banner info">Sin señal: lo que cargues queda guardado en el celu y se sube solo cuando vuelva.</div>' : '';
   if (S.conflictos.length) {
     h += '<h2 class="sec">Conflictos: decidí cuál queda</h2>';
     S.conflictos.forEach(c => {

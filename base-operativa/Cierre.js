@@ -38,11 +38,11 @@ function finHojaGiras_(ss) {
   return out;
 }
 
-function finalizadosApp_(ss, yo) {
+function finalizadosApp_(ss, yo, pre) {
   const nom = yo.nombre.toLowerCase(), hoy = soloDia_(new Date()), hoyIso = Utilities.formatDate(hoy, APP.tz, 'yyyy-MM-dd');
   const desde = new Date(hoy.getFullYear(), hoy.getMonth() - CIERRE.meses, 1), iso = f => Utilities.formatDate(f, APP.tz, 'yyyy-MM-dd');
   const cobros = leerCobros_(ss), tanoL = tanoP_(ss).nombre.toLowerCase(), finHdr = finHojaGiras_(ss), filas = [], giras = {};
-  const fuentes = [[datosBase_(), false], [datosTerminados_(ss), false], [datosHoja_(ss, GIRA.hoja), true], [datosHoja_(ss, GIRA.hojaTerm), true]];
+  const fuentes = [[(pre && pre.dS) || datosBase_(), false], [datosTerminados_(ss), false], [(pre && pre.dG) || datosHoja_(ss, GIRA.hoja), true], [datosHoja_(ss, GIRA.hojaTerm), true]]; // reusa lo que ya leyó datosApp_
   fuentes.forEach(([d, esGira]) => {
     if (!d) return;
     d.vals.forEach((_, i) => {

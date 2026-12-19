@@ -2,7 +2,7 @@
  * archivos y links de los pendientes y restricciones alimentarias del staff. Todo funciona también sin señal. */
 
 ICO.tarea = svg('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8 12.2 2.6 2.6L16 9.5"/>');
-const ADJ_ITEMS = { Rider: 'Lo que mandó el lugar', Backline: 'Lo que mandó el lugar', Seguros: 'Pólizas', Pasajes: 'Pasajes' };
+const ADJ_ITEMS = { 'Flyer/logos enviados': 'La pieza (flyer, logos)', Rider: 'Lo que mandó el lugar', Backline: 'Lo que mandó el lugar', Seguros: 'Pólizas', Pasajes: 'Pasajes' };
 const ALIM_OP = ['Celíaco', 'Vegetariano', 'Vegano', 'Otro'];
 const ALIM_PL = { Celíaco: ['celíaco', 'celíacos'], Vegetariano: ['vegetariano', 'vegetarianos'], Vegano: ['vegano', 'veganos'], Otro: ['con otra restricción', 'con otras restricciones'] };
 const dm = f => { const d = fechaDe(f.fecha); return d ? d.getDate() + '/' + (d.getMonth() + 1) : 'a conf.'; };
@@ -48,7 +48,7 @@ function cardStaff(f, titulo) {
 function avisoVenc(fs, uno) {
   const gs = gruposTareas().filter(g => g.xs.some(y => fs.indexOf(y.f) >= 0)), v = gs.filter(g => g.cat === 'v').length, s = gs.filter(g => g.cat === 's').length; // misma cuenta que Pendientes
   if (!v && !s) return '';
-  return '<button class="card aviso' + (v ? ' mal' : '') + '" data-v="tareas"><span>' + (v ? '<b>' + v + (v === 1 ? ' vencido' : ' vencidos') + '</b>' : '') + (v && s ? ' · ' : '') + (s ? s + ' de staff sin cubrir' : '') + (uno ? ' en este show' : '') + '</span><span class="ir">Pendientes ›</span></button>';
+  return '<button class="card aviso' + (v ? ' mal' : '') + '" data-v="tareas"><span>' + (v ? '<b>' + v + (v === 1 ? ' urgente' : ' urgentes') + '</b>' : '') + (v && s ? ' · ' : '') + (s ? s + ' de staff sin cubrir' : '') + (uno ? ' en este show' : '') + '</span><span class="ir">Pendientes ›</span></button>';
 }
 
 function vistaHoy() {
@@ -88,14 +88,14 @@ function vistaHoy() {
 
 /* ---------- Pendientes ---------- */
 let TAREAS = [];
-/** Lo que falta en los próximos días, juntando el mismo pendiente en las fechas de una gira. */
+/** Lo que falta en los próximos días. Se junta el mismo pendiente en las fechas de una gira, y el staff sin cubrir de un show (o gira) en una sola tarea. */
 function gruposTareas() {
   const out = [], idx = {};
   S.datos.fechas.forEach(f => {
     const n = diasA(f); if (n === null || n < 0 || n > DIAS_RESOLVER) return;
     faltantes(f).filter(x => !S.mio || esMio(f, x)).forEach(x => {
-      const key = x.r + '|' + (f.gira || f.id);
-      if (!idx[key]) out.push(idx[key] = { r: x.r, staff: x.staff, xs: [] });
+      const key = (x.staff ? 'staff' : x.r) + '|' + (f.gira || f.id);
+      if (!idx[key]) out.push(idx[key] = { r: x.staff ? 'Staff' : x.r, staff: x.staff, xs: [] });
       idx[key].xs.push({ f: f, x: x });
     });
   });
@@ -104,27 +104,32 @@ function gruposTareas() {
     g.peor = g.xs[0]; g.lim = g.peor.x.limite || '9999';
     g.venc = g.xs.some(y => nivel(y.x) === 'bad');
     g.cat = g.venc ? 'v' : g.staff ? 's' : 'p';
+    g.shows = [...new Map(g.xs.map(y => [y.f.id, y.f])).values()];
+    if (g.staff) g.puestos = [...new Set(g.xs.map(y => y.x.r))];
   });
   return out.sort((a, b) => a.lim.localeCompare(b.lim));
 }
 const nVencidos = () => S.datos && hayPend() ? gruposTareas().filter(g => g.venc).length : 0;
 function filaTarea(g, i) {
-  const p = g.peor, arts = [...new Set(g.xs.map(y => y.f.artista).filter(Boolean))].join(', ');
-  const det = [g.xs.map(y => (y.f.venue || y.f.ciudad || y.f.id) + ' ' + dm(y.f)).join(' · '), g.staff ? '' : p.x.resp, textoLimite(p.x)].filter(Boolean).join(' · ');
-  const chip = g.xs.length > 1 ? '<span class="chip ' + (g.venc ? 'bad' : g.staff ? 'warn' : '') + '">' + g.xs.length + ' fechas</span>' : g.venc ? '<span class="chip bad">Vencido</span>' : g.staff ? '<span class="chip warn">Asignar</span>' : '';
-  const abrir = ' data-show="' + esc(p.f.id) + '" data-pen="' + esc(g.r) + '"', pend = g.xs.some(y => y.x.pend) ? ' <span class="pend">⏳</span>' : '';
-  return '<div class="tarea">' + (g.staff ? '<button class="q2"' + abrir + ' aria-label="Elegir persona para ' + esc(g.r) + '">+</button>' : '<button class="tic" data-t="tic" data-x="' + i + '" aria-label="Marcar resuelto: ' + esc(g.r) + '"></button>') +
-    '<button class="cu"' + abrir + '><b>' + esc(g.r) + pend + '</b><span>' + esc((arts ? arts + ' · ' : '') + det) + '</span></button>' + chip + '</div>';
+  const p = g.peor, arts = [...new Set(g.shows.map(f => f.artista).filter(Boolean))].join(', ');
+  const det = [g.shows.map(f => (f.venue || f.ciudad || f.id) + ' ' + dm(f)).join(' · '), g.staff ? '' : p.x.resp, textoLimite(p.x)].filter(Boolean).join(' · ');
+  const n = g.shows.length, chip = g.venc ? '<span class="chip bad">Urgente</span>' : n > 1 ? '<span class="chip ' + (g.staff ? 'warn' : '') + '">' + n + ' fechas</span>' : g.staff ? '<span class="chip warn">Asignar</span>' : '';
+  const titulo = g.staff ? (g.puestos.length === 1 ? g.puestos[0] : 'Staff: ' + g.puestos.join(', ')) : g.r;
+  // staff: abre el puesto si es uno solo; si son varios, la pestaña Staff del show
+  const abrir = g.staff && g.puestos.length > 1 ? ' data-show="' + esc(p.f.id) + '" data-tab="staff"' : ' data-show="' + esc(p.f.id) + '" data-pen="' + esc(g.staff ? g.puestos[0] : g.r) + '"';
+  const pend = g.xs.some(y => y.x.pend) ? ' <span class="pend">⏳</span>' : '';
+  return '<div class="tarea">' + (g.staff ? '<button class="q2"' + abrir + ' aria-label="Elegir persona: ' + esc(titulo) + '">+</button>' : '<button class="tic" data-t="tic" data-x="' + i + '" aria-label="Marcar resuelto: ' + esc(g.r) + '"></button>') +
+    '<button class="cu"' + abrir + '><b>' + esc(titulo) + pend + '</b><span>' + esc((arts ? arts + ' · ' : '') + det) + '</span></button>' + chip + '</div>';
 }
 function vistaTareas() {
   if (!hayPend()) return '<div class="vacio">Abrí la app con señal para bajar los pendientes.</div>';
   const gs = TAREAS = gruposTareas(), c = k => gs.filter(g => g.cat === k).length;
   const sinResp = S.mio ? [] : S.datos.fechas.filter(f => { const n = diasA(f); return n !== null && n >= 0 && n <= DIAS_RESOLVER && !f.resp.length; });
-  let h = '<div class="cuenta3">' + [['v', 'Vencidos', 'r'], ['s', 'Staff sin cubrir', 'a'], ['p', 'Más adelante', '']].map(x => '<button data-t="filtro" data-x="' + x[0] + '" class="' + x[2] + (S.tF === x[0] ? ' on' : '') + '" aria-pressed="' + (S.tF === x[0]) + '"><b>' + c(x[0]) + '</b><span>' + x[1] + '</span></button>').join('') + '</div>';
+  let h = '<div class="cuenta3">' + [['v', 'Urgentes', 'r'], ['s', 'Staff sin cubrir', 'a'], ['p', 'Más adelante', '']].map(x => '<button data-t="filtro" data-x="' + x[0] + '" class="' + x[2] + (S.tF === x[0] ? ' on' : '') + '" aria-pressed="' + (S.tF === x[0]) + '"><b>' + c(x[0]) + '</b><span>' + x[1] + '</span></button>').join('') + '</div>';
   if (S.datos.fechas.some(f => (f.equipo || f.resp).length > 1)) h += '<div class="seg" style="margin-top:0"><button data-p="mio" data-x="" class="' + (S.mio ? '' : 'on') + '">Todo</button><button data-p="mio" data-x="1" class="' + (S.mio ? 'on' : '') + '">A mi cargo</button></div>';
   if (sinResp.length) h += '<div class="card alerta"><div class="t1">Sin responsable</div><div class="links">' + sinResp.map(f => '<button class="btn s" data-show="' + esc(f.id) + '">' + esc((f.venue || f.id) + ' ' + dm(f)) + '</button>').join('') + '</div></div>';
   if (!gs.length) return h + '<div class="card"><div class="t1">' + (S.mio ? 'No tenés nada a cargo sin resolver' : 'Está todo resuelto') + '</div><div class="t2">No falta nada en los shows de los próximos ' + DIAS_RESOLVER + ' días.</div></div>';
-  [['v', 'Vencido', 'bad', 'tocá ○ cuando esté'], ['s', 'Staff sin cubrir', 'warn', 'tocá + para elegir'], ['p', 'Más adelante', '', '']].forEach(x => {
+  [['v', 'Urgente', 'bad', 'ya pasó la fecha sugerida'], ['s', 'Staff sin cubrir', 'warn', 'tocá + para elegir'], ['p', 'Más adelante', '', '']].forEach(x => {
     if (S.tF && S.tF !== x[0]) return;
     const ys = gs.filter(g => g.cat === x[0]); if (!ys.length) return;
     h += '<div class="grupo"><h2 class="sec ' + x[2] + '">' + x[1] + '</h2><span>' + x[3] + '</span></div><div class="card">' + ys.map(g => filaTarea(g, gs.indexOf(g))).join('') + '</div>';

@@ -11,7 +11,7 @@ const diasHasta = iso => Math.round((fechaDe(iso) - fechaDe(hoyISO())) / 8640000
 function pendientes(f) {
   const cfg = S.datos.pendCfg || [], reg = (S.datos.pend || {})[f.id] || {};
   const xs = (f.reqs || []).map(q => { const c = cfg.find(y => y.i === q.r) || { g: 'Técnica', dias: null }, g = reg[q.r] || {}; return { r: q.r, v: q.v || 'No', d: q.d || '', resp: g.resp || '', vence: g.vence || '', g: c.g, dias: c.dias, extra: false, staff: esDeStaff(q.r) }; })
-    .concat(cfg.filter(c => c.extra).map(c => { const g = reg[c.i] || {}; return { r: c.i, v: g.v || 'No', d: g.d || '', resp: g.resp || '', vence: g.vence || '', g: c.g, dias: c.dias, extra: true, staff: false }; }));
+    .concat(cfg.filter(c => c.extra).map(c => { const g = reg[c.i] || {}; return { r: c.i, v: g.v || 'No', d: g.d || '', resp: g.resp || '', vence: g.vence || '', g: c.g, dias: c.dias, extra: true, siempre: !!c.siempre, staff: false }; }));
   S.cola.forEach(o => { if (o.op.tipo === 'pendiente' && o.op.show === f.id) { const x = xs.find(y => y.r === o.op.i); if (x) Object.assign(x, o.op.cambios, { pend: true }); } });
   // staff: misma regla que la Base, con lo que todavía no se subió
   const st = f.staffUrl ? staffVista(f) : [];
@@ -32,13 +32,14 @@ const faltantes = f => pendientes(f).filter(x => !x.ok && (!x.extra || (tomada(x
 
 const esMio = (f, x) => { const yo = S.datos.yo.nombre.toLowerCase(); return x.resp ? x.resp.toLowerCase() === yo : f.resp.some(r => r.toLowerCase() === yo); };
 /** Una tarea que nadie tomó ni fechó no se muestra en rojo ni en Hoy: hay shows que no la llevan. */
-const tomada = x => !x.extra || !!(x.resp || x.vence);
+const tomada = x => !x.extra || x.siempre || !!(x.resp || x.vence); // "siempre": tareas que van en todos los shows (¿Anunciado?)
 const nivel = x => x.ok || x.faltan === null || !tomada(x) ? '' : x.faltan < 0 ? 'bad' : x.faltan <= 3 ? 'warn' : '';
 function textoLimite(x) {
   if (x.faltan === null) return '';
   const d = fechaDe(x.limite), n = x.faltan;
   if (n < 0 && !tomada(x)) return '';
-  return n === 0 ? 'vence hoy' : n === 1 ? 'vence mañana' : n === -1 ? 'venció ayer' : n < 0 ? 'venció hace ' + -n + ' días' : 'para el ' + DIAS[d.getDay()] + ' ' + d.getDate() + '/' + (d.getMonth() + 1);
+  // "atrasado": pasó la fecha sugerida (el show todavía no pasó)
+  return n === 0 ? 'para hoy' : n === 1 ? 'para mañana' : n === -1 ? 'atrasado 1 día' : n < 0 ? 'atrasado ' + -n + ' días' : 'para el ' + DIAS[d.getDay()] + ' ' + d.getDate() + '/' + (d.getMonth() + 1);
 }
 
 function cardPendientes(f) {
@@ -64,7 +65,7 @@ function filaPend(f, x, edita) {
     '<button class="cu" data-p="abrir" data-i="' + esc(x.r) + '" aria-expanded="' + abierto + '">' + cu + '</button>' + chip + '</div>';
   if (abierto) {
     const op = (v, t, sel) => '<option value="' + esc(v) + '"' + (sel ? ' selected' : '') + '>' + esc(t) + '</option>', eq = f.equipo || f.resp, gente = eq.concat(x.resp && eq.indexOf(x.resp) < 0 ? [x.resp] : []);
-    h += '<div class="panel">' + (x.r === 'Seguros' ? resumenSeguro(f) : '') + '<div class="r2i"><div><label for="pEst">Estado</label><select id="pEst">' + op('No', 'Falta', !x.ok) + op('Resuelto', 'Resuelto', x.ok && !na) + op('N/A', 'No aplica', na) + '</select></div>' +
+    h += '<div class="panel">' + (x.r === 'Seguros' ? resumenSeguro(f) : '') + '<div class="r2i"><div><label for="pEst">Estado</label><select id="pEst">' + op('No', x.r === 'Anunciado' ? 'No' : 'Falta', !x.ok) + op('Resuelto', x.r === 'Anunciado' ? 'Sí' : 'Resuelto', x.ok && !na) + op('N/A', 'No aplica', na) + '</select></div>' +
       '<div><label for="pVence">Fecha límite</label><input id="pVence" type="date" value="' + esc(x.limite) + '"></div></div>' +
       '<label for="pResp">Responsable</label><select id="pResp">' + op('', 'Sin asignar', !x.resp) + gente.map(n => op(n, n, n === x.resp)).join('') + '</select>' +
       notaPen(x) + extrasPen(f, x) + tildeGira('pGira', otrasGira(f).length, 'Estado y responsable también en') +

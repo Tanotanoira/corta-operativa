@@ -24,7 +24,11 @@ function doPost(e) {
   try {
     const yo = quienApp_(req.k);
     if (!yo) return jsonOut_({ ok: false, error: 'auth', msg: 'Este link no es válido. Pedile a Tano el tuyo.' });
-    if (req.op === 'datos') return jsonOut_({ ok: true, datos: datosApp_(yo) });
+    if (req.op === 'datos') {
+      if (req.perf && yo.esTano) PERF_ = { t0: Date.now(), push: function (x) { (this.l = this.l || []).push(x); } };
+      const datos = datosApp_(yo);
+      return jsonOut_(PERF_ ? { ok: true, datos: datos, perf: PERF_.l } : { ok: true, datos: datos });
+    }
     if (req.op === 'sync') return jsonOut_({ ok: true, res: syncApp_(yo, req.ops || []) });
     if (req.op === 'conta') return jsonOut_({ ok: true, conta: contaApp_(yo, !!req.actualizar) });
     if (req.op === 'seguro') return jsonOut_({ ok: true, seguro: planillaSeguro_(yo, String(req.show || '')) });
@@ -100,11 +104,15 @@ function renovarLinkApp() {
 
 /* ---------- Lectura para la app ---------- */
 
-function cacheJson_(clave, fn) {
+/** Tiempos de cada parte de "datos" (solo cuando Tano pide perf: true). */
+let PERF_ = null;
+const marca_ = n => { if (PERF_) PERF_.push(n + ' ' + (Date.now() - PERF_.t0) + ' ms'); };
+
+function cacheJson_(clave, fn, seg) {
   const c = CacheService.getScriptCache(), v = c.get(clave);
   if (v) { try { return JSON.parse(v); } catch (e) {} }
   const x = fn();
-  try { const s = JSON.stringify(x); if (s.length < 95000) c.put(clave, s, APP.cacheSeg); } catch (e) {}
+  try { const s = JSON.stringify(x); if (s.length < 95000) c.put(clave, s, seg || APP.cacheSeg); } catch (e) {}
   return x;
 }
 
@@ -119,20 +127,20 @@ function staffApp_(fid) {
         sinDatos: !!r[1].trim() && (!r[2].trim() || !r[3].trim()) }); // falta DNI o nacimiento para el seguro: los datos en sí no salen de la planilla
     });
     return out;
-  });
+  }, 21600);
 }
 
 function hojaRutaApp_(docId) {
   return cacheJson_('hdr_' + docId, () => {
     try { return sinCopiaHdr_(DocumentApp.openById(docId).getBody().getText()).slice(0, 30000); } catch (e) { return ''; }
-  });
+  }, 3600);
 }
 
 function datosApp_(yo) {
   const ss = base_(), nom = yo.nombre.toLowerCase();
   const hoy = soloDia_(new Date()), desde = new Date(hoy.getTime() - APP.diasAtras * 86400000);
-  const dS = datosBase_(), dG = datosHoja_(ss, GIRA.hoja);
-  const dc = datosContactos_(ss), cont = porId_(dc);
+  const dS = datosBase_(), dG = datosHoja_(ss, GIRA.hoja); marca_('shows y giras');
+  const dc = datosContactos_(ss), cont = porId_(dc); marca_('contactos');
   const fechas = [], giras = {}, hojas = {}, tano = yo.esTano ? yo.nombre : tanoP_(ss).nombre;
   const tomar = (d, i, esGira) => {
     const g = nm => { const c = d.enc.indexOf(nm); return c < 0 ? '' : String(d.disp[i][c] || '').trim(); };
@@ -173,6 +181,7 @@ function datosApp_(yo) {
   };
   dS.vals.forEach((_, i) => tomar(dS, i, false));
   if (dG) dG.vals.forEach((_, i) => tomar(dG, i, true));
+  marca_('fechas + staff + hojas (' + fechas.length + ')');
   fechas.sort((a, b) => (a.fecha || '9999') < (b.fecha || '9999') ? -1 : (a.fecha || '9999') > (b.fecha || '9999') ? 1 : numId_(a.id) - numId_(b.id));
   const staffDir = staffBase_(ss).filter(r => String(r[0]).trim()).map(r => ({ n: String(r[0]).trim(), rol: String(r[3] || ''), tel: String(r[4] || '') }))
     .sort((a, b) => a.n.localeCompare(b.n, 'es'));
@@ -182,8 +191,10 @@ function datosApp_(yo) {
     const x = rms[k]; if (!yo.esTano && x.rm.toLowerCase() !== nom) return;
     gastos.push({ art: x.art, rm: x.rm, opciones: opcionesGastos_(ss, x.art), lista: listaGastosApp_(ss, x) });
   });
-  const fin = finalizadosApp_(ss, yo);
-  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano, conta: !!yo.esTano || fechas.some(f => f.conta) || fin.shows.some(x => x.liq) }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrsApp_(ss, fechas, giras), pendCfg: pendCfg_(yo), pend: pendApp_(ss, yo, fechas), lugares: lugaresApp_(ss, fechas), staffDir: staffDir, gastos: gastos, adj: adjApp_(ss, fechas), alim: alimApp_(ss), fin: fin,
+  marca_('staff y gastos');
+  const fin = finalizadosApp_(ss, yo, { dS: dS, dG: dG }); marca_('finalizados');
+  const hdrs = hdrsApp_(ss, fechas, giras), pend = pendApp_(ss, yo, fechas), lugares = lugaresApp_(ss, fechas), adj = adjApp_(ss, fechas), alim = alimApp_(ss); marca_('hojas, pendientes, lugares, adjuntos');
+  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano, conta: !!yo.esTano || fechas.some(f => f.conta) || fin.shows.some(x => x.liq) }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrs, pendCfg: pendCfg_(yo), pend: pend, lugares: lugares, staffDir: staffDir, gastos: gastos, adj: adj, alim: alim, fin: fin,
     puestos: STF.puestos, conf: STF.conf, roles: CONT.roles, ts: new Date().toISOString() };
 }
 

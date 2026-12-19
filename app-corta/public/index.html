@@ -211,6 +211,11 @@ header h1{min-width:0}header h1 small{white-space:nowrap;overflow:hidden;text-ov
 .tabla{width:100%;border-collapse:collapse;font-size:14px}.tabla th,.tabla td{padding:9px 4px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}.tabla td{white-space:nowrap;font-size:13px}.tabla thead th{border:0;color:var(--mut);font-size:12px}.tabla th:first-child{text-align:left;font-weight:600}
 .montos{text-align:right;flex:none}.montos b{display:block;font-variant-numeric:tabular-nums}.montos span{font-size:12px;color:var(--mut)}
 @media (min-width:900px){.resu{grid-template-columns:repeat(4,1fr)}}
+/* Auditoría 2 (quick wins): barra activa en modo claro, título que no se corta, 44 px restantes, textos de detalle más grandes para backstage */
+[data-tema="claro"] nav button.on{color:var(--n2)}
+@media (max-width:420px){header h1 small{display:none}#estado{max-width:42vw}}
+.persona a.t2{display:inline-flex;align-items:center;min-height:44px}.mapas a{padding:0 10px}.hcab .est{min-height:44px}.ed .ac .btn{min-width:44px}.rapidos .chip{min-height:44px}
+.chip{font-size:12px}.tira small,.tira span{font-size:12px}.tarea .cu span,.pen .det2,.falta{font-size:13px}
 </style>
 </head>
 <body>

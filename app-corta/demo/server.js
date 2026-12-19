@@ -6,7 +6,7 @@ const PUB = path.join(__dirname, '..', 'public'), PORT = Number(process.env.PORT
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const dia = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const PUESTOS = ['Productor de campo', 'Sonidista', 'Monitorista', 'Luces', 'Stage', 'Fotógrafo'];
-const REQ = ['Rider', 'Backline', 'Logos', 'Sonidista', 'Monitorista', 'Luces', 'Stage', 'Fotógrafo', 'Seguros', 'Invitados', 'Pasajes', 'Comidas'];
+const REQ = ['Rider', 'Backline', 'Flyer/logos enviados', 'Sonidista', 'Monitorista', 'Luces', 'Stage', 'Fotógrafo', 'Seguros', 'Invitados', 'Pasajes', 'Comidas'];
 const dir = [['Juana Prueba', 'Sonidista', '11 5555-0101'], ['Beto Ejemplo', 'Monitorista', '11 5555-0102'], ['Caro Demo', 'Luces', '11 5555-0103'], ['Dani Ficticio', 'Stage', '11 5555-0104'], ['Eli Muestra', 'Fotógrafo', '11 5555-0105'], ['Fran Inventado', 'Productor de campo', '11 5555-0106']];
 const tel = n => (dir.find(x => x[0] === n) || [])[2] || '';
 const seg = n => ({ seguro: n === 'Juana Prueba' ? 'Póliza OK' : n === 'Caro Demo' ? 'Pedido' : 'Pendiente', sinDatos: !!n && (n === 'Beto Ejemplo' || !tel(n)) });
@@ -33,8 +33,8 @@ const fechas = [
   show(6, 'Fiesta Inventada', 'Galpón Prueba', 'CABA', { cat: 'Corta Producciones', staff: { 'Productor de campo': [F, 'Sí'], Sonidista: [J, 'Sí'], Monitorista: 'No va', Luces: [C, 'No'], Stage: [D, 'Sí'], 'Fotógrafo': [E, 'Sí'] } }),
   show(19, 'Los Ejemplos', 'Anfiteatro Uno', 'Rosario', { gira: 'G1', staff: { Sonidista: [J, 'Sí'], Monitorista: [B, 'Sí'], Luces: [C, 'Sí'], Stage: [D, 'Sí'], 'Fotógrafo': 'No va' }, falta: ['Seguros'] }),
   show(20, 'Los Ejemplos', 'Sala Dos', 'Córdoba', { gira: 'G1', staff: { Sonidista: [J, 'Sí'], Monitorista: [B, 'Pendiente'] }, falta: ['Seguros', 'Rider'] }),
-  show(22, 'Los Ejemplos', 'Patio Tres', 'Mendoza', { gira: 'G1', staff: { Sonidista: [J, 'Pendiente'] }, falta: ['Seguros', 'Rider', 'Logos'], estado: 'A confirmar' }),
-  show(50, 'Luna Ficticia', 'Festival Cuatro', 'Mar del Plata', { falta: ['Rider', 'Backline', 'Logos', 'Seguros', 'Invitados'], estado: 'A confirmar', clave: 'Ines Ejemplo (Festival Cuatro) · ines@example.com', notas: 'Cargado por Persona Demo.' }),
+  show(22, 'Los Ejemplos', 'Patio Tres', 'Mendoza', { gira: 'G1', staff: { Sonidista: [J, 'Pendiente'] }, falta: ['Seguros', 'Rider', 'Flyer/logos enviados'], estado: 'A confirmar' }),
+  show(50, 'Luna Ficticia', 'Festival Cuatro', 'Mar del Plata', { falta: ['Rider', 'Backline', 'Flyer/logos enviados', 'Seguros', 'Invitados'], estado: 'A confirmar', clave: 'Ines Ejemplo (Festival Cuatro) · ines@example.com', notas: 'Cargado por Persona Demo.' }),
   show(null, 'Luna Ficticia', '', 'Salta', { falta: REQ, estado: 'A confirmar' })
 ];
 const datos = { yo: { nombre: 'Persona Demo', esTano: true }, fechas, giras: { G1: { gid: 'G1', nombre: 'Gira de Ejemplo', artista: 'Los Ejemplos', fechas: '', hdr: '' } }, hojas: { h1: HOJA },
@@ -53,14 +53,14 @@ const CONTA = { ts: '19/12 07:00', url: 'https://example.com/resumen', filas: [
 /* HojaRuta.js de verdad, con una planilla en memoria. Con k=otra… entra otra persona; con k=ajena… una sin shows asignados. */
 const nuevaHoja = () => { const filas = []; return { getLastRow: () => filas.length, getMaxRows: () => 1000, setFrozenRows() {}, hideSheet() {}, getRange: (f, c, n) => { const r = { setValues: v => { v.forEach((x, i) => { filas[f - 1 + i] = x; }); return r; }, getValues: () => filas.slice(f - 1, f - 1 + n), setNumberFormat: () => r, setFontWeight: () => r, setBackground: () => r, setFontColor: () => r }; return r; } }; };
 const hojas = {}, ssFalsa = { getSheetByName: n => hojas[n] || null, insertSheet: n => hojas[n] = nuevaHoja() };
-const LARGO = { Logos: 'Logos / gráfica', Seguros: 'Seguros AP' }, ENC = ['ID', 'Gira', 'Contacto clave', 'Evento / Venue', 'Ciudad', 'Artista', 'Última modificación'].concat(REQ.flatMap(r => [LARGO[r] || r, 'Detalle ' + r]));
+const LARGO = { 'Flyer/logos enviados': 'Logos / gráfica', Seguros: 'Seguros AP' }, ENC = ['ID', 'Gira', 'Contacto clave', 'Evento / Venue', 'Ciudad', 'Artista', 'Última modificación'].concat(REQ.flatMap(r => [LARGO[r] || r, 'Detalle ' + r]));
 /** El show de la demo leído y escrito como si fuera una fila de la Base. */
 const filaFalsa = f => ({ getRange: (fila, c) => {
   const nm = ENC[c - 1], q = f.reqs.find(r => (LARGO[r.r] || r.r) === nm), det = f.reqs.find(r => 'Detalle ' + r.r === nm);
   const r = { getDisplayValue: () => q ? q.v : det ? det.d : { ID: f.id, Gira: f.gira, 'Contacto clave': f.clave, 'Evento / Venue': f.venue, Ciudad: f.ciudad, Artista: f.artista }[nm] || '', getDisplayValues: () => [ENC.map(() => '')], setNumberFormat: () => r, setValue: v => { if (q) q.v = v; else if (det) det.d = v; } };
   return r;
 } });
-const HR = require('vm').createContext({ console, CFG: { filaEncabezados: 1 }, numId_: id => +String(id).replace(/\D/g, ''), encab_: sh => sh.enc, GIRA: { colGira: 'Gira', hoja: 'Giras', hojaTerm: 'x', req: ['Comidas', 'Pasajes'] }, REQUISITOS: REQ.map(r => LARGO[r] || r), ETIQ_REQ: { 'Logos / gráfica': 'Logos', 'Seguros AP': 'Seguros' }, STF: { req: { Sonidista: 'Sonidista', Monitorista: 'Monitorista', Luces: 'Luces', Stage: 'Stage', 'Fotógrafo': 'Fotógrafo' } }, nombreDetalle_: r => 'Detalle ' + ({ 'Logos / gráfica': 'Logos', 'Seguros AP': 'Seguros' }[r] || r), tanoP_: () => ({ nombre: 'Persona Demo' }), asignados_: () => ['persona demo', 'otra persona'], base_: () => ssFalsa, SpreadsheetApp: { flush() {} },
+const HR = require('vm').createContext({ console, CFG: { filaEncabezados: 1 }, numId_: id => +String(id).replace(/\D/g, ''), encab_: sh => sh.enc, GIRA: { colGira: 'Gira', hoja: 'Giras', hojaTerm: 'x', req: ['Comidas', 'Pasajes'] }, REQUISITOS: REQ.map(r => LARGO[r] || r), ETIQ_REQ: { 'Logos / gráfica': 'Flyer/logos enviados', 'Seguros AP': 'Seguros' }, STF: { req: { Sonidista: 'Sonidista', Monitorista: 'Monitorista', Luces: 'Luces', Stage: 'Stage', 'Fotógrafo': 'Fotógrafo' } }, nombreDetalle_: r => 'Detalle ' + ({ 'Logos / gráfica': 'Flyer/logos enviados', 'Seguros AP': 'Seguros' }[r] || r), tanoP_: () => ({ nombre: 'Persona Demo' }), asignados_: () => ['persona demo', 'otra persona'], base_: () => ssFalsa, SpreadsheetApp: { flush() {} },
   showApp_: (ss, id, yo) => { const f = fechas.find(x => x.id === id); return f ? { puede: !yo.ajena, enc: ENC, fila: 1, sh: filaFalsa(f) } : null; },
   datosHoja_: (ss, h) => h === 'Giras' ? { vals: fechas.filter(f => f.gira), urls: [] } : null, giraFila_: (d, i) => d.vals[i].gira, asignados_: () => ['persona demo', 'otra persona'], idFila_: (d, i) => d.vals[i].id });
 ['HojaRuta.js', 'Pendientes.js', 'Lugares.js', 'Contactos.js'].forEach(a => require('vm').runInContext(fs.readFileSync(path.join(__dirname, '..', '..', 'base-operativa', a), 'utf8'), HR));

@@ -16,7 +16,7 @@ const GIRA = {
   editShow: ['Fecha', 'Evento / Venue', 'Ciudad', 'Formato', 'Rider', 'Backline', 'Logos / gráfica',
              'Seguros AP', 'Invitados', 'Comidas', 'Pasajes', 'Estado', 'Notas']
 };
-const ETIQ_REQ = { 'Logos / gráfica': 'Logos', 'Staff sonidista': 'Sonidista', 'Staff monitorista': 'Monitorista', 'Staff luces': 'Luces', 'Staff stage': 'Stage', 'Seguros AP': 'Seguros' };
+const ETIQ_REQ = { 'Logos / gráfica': 'Flyer/logos enviados', 'Staff sonidista': 'Sonidista', 'Staff monitorista': 'Monitorista', 'Staff luces': 'Luces', 'Staff stage': 'Stage', 'Seguros AP': 'Seguros' };
 
 /* ---------- Lectura ---------- */
 

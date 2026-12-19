@@ -6,7 +6,7 @@
 const ADJ = {
   hoja: 'Adjuntos (app)',
   enc: ['Show', 'Pendiente', 'Clave', 'Tipo', 'Nombre', 'Link', 'Quién', 'Cuándo'],
-  items: ['Rider', 'Backline', 'Seguros', 'Pasajes'],
+  items: ['Rider', 'Backline', 'Seguros', 'Pasajes', 'Flyer/logos enviados'],
   carpeta: 'Adjuntos (app)',
   maxMB: 10
 };

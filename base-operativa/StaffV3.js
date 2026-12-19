@@ -272,7 +272,7 @@ function sincronizarStaff_() {
       if (STF.cerrados.indexOf(String(disp[i][c('Estado') - 1] || '').trim()) >= 0) continue;
       const fe = vals[i][c('Fecha') - 1]; if (fe instanceof Date && soloDia_(fe) < hoy) continue;
       const fila = CFG.filaEncabezados + 1 + i, fid = idDeLink_(sh.getRange(fila, c('Staff y seguro'))); if (!fid) continue;
-      try { staffDeShow_(sh, enc, fila, fid, L); } catch (e) { console.error('staff ' + id + ': ' + e); }
+      try { staffDeShow_(sh, enc, fila, fid, L); CacheService.getScriptCache().remove('stf_' + fid); staffApp_(fid); } catch (e) { console.error('staff ' + id + ': ' + e); } // deja la caché de la app al día
     }
   });
 }
