@@ -35,6 +35,10 @@ function doPost(e) {
       const r = respaldoApp_(req.token);
       return jsonOut_(r ? { ok: true, respaldo: r } : { ok: false, error: 'auth' });
     }
+    if (req.op === 'convocatoriasCarga') { // búsqueda semanal de GitHub, con CONVOCATORIAS_TOKEN (Convocatorias.js)
+      const r = cargaConvApp_(req.token, req.items);
+      return jsonOut_(r ? Object.assign({ ok: true }, r) : { ok: false, error: 'auth' });
+    }
     if (req.op === 'pushCola' || req.op === 'pushHecho') { // Worker de Cloudflare, con PUSH_TOKEN (Avisos.js)
       const r = req.op === 'pushCola' ? pushColaApp_(req.token) : pushHechoApp_(req.token, req.res);
       return jsonOut_(r ? Object.assign({ ok: true }, r) : { ok: false, error: 'auth' });
@@ -240,9 +244,10 @@ function datosApp_(yo) {
   try { plataApp_(ss, yo, fechas); } catch (e) { console.error('plata: ' + e); } // Plata.js: seña y saldo (Tano y producciones propias)
   let invitados = {}; try { invitados = invitadosApp_(ss, fechas); } catch (e) { console.error('invitados: ' + e); } marca_('invitados');
   let setlists = {}; try { setlists = setlistsApp_(ss, fechas); } catch (e) { console.error('setlists: ' + e); } // Setlists.js
+  let conv = []; try { conv = convocatoriasApp_(ss); } catch (e) { console.error('convocatorias: ' + e); } // Convocatorias.js
   let liq = {}; try { liq = liqApp_(ss, yo, fechas.filter(f => f.conta).map(f => f.id).concat(fin.shows.filter(x => x.liq).map(x => x.id))); } catch (e) { console.error('liquidación app: ' + e); } // Liquidacion.js
   const hdrs = hdrsApp_(ss, fechas, giras), pend = pendApp_(ss, yo, fechas), lugares = lugaresApp_(ss, fechas), adj = adjApp_(ss, fechas), alim = alimApp_(ss); marca_('hojas, pendientes, lugares, adjuntos');
-  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano, conta: !!yo.esTano || fechas.some(f => f.conta) || fin.shows.some(x => x.liq) }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrs, pendCfg: pendCfg_(yo), pend: pend, lugares: lugares, staffDir: staffDir, gastos: gastos, adj: adj, alim: alim, fin: fin, posteos: posteos, invitados: invitados, setlists: setlists, liq: liq, equipo: equipo_(ss).map(p => p.nombre).filter(Boolean), tano: tano,
+  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano, conta: !!yo.esTano || fechas.some(f => f.conta) || fin.shows.some(x => x.liq) }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrs, pendCfg: pendCfg_(yo), pend: pend, lugares: lugares, staffDir: staffDir, gastos: gastos, adj: adj, alim: alim, fin: fin, posteos: posteos, invitados: invitados, setlists: setlists, liq: liq, conv: conv, equipo: equipo_(ss).map(p => p.nombre).filter(Boolean), tano: tano,
     puestos: STF.puestos, conf: STF.conf, roles: CONT.roles, ts: new Date().toISOString() };
 }
 
@@ -299,6 +304,7 @@ function syncApp_(yo, ops) {
         else if (op.tipo === 'setlist') r = opSetlist_(yo, op); // Setlists.js
         else if (op.tipo === 'resp') r = opResp_(yo, op); // Responsables.js
         else if (op.tipo === 'liq') r = opLiq_(yo, op); // Liquidacion.js
+        else if (op.tipo === 'conv') r = opConv_(yo, op); // Convocatorias.js
         else r = { estado: 'error', msg: 'Tipo de cambio desconocido' };
       } catch (e) { console.error(e); r = { estado: 'error', msg: String((e && e.message) || e) }; }
       r.uid = op.uid;

@@ -25,6 +25,7 @@ jobs:
       - run: node pruebas/simulador/prueba-base.js
       - run: node pruebas/worker/prueba-worker.mjs
       - run: node pruebas/worker/prueba-push.mjs
+      - run: node pruebas/worker/prueba-convocatorias.mjs
 
   app:
     name: App en ${{ matrix.dispositivo }}

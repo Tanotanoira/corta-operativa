@@ -158,6 +158,13 @@ function posteoDemo(op, yo) {
 function sync(op, yo) {
   if (OPS[op.tipo]) { if (uidsHechos[op.uid]) return { uid: op.uid, estado: 'ok', repetido: true }; const r = HR[OPS[op.tipo]](yo, op); delete r.tocado; delete r.contacto; if (r.estado === 'ok') uidsHechos[op.uid] = 1; return Object.assign(r, { uid: op.uid }); }
   if (op.tipo === 'cobro') { const y = datos.fin.shows.find(z => z.id === op.show); if (y) Object.assign(y, op.cambios.v ? { cobro: op.cambios.v } : {}, 'notas' in op.cambios ? { notas: op.cambios.notas } : {}); return { uid: op.uid, estado: 'ok' }; }
+  if (op.tipo === 'conv') { // mismas reglas que Convocatorias.js
+    const C = (datos.conv = datos.conv || []), ya = C.find(x => x.id === op.id);
+    if (op.accion === 'crear') { if (ya) return { uid: op.uid, estado: 'ok', conv: ya }; const x = Object.assign({ id: op.id, rev: 1, encontrado: 'Cargada por ' + yo.nombre }, op.datos); C.unshift(x); return { uid: op.uid, estado: 'ok', conv: x }; }
+    if (!ya) return { uid: op.uid, estado: 'error', msg: 'No encuentro esa convocatoria' };
+    if (Number(op.base) !== ya.rev) return { uid: op.uid, estado: 'conflicto', msg: 'Mientras tanto alguien la cambió.', actual: ya };
+    Object.assign(ya, op.cambios, { rev: ya.rev + 1 }); return { uid: op.uid, estado: 'ok', conv: ya };
+  }
   if (op.tipo === 'liq') { // mismas reglas que Liquidacion.js
     const L = (datos.liq = datos.liq || {}), todas = Object.values(L).flat(), ya = todas.find(x => x.id === op.id), show = ya ? ya.show : op.show;
     if (op.accion === 'crear') { if (ya) return { uid: op.uid, estado: 'ok', linea: ya }; const x = Object.assign({ id: op.id, show: show, rev: 1, quien: yo.nombre, hecho: false, modo: 'fijo', moneda: 'ARS' }, op.datos); (L[show] = L[show] || []).push(x); return { uid: op.uid, estado: 'ok', linea: x }; }
@@ -216,6 +223,10 @@ function sync(op, yo) {
   else base.conf = op.conf;
   return { uid: op.uid, estado: 'ok', staff: f.staff };
 }
+datos.conv = [
+  { id: 'C-demo1', nombre: 'Festival Inventado 2027 abre la convocatoria para bandas', tipo: 'Festival', donde: 'Rosario', fecha: 'Marzo 2027', cierre: new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10), link: 'https://example.com/festival', fuente: 'Diario Ejemplo', estado: 'Nueva', artistas: '', notas: '', encontrado: 'Búsqueda semanal', rev: 1 },
+  { id: 'C-demo2', nombre: 'Mercado de Música de Prueba', tipo: 'Mercado', donde: 'Bogotá', fecha: 'Mayo 2027', cierre: '', link: 'https://example.com/mercado', fuente: '', estado: 'Para postular', artistas: 'Los Ejemplos', notas: 'Piden EPK y video en vivo', encontrado: 'Lista inicial', rev: 1 }
+];
 const CLAVE_PUSH = (() => { const e = require('crypto').createECDH('prime256v1'); e.generateKeys(); return e.getPublicKey('base64url'); })();
 http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x').pathname;
