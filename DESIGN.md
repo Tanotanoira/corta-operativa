@@ -1,0 +1,67 @@
+# DESIGN.md · Sistema de diseño de la app de Corta
+
+App: `app-corta/public/` (PWA offline: `index.html` con los estilos, `app.js` con el render, `sw.js`). Stack: **HTML + CSS + JavaScript sin framework ni build**. Estilos con variables CSS en `:root` y `[data-tema="claro"]`; íconos SVG inline (`ICO` en `app.js`). No se agregan librerías de UI, Tailwind ni fuentes externas sin una razón fuerte: la app tiene que abrir sin señal y rápido en un celular viejo.
+
+## Contexto de uso (manda sobre todo lo demás)
+- Se usa **en gira, con una mano, de noche, con poca o ninguna señal**: backstage, ruta, hotel. Lo primero que se ve tiene que responder "¿qué tengo hoy y qué falta?".
+- Usuarios: Tano (dueño, ve todo), el equipo de producción y road managers. Español rioplatense con voseo, frases cortas, sin jerga técnica ("Sin señal · 2 por subir", no "Offline · queue: 2").
+- Cada dato puede estar **sin subir, subido o en conflicto**: ese estado siempre tiene que ser visible.
+
+## Identidad
+- Marca: **Corta Producciones**. Acento único: **naranja Corta `#FF5A1F`** (hover/claro `#FF7A47`, fondo suave `rgba(255,90,31,.14)`). El naranja es de Corta: no se usa para artistas ni para decorar.
+- **Modo oscuro por defecto**; modo claro opcional (botón en el header, se guarda en `localStorage.tema`).
+- Alto contraste, superficies planas, jerarquía por tipografía y espacio, no por efectos.
+
+## Tokens
+| Token | Oscuro | Claro | Uso |
+|---|---|---|---|
+| `--bg` | `#0e0e10` | `#f6f6f7` | fondo |
+| `--card` | `#18181c` | `#ffffff` | tarjetas |
+| `--card2` | `#212126` | `#f1f1f3` | controles, chips neutros |
+| `--line` | `#26262c` | `#e6e6ea` | bordes 1px |
+| `--tx` | `#f4f4f5` | `#141416` | texto |
+| `--mut` | `#9b9ba3` | `#6b6b74` | texto secundario (mín. 4.5:1 sobre `--card`) |
+| `--ok` / `--okbg` | `#3ecf8e` | `#178a52` | confirmado, resuelto, al día |
+| `--warn` / `--warnbg` | `#f5b83d` | `#9a6b00` | a confirmar, por subir |
+| `--bad` / `--badbg` | `#ff6b5e` | `#c23a2e` | falta, error, borrar |
+
+Colores semánticos **solo** con su significado. Avatares de artistas: colores planos de una paleta fija sin naranjas (o foto); "Corta Producciones" usa el cuadrado naranja con la C.
+
+## Tipografía
+- Stack del sistema, a propósito (cero descargas, nítida en cada plataforma): `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`, con `-webkit-font-smoothing: antialiased`.
+- Escala: 11 (etiquetas en mayúscula, tracking .12em, peso 800) · 13 (secundario) · 15 (base) · 17 (título de tarjeta destacada) · 22 (título de pantalla, peso 750–850, tracking −.4px). Fechas grandes (día del mes) 22 peso 850.
+- Números (montos, fechas, conteos): `font-variant-numeric: tabular-nums`. Montos con formato `$ 1.234.567`.
+- Nunca menos de 11px. Nunca texto en gris sobre gris sin chequear contraste.
+
+## Espacio, forma y movimiento
+- Escala de 4px: 4 · 8 · 12 · 16 · 20 · 24. Padding de tarjeta 13–14px; separación entre tarjetas 10px.
+- Radios: tarjetas 16 · controles 11 · chips 7 · avatares círculo (Corta: cuadrado 30%).
+- Sombras: ninguna difusa. Solo borde de 1px (`--line`) y, en claro, `0 1px 2px rgba(0,0,0,.05)`. El desenfoque de fondo se usa únicamente en header y barra de navegación fijos.
+- Movimiento mínimo y con función (estado "Sincronizando" que late). Respetar `prefers-reduced-motion`.
+
+## Layout
+- **Celular primero**: una columna, barra de navegación abajo (íconos + texto, alcance del pulgar), header pegajoso con el estado de sincronización siempre visible.
+- **PC ≥ 900px**: menú lateral de 210px, lista de fechas a la izquierda (330–420px) y detalle del show a la derecha, con scroll propio.
+- Áreas táctiles ≥ 44×44px. Respetar `env(safe-area-inset-*)` (iPhone).
+
+## Componentes (ya existen en `app.js`; reutilizar antes de crear)
+- **Estado (pill del header)**: Al día (verde) · N por subir (ámbar) · Sincronizando (azul, late) · Sin señal (gris). Tocarlo sincroniza.
+- **Tarjeta de fecha**: día grande + día de semana · avatar · venue (t1) · artista y ciudad (t2) · chips (estado, gira, formato, "⏳ sin subir") · barra de % listo.
+- **Próxima fecha**: tarjeta destacada con la cuenta regresiva ("En 17 días"), solo en celular.
+- **Filtros**: chips horizontales con avatar por categoría (artistas de management + "Corta Producciones").
+- **Detalle del show**: cabecera con avatar grande · datos clave en filas clave/valor · links · Staff por puesto (varias personas, selector de confirmación, ✕) · Requisitos con chip semántico · Contactos (Llamar / WA) · Hoja de ruta en texto (se lee sin señal).
+- **Banners**: avisos que requieren acción (instalar en iPhone, conflictos). No para decorar.
+
+## Prohibido (estética genérica de IA y errores comunes)
+- Fondos blancos planos con degradados violeta/azul, "glassmorphism" en todo, sombras difusas grandes sin función, bordes de colores de arcoíris.
+- Tipografía sin configurar (tamaños por defecto, pesos al azar, interlineado sin definir) o fuentes web decorativas.
+- Emojis como íconos de navegación o de interfaz (se aceptan ⏳ y ✕ como marcas de estado puntuales). Íconos: SVG de trazo 1.9, 24px, `currentColor`.
+- Héroes, ilustraciones de relleno, textos de marketing, "¡Bienvenido!" gigantes: es una herramienta de trabajo.
+- Información escondida en hover (no hay hover en el celular) o acciones destructivas sin confirmación.
+- Texto que no esté en español rioplatense con voseo.
+
+## Checklist antes de publicar un cambio visual
+1. Se ve bien en 390×844 (iPhone) y en 1280×800 (PC), en oscuro y en claro (capturas con Playwright).
+2. Con la app sin señal: abre, muestra los datos guardados y el estado "Sin señal".
+3. Contraste AA en texto y chips; áreas táctiles ≥ 44px.
+4. Subir la versión del service worker (`VERSION` en `sw.js`) cuando cambian `index.html` o `app.js`.
