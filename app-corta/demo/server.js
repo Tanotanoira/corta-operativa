@@ -45,6 +45,10 @@ const datos = { yo: { nombre: 'Persona Demo', esTano: true }, fechas, giras: { G
     { id: 'S089', fecha: dia(-11), artista: 'Fiesta Inventada', venue: 'Galpón Pasado', ciudad: 'CABA', tipo: 'Producción', cat: 'Corta Producciones', cobro: 'Parcial', notas: 'Cobramos la seña; falta el saldo de la ticketera.', pago: 'Pendiente', conta: 'https://example.com/liq' },
     { id: 'S085', gira: 'G0', fecha: dia(-20), artista: 'Luna Ficticia', venue: 'Teatro del Sur', ciudad: 'Bahía Blanca', tipo: 'Gira', cat: 'Luna Ficticia', cobro: 'Cobrado', notas: '', pago: 'Pagado', conta: '' },
     { id: 'S084', gira: 'G0', fecha: dia(-21), artista: 'Luna Ficticia', venue: 'Sala Costa', ciudad: 'Mar del Plata', tipo: 'Gira', cat: 'Luna Ficticia', cobro: 'Sin cobrar', notas: '', pago: 'Pendiente', conta: '' }] } };
+datos.equipo = ['Persona Demo', 'Otra Persona'];
+datos.posteos = [
+  { id: 'P01', fecha: dia(0), hora: '19:00', cuenta: 'Los Ejemplos', formato: 'Carrusel', copy: 'MAÑANA 🔥 Teatro Demo, CABA.\nÚltimas entradas en la bio.\n#LosEjemplos', colab: '@teatrodemo, @cortaproducciones', resp: 'Persona Demo', estado: 'Programado', show: 'S101', imgs: [], material: '', link: '', notas: '', quien: 'Persona Demo', rev: 1, mini: '' },
+  { id: 'P02', fecha: dia(3), hora: '12:30', cuenta: 'Corta Producciones', formato: 'Post', copy: 'Fiesta Inventada vuelve al Galpón Prueba. Anticipadas ya a la venta.', colab: '@fiestainventada', resp: 'Otra Persona', estado: 'Programado', show: 'S103', imgs: [], material: '', link: '', notas: '', quien: 'Otra Persona', rev: 1, mini: '' }];
 const CONTA = { ts: '19/12 07:00', url: 'https://example.com/resumen', filas: [
   { fecha: dia(-4), id: 'S090', artista: 'Los Ejemplos', evento: 'Club Viejo', tipo: 'Management', total: 450000, corta: 67500, pago: 'Pendiente', url: 'https://example.com/liq', cobro: 'Sin cobrar', notas: '' },
   { fecha: dia(-11), id: 'S089', artista: 'Fiesta Inventada', evento: 'Galpón Pasado', tipo: 'Producción', respNom: 'Otra Persona', segNom: '', resp: 1610000, seg: 0, tuyo: 0, total: 2300000, corta: 690000, pago: 'Pendiente', url: 'https://example.com/liq', cobro: 'Parcial', notas: '' },
@@ -125,6 +129,23 @@ function altaDemo(op, yo) {
   }
   return mal('Acción desconocida');
 }
+/* Posteos de la demo: mismas reglas que Posteos.js (editan Tano, quien lo cargó o el responsable; conflicto si cambió la versión). */
+let nP = 2;
+function posteoDemo(op, yo) {
+  if (uidsHechos[op.uid]) return { uid: op.uid, estado: 'ok', repetido: true };
+  const ok = x => { uidsHechos[op.uid] = 1; return Object.assign({ uid: op.uid, estado: 'ok' }, x); }, mal = msg => ({ uid: op.uid, estado: 'error', msg });
+  const ps = datos.posteos;
+  if (op.tipo === 'posteo' && op.accion === 'crear') { if (cids[op.cid]) return ok({ id: cids[op.cid] }); const id = 'P' + String(++nP).padStart(2, '0'); ps.push(Object.assign({ id, estado: 'Programado', quien: yo.nombre, rev: 1, imgs: [], mini: '', link: '' }, op.datos, { formato: op.datos.formato || 'Post' })); cids[op.cid] = id; return ok({ id }); }
+  const p = ps.find(x => x.id === (cids[op.post] || op.post)); if (!p) return mal('No encuentro el posteo ' + op.post);
+  const puede = yo.esTano || [p.quien, p.resp].includes(yo.nombre);
+  if (op.tipo === 'posteo' && op.accion === 'estado') { p.estado = op.v; if (op.link != null) p.link = op.link; p.rev++; return ok({}); }
+  if (!puede) return mal('Lo cambian Tano, quien lo cargó (' + p.quien + ') o el responsable');
+  if (op.tipo === 'posteo' && op.accion === 'editar') { if (op.base != null && op.base !== p.rev) return { uid: op.uid, estado: 'conflicto', msg: 'Mientras tanto alguien cambió el posteo ' + p.id + '.', actual: Object.assign({}, p, { mini: '' }) }; Object.assign(p, op.cambios); p.rev++; return ok({}); }
+  if (op.tipo === 'posteo' && op.accion === 'borrar') { p.estado = 'Cancelado'; p.rev++; return ok({}); }
+  if (op.tipo === 'posteoImg' && op.accion === 'agregar') { p.imgs.push('https://example.com/imagen-demo-' + p.imgs.length + '#' + op.uid.slice(0, 8)); if (!p.mini) p.mini = op.mini; p.rev++; return ok({ imgs: p.imgs }); }
+  if (op.tipo === 'posteoImg' && op.accion === 'quitar') { p.imgs = p.imgs.filter(u => u !== op.url); if (!p.imgs.length) p.mini = ''; p.rev++; return ok({ imgs: p.imgs }); }
+  return mal('Acción desconocida');
+}
 function sync(op, yo) {
   if (OPS[op.tipo]) { if (uidsHechos[op.uid]) return { uid: op.uid, estado: 'ok', repetido: true }; const r = HR[OPS[op.tipo]](yo, op); delete r.tocado; delete r.contacto; if (r.estado === 'ok') uidsHechos[op.uid] = 1; return Object.assign(r, { uid: op.uid }); }
   if (op.tipo === 'cobro') { const y = datos.fin.shows.find(z => z.id === op.show); if (y) Object.assign(y, op.cambios.v ? { cobro: op.cambios.v } : {}, 'notas' in op.cambios ? { notas: op.cambios.notas } : {}); return { uid: op.uid, estado: 'ok' }; }
@@ -135,7 +156,8 @@ function sync(op, yo) {
     const a = { k: op.k, clase: op.clase, n: op.nombre || op.url, u: op.clase === 'link' ? op.url : 'https://example.com/archivo-demo', quien: yo.nombre }; l.push(a);
     return { uid: op.uid, estado: 'ok', adjunto: Object.assign({ show: op.show, i: op.i }, a) };
   }
-  if (op.tipo === 'fecha' || op.tipo === 'gira') return altaDemo(op, yo); // altas y bajas (en la Base: Altas.js)
+  if (op.tipo === 'fecha' || op.tipo === 'gira') return altaDemo(op, yo);
+  if (op.tipo === 'posteo' || op.tipo === 'posteoImg') return posteoDemo(op, yo); // en la Base: Posteos.js // altas y bajas (en la Base: Altas.js)
   if (op.tipo === 'gasto') { datos.gastos[0].lista.unshift({ show: op.show, concepto: op.concepto, monto: '$ ' + op.monto, pagado: op.pagado, fecha: op.fecha, foto: '' }); return { uid: op.uid, estado: 'ok' }; }
   const f = fechas.find(x => x.id === op.show), nom = op.accion === 'agregar' ? op.nombre : op.base.nombre, base = f.staff.find(x => x.puesto === op.puesto && x.nombre === nom);
   if (op.accion === 'agregar' && !base) { const v = f.staff.find(x => x.puesto === op.puesto && !x.nombre), y = { puesto: op.puesto, nombre: op.nombre, conf: op.conf, tel: tel(op.nombre), ...seg(op.nombre) }; if (v) Object.assign(v, y); else f.staff.push(y); }

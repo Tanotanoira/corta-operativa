@@ -79,6 +79,7 @@ async function sincronizar() {
           if (o.op.tipo === 'pendiente' && S.datos) aplicarPend(o.op);
           if (S.datos) alSubir(o.op, x);
           if (S.datos && esAlta(o.op)) altaSubida(o.op, x);
+          if (S.datos && (o.op.tipo === 'posteo' || o.op.tipo === 'posteoImg')) posteoSubido(o.op, x);
           if (o.op.tipo === 'contacto' && S.datos) S.datos.fechas.forEach(f => ponerContacto(f.contactos, f, o.op));
           if (x.lugar && S.datos && S.datos.lugares) S.datos.lugares[x.lugar.clave] = x.lugar.v;
           if (x.hoja && S.datos && S.datos.hdrs) (S.datos.hdrs[x.hoja.clave] = S.datos.hdrs[x.hoja.clave] || {})[x.hoja.parte] = x.hoja.v;
@@ -145,7 +146,7 @@ function instalada() { return window.matchMedia('(display-mode: standalone)').ma
  * suave = redibujo automático (sincronización): si alguien está escribiendo, no se le toca la pantalla. */
 let claveAntes = '';
 function pintar(m, h, suave) {
-  const clave = [S.vista, S.alta ? S.alta.modo + S.alta.rev : '', S.show, S.tab, S.artGasto, S.agregando, S.formN, S.ed ? S.ed.clave + S.ed.parte : '', S.pen, S.lugEd, S.contEd, S.hoyDia, S.tF, S.adjLink, S.finEd, S.finV, S.fF, S.anio].join('|'), misma = clave === claveAntes, act = document.activeElement;
+  const clave = [S.vista, S.alta ? S.alta.modo + S.alta.rev : '', S.post, S.ped ? 'ed' + S.ped.rev : '', S.pModo, S.pDia, S.pMes, S.show, S.tab, S.artGasto, S.agregando, S.formN, S.ed ? S.ed.clave + S.ed.parte : '', S.pen, S.lugEd, S.contEd, S.hoyDia, S.tF, S.adjLink, S.finEd, S.finV, S.fF, S.anio].join('|'), misma = clave === claveAntes, act = document.activeElement;
   if (suave && misma && act && m.contains(act) && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName)) return;
   const campos = misma ? [...m.querySelectorAll('input[id],select[id],textarea[id],#gPrev')] : [];
   const det = m.querySelector('.det'), y = misma && det ? det.scrollTop : 0;
@@ -170,9 +171,11 @@ function render(suave) {
   const nav = $('#nav'), problemas = S.conflictos.length + S.errores.length;
   if (!S.k || !S.datos) nav.innerHTML = '';
   else {
-    const nV = nVencidos(), tabs = [['hoy', 'Hoy', ICO.hoy], ['tareas', 'Pendientes' + (nV ? '<span class="badge">' + nV + '</span>' : ''), ICO.tarea], ['fechas', 'Fechas', ICO.cal], ['fin', 'Finalizados', ICO.fin]], extra = [];
-    if (S.datos.yo.esTano || S.datos.yo.conta) tabs.push(['conta', 'Contabilidad', ICO.conta]); // Tano, o responsable de alguna producción
-    if ((S.datos.gastos || []).length) (tabs.length < 5 ? tabs : extra).push(['gastos', 'Gastos', ICO.plata]);
+    const nV = nVencidos(), nP = nPosteosHoy(), todas = [['hoy', 'Hoy', ICO.hoy], ['tareas', 'Pendientes' + (nV ? '<span class="badge">' + nV + '</span>' : ''), ICO.tarea], ['fechas', 'Fechas', ICO.cal], ['posteos', 'Posteos' + (nP ? '<span class="badge">' + nP + '</span>' : ''), ICO.posteo]];
+    if (S.datos.yo.esTano || S.datos.yo.conta) todas.push(['conta', 'Contabilidad', ICO.conta]); // Tano, o responsable de alguna producción
+    if ((S.datos.gastos || []).length) todas.push(['gastos', 'Gastos', ICO.plata]);
+    todas.push(['fin', 'Finalizados', ICO.fin]);
+    const tabs = todas.slice(0, 5), extra = todas.slice(5); // lo que no entra en la barra va al botón ⋯
     if (S.datos.yo.esTano) extra.push(['equipo', 'Equipo', ICO.gente]);
     S.extra = extra; $('#masB').hidden = !extra.length; // lo que no entra en la barra va al botón ⋯ de arriba
     nav.innerHTML = tabs.map(t => '<button data-v="' + t[0] + '" class="' + (S.vista === t[0] || (S.vista === 'show' && t[0] === S.volverA) || (S.vista === 'alta' && t[0] === S.volverAlta) ? 'on' : '') + '">' + t[2] + '<span>' + t[1] + '</span></button>').join('');
@@ -205,6 +208,7 @@ function render(suave) {
   else if (S.vista === 'conta') h += vistaConta();
   else if (S.vista === 'mas') h += vistaMas();
   else if (S.vista === 'alta' && S.alta) h += vistaAlta();
+  else if (S.vista === 'posteos') h += vistaPosteos();
   else h += vistaFechas();
   pintar(m, h, suave);
 }
@@ -216,6 +220,7 @@ const ICO = {
   cal: svg('<rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 3v3M16 3v3"/>'),
   plata: svg('<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>'),
   nube: svg('<path d="M7 18a4.5 4.5 0 1 1 .9-8.9A6 6 0 0 1 19.5 11 3.5 3.5 0 0 1 18 18z"/><path d="M12 11v5m0-5-2 2m2-2 2 2"/>'),
+  posteo: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><circle cx="12" cy="12" r="3.8"/><path d="M17 7h.01"/>'),
   gente: svg('<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14c2.3.2 4 1.6 4.5 4.5"/>')
 };
 const PALETA = ['#6a48f0', '#18796f', '#c7354a', '#2563eb', '#0b7e7d', '#8b3fd9', '#087a57', '#c42f7c']; // mismos tonos, más oscuros: iniciales blancas legibles (4,5:1) // sin naranjas: el naranja es Corta
@@ -506,7 +511,7 @@ document.addEventListener('click', async e => {
   }
   if (t.dataset.v || t.dataset.show || t.dataset.tab) { S.pen = t.dataset.pen || ''; S.lugEd = S.contEd = ''; }
   if (t.id === 'estado') { if (S.cola.length || S.conflictos.length || S.errores.length || S.vista === 'pend') { S.vista = S.vista === 'pend' ? 'hoy' : 'pend'; render(); window.scrollTo(0, 0); } sincronizar(); return; }
-  if (t.dataset.v) { S.vista = t.dataset.v; S.agregando = ''; S.tab = 'resumen'; render(); window.scrollTo(0, 0); return; }
+  if (t.dataset.v) { S.vista = t.dataset.v; S.agregando = ''; S.tab = 'resumen'; S.post = null; S.ped = null; render(); window.scrollTo(0, 0); return; }
   if (t.dataset.show) {
     if (S.vista !== 'show') S.volverA = S.vista === 'hoy' || S.vista === 'tareas' ? S.vista : 'fechas';
     S.show = t.dataset.show; S.agregando = ''; S.tab = t.dataset.tab || 'resumen';
@@ -539,6 +544,7 @@ document.addEventListener('click', async e => {
     if (c.op.tipo === 'contacto') { // si lo borraron, se vuelve a crear entero
       await encolar(Object.assign({}, c.op, { uid: uid() }, c.actual ? { base: c.actual } : { nuevo: true, cambios: Object.assign({}, c.op.base, c.op.cambios), base: {} }), c.desc); return;
     }
+    if (c.op.tipo === 'posteo') { await encolar(Object.assign({}, c.op, { uid: uid(), base: c.actual ? c.actual.rev : null }), c.desc); return; } // posteos.js: queda lo mío
     if (c.op.tipo === 'hoja' || c.op.tipo === 'lugar') { await encolar(Object.assign({}, c.op, { uid: uid(), base: c.actual ? c.actual.rev : '' }), c.desc); return; }
     const op = Object.assign({}, c.op, { uid: uid(), base: c.actual ? Object.assign({}, c.op.base, { conf: c.actual.conf }) : c.op.base });
     if (!c.actual) { // la persona ya no estaba en el puesto

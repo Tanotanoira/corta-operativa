@@ -106,6 +106,7 @@ function enviarRecordatorios() {
   }
   });
 
+  try { recordatoriosPosteos_(ss, mails); } catch (err) { console.error('posteos: ' + err); } // Posteos.js: los de hoy y mañana
   if (hoy.getDay() === 1) { try { resumenStaffMail_(ss); } catch (err) { console.error('resumen staff: ' + err); } }
   if (hoy.getDay() === 1 && sinFecha.length) {
     MailApp.sendEmail({
