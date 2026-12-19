@@ -158,6 +158,12 @@ function posteoDemo(op, yo) {
 function sync(op, yo) {
   if (OPS[op.tipo]) { if (uidsHechos[op.uid]) return { uid: op.uid, estado: 'ok', repetido: true }; const r = HR[OPS[op.tipo]](yo, op); delete r.tocado; delete r.contacto; if (r.estado === 'ok') uidsHechos[op.uid] = 1; return Object.assign(r, { uid: op.uid }); }
   if (op.tipo === 'cobro') { const y = datos.fin.shows.find(z => z.id === op.show); if (y) Object.assign(y, op.cambios.v ? { cobro: op.cambios.v } : {}, 'notas' in op.cambios ? { notas: op.cambios.notas } : {}); return { uid: op.uid, estado: 'ok' }; }
+  if (op.tipo === 'setlist') { // mismas reglas que Setlists.js
+    const ya = (datos.setlists = datos.setlists || {})[op.show] || { rev: '', canciones: [] };
+    if (String(op.base || '') !== ya.rev) return { uid: op.uid, estado: 'conflicto', msg: 'Mientras tanto alguien cambió el setlist de ' + op.show + '.', actual: ya };
+    const s = datos.setlists[op.show] = { rev: op.uid, quien: yo.nombre, canciones: (op.canciones || []).filter(c => c.t) };
+    return { uid: op.uid, estado: 'ok', setlist: s };
+  }
   if (op.tipo === 'alim') { datos.alim[op.nombre.toLowerCase()] = { r: op.r, d: op.d }; return { uid: op.uid, estado: 'ok' }; }
   if (op.tipo === 'adjunto') { // en la demo el archivo no se guarda: queda un link falso
     const s = datos.adj[op.show] = datos.adj[op.show] || {}, l = s[op.i] = (s[op.i] || []).filter(a => a.k !== op.k);

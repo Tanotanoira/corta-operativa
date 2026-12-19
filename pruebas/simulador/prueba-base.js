@@ -187,6 +187,19 @@ if (tiene('opPosteo_')) intento('posteos', () => {
   ok(true, 'el mail diario de posteos corre (mails simulados: ' + B.g.registro.mails.length + ')');
 });
 
+if (tiene('opSetlist_')) intento('setlist', () => {
+  const op = (k, show, base, cs, uid) => r0(B.sync(k, { uid: uid, tipo: 'setlist', show: show, base: base, canciones: cs }));
+  ok(op(B.links.ana, 'S02', '', [{ t: 'Nada' }], 'u-sl-0').estado === 'error', 'Ana no carga el setlist de un show que no tiene a cargo');
+  const r = op(B.links.beto, 'S02', '', [{ t: 'Descansar' }, { t: '  Cable   a tierra ' }, { t: '' }, { t: 'Borracho', bis: true }], 'u-sl-1');
+  ok(r.estado === 'ok' && r.setlist.canciones.length === 3 && r.setlist.canciones[1].t === 'Cable a tierra', 'Beto guarda el setlist (limpia espacios y renglones vacíos)');
+  ok(B.tabla('Setlists').filter(x => x.Show === 'S02').length === 3 && B.tabla('Setlists').find(x => x['Canción'] === 'Borracho').Bis === 'Sí', 'queda una canción por fila en la pestaña Setlists, con el bis');
+  ok(op(B.links.beto, 'S02', '', [{ t: 'Otra' }], 'u-sl-2').estado === 'conflicto', 'guardar sobre una versión vieja da conflicto');
+  const r2 = op(B.links.beto, 'S02', 'u-sl-1', [{ t: 'Borracho' }, { t: 'Descansar' }], 'u-sl-3');
+  ok(r2.estado === 'ok' && B.tabla('Setlists').filter(x => x.Show === 'S02').map(x => x['Canción']).join() === 'Borracho,Descansar', 'reemplaza la lista entera en el orden nuevo');
+  const d = B.api(B.links.beto, { op: 'datos' }), db = B.api(B.links.ana, { op: 'datos' });
+  ok(d.datos.setlists.S02 && d.datos.setlists.S02.rev === 'u-sl-3' && !(db.datos.setlists || {}).S02, 'baja a quien ve el show y no a los demás');
+});
+
 if (tiene('pushColaApp_')) intento('avisos push', () => {
   const vm = require('vm'), corre = x => vm.runInContext(x, B.ctx);
   corre("AVISO.huella = huella_('tokenPushPrueba')"); // en la Base real está la huella del PUSH_TOKEN de Cloudflare
