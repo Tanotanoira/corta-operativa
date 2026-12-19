@@ -1,0 +1,65 @@
+/* Demo local de la app con DATOS INVENTADOS. No toca la Base: cambia la dirección de la API por una falsa en memoria.
+ * Uso: node app-corta/demo/server.js  →  http://localhost:4173/#k=demodemodemodemodemodemo
+ * Esta carpeta no se publica (wrangler solo sube public/). */
+const http = require('http'), fs = require('fs'), path = require('path');
+const PUB = path.join(__dirname, '..', 'public'), PORT = Number(process.env.PORT) || 4173;
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const dia = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const PUESTOS = ['Productor de campo', 'Sonidista', 'Monitorista', 'Luces', 'Stage', 'Fotógrafo'];
+const REQ = ['Rider', 'Backline', 'Logos', 'Sonidista', 'Monitorista', 'Luces', 'Stage', 'Fotógrafo', 'Seguros', 'Invitados'];
+const dir = [['Juana Prueba', 'Sonidista', '11 5555-0101'], ['Beto Ejemplo', 'Monitorista', '11 5555-0102'], ['Caro Demo', 'Luces', '11 5555-0103'], ['Dani Ficticio', 'Stage', '11 5555-0104'], ['Eli Muestra', 'Fotógrafo', '11 5555-0105'], ['Fran Inventado', 'Productor de campo', '11 5555-0106']];
+const tel = n => (dir.find(x => x[0] === n) || [])[2] || '';
+const st = o => PUESTOS.map(p => { const x = o[p]; return x === 'No va' ? { puesto: p, nombre: '', conf: 'No va', tel: '' } : { puesto: p, nombre: x ? x[0] : '', conf: x ? x[1] : 'Pendiente', tel: x ? tel(x[0]) : '' }; });
+const HOJA = 'HOJA DE RUTA (ejemplo)\n\nCitación equipo: 13:00\nArmado: 14:00\nPrueba de sonido: 17:30\nPuertas: 20:00\nShow: 21:30\nDesarme: 23:30\n\nHotel: Hotel Ejemplo, Av. Siempreviva 123\nIngreso de carga por calle lateral.';
+let n = 100;
+function show(en, artista, venue, ciudad, o) {
+  const staff = st(o.staff || {}), falta = o.falta || [];
+  const reqs = REQ.map(r => {
+    if (PUESTOS.includes(r)) { const x = staff.find(y => y.puesto === r); return { r, v: x.conf === 'No va' ? 'N/A' : x.nombre && x.conf === 'Sí' ? 'Sí' : 'No', d: x.nombre }; }
+    return { r, v: falta.includes(r) ? 'No' : 'Sí', d: '' };
+  });
+  const faltan = reqs.filter(r => r.v === 'No');
+  return { id: 'S' + (++n), gira: o.gira || '', fecha: en === null ? '' : dia(en), fechaTxt: '', artista, venue, ciudad, formato: o.formato || 'Banda completa', estado: o.estado || 'Confirmado',
+    resp: o.resp || ['Persona Demo'], falta: faltan.map(r => r.r).join(', '), pct: Math.round(100 * (REQ.length - faltan.length) / REQ.length) + '%', notas: o.notas || '', reqs,
+    hdr: 'https://example.com/hoja', hdrId: 'h1', staffUrl: 'https://example.com/staff', staff,
+    contactos: [{ rol: 'Producción local', nombre: 'Gabi Contacto', empresa: venue, tel: '+54 9 11 5555-0199', mail: 'gabi@example.com' }, { rol: 'Técnica sala', nombre: 'Hugo Sala', empresa: '', tel: '11 5555-0198', mail: '' }],
+    tipo: o.gira ? 'Gira' : 'Management', cat: o.cat || artista, arreglo: 'Ejemplo', conta: '' };
+}
+const F = 'Fran Inventado', J = 'Juana Prueba', B = 'Beto Ejemplo', C = 'Caro Demo', D = 'Dani Ficticio', E = 'Eli Muestra';
+const fechas = [
+  show(1, 'Los Ejemplos', 'Teatro Demo', 'CABA', { staff: { 'Productor de campo': [F, 'Sí'], Sonidista: [J, 'Sí'], Monitorista: [B, 'Pendiente'], Luces: [C, 'Sí'], Stage: [D, 'Sí'], 'Fotógrafo': 'No va' }, falta: ['Invitados'] }),
+  show(6, 'Luna Ficticia', 'Club Muestra', 'La Plata', { staff: { Sonidista: [J, 'Pendiente'], Luces: [C, 'Sí'] }, falta: ['Seguros', 'Backline'], resp: [] }),
+  show(6, 'Fiesta Inventada', 'Galpón Prueba', 'CABA', { cat: 'Corta Producciones', staff: { 'Productor de campo': [F, 'Sí'], Sonidista: [J, 'Sí'], Monitorista: 'No va', Luces: [C, 'No'], Stage: [D, 'Sí'], 'Fotógrafo': [E, 'Sí'] } }),
+  show(19, 'Los Ejemplos', 'Anfiteatro Uno', 'Rosario', { gira: 'G1', staff: { Sonidista: [J, 'Sí'], Monitorista: [B, 'Sí'], Luces: [C, 'Sí'], Stage: [D, 'Sí'], 'Fotógrafo': 'No va' }, falta: ['Seguros'] }),
+  show(20, 'Los Ejemplos', 'Sala Dos', 'Córdoba', { gira: 'G1', staff: { Sonidista: [J, 'Sí'], Monitorista: [B, 'Pendiente'] }, falta: ['Seguros', 'Rider'] }),
+  show(22, 'Los Ejemplos', 'Patio Tres', 'Mendoza', { gira: 'G1', staff: { Sonidista: [J, 'Pendiente'] }, falta: ['Seguros', 'Rider', 'Logos'], estado: 'A confirmar' }),
+  show(50, 'Luna Ficticia', 'Festival Cuatro', 'Mar del Plata', { falta: ['Rider', 'Backline', 'Logos', 'Seguros', 'Invitados'], estado: 'A confirmar' }),
+  show(null, 'Luna Ficticia', '', 'Salta', { falta: REQ, estado: 'A confirmar' })
+];
+const datos = { yo: { nombre: 'Persona Demo', esTano: true }, fechas, giras: { G1: { gid: 'G1', nombre: 'Gira de Ejemplo', artista: 'Los Ejemplos', fechas: '', hdr: '' } }, hojas: { h1: HOJA },
+  staffDir: dir.map(x => ({ n: x[0], rol: x[1], tel: x[2] })), puestos: PUESTOS, conf: ['Pendiente', 'Sí', 'No', 'No va'],
+  gastos: [{ art: 'Los Ejemplos', rm: 'Persona Demo', opciones: fechas.filter(f => f.artista === 'Los Ejemplos').map(f => f.id + ' · ' + f.venue), lista: [{ show: 'S101 · Teatro Demo', concepto: 'Peajes', monto: '$ 12.000', pagado: 'Persona Demo', fecha: '1/12/2026', foto: '' }] }] };
+function sync(op) {
+  if (op.tipo === 'gasto') { datos.gastos[0].lista.unshift({ show: op.show, concepto: op.concepto, monto: '$ ' + op.monto, pagado: op.pagado, fecha: op.fecha, foto: '' }); return { uid: op.uid, estado: 'ok' }; }
+  const f = fechas.find(x => x.id === op.show), nom = op.accion === 'agregar' ? op.nombre : op.base.nombre, base = f.staff.find(x => x.puesto === op.puesto && x.nombre === nom);
+  if (op.accion === 'agregar' && !base) { const v = f.staff.find(x => x.puesto === op.puesto && !x.nombre), y = { puesto: op.puesto, nombre: op.nombre, conf: op.conf, tel: tel(op.nombre) }; if (v) Object.assign(v, y); else f.staff.push(y); }
+  else if (op.accion === 'quitar') Object.assign(base, { nombre: '', conf: 'Pendiente', tel: '' });
+  else base.conf = op.conf;
+  return { uid: op.uid, estado: 'ok', staff: f.staff };
+}
+http.createServer((q, r) => {
+  const u = new URL(q.url, 'http://x').pathname;
+  if (u === '/api-demo') {
+    let b = ''; q.on('data', c => b += c).on('end', () => {
+      const p = JSON.parse(b);
+      const x = p.op === 'datos' ? { ok: true, datos } : p.op === 'sync' ? { ok: true, res: p.ops.map(sync) } : { ok: true, equipo: [{ nombre: 'Persona Demo', mail: '', tel: '', link: 'https://example.com/#k=demo' }] };
+      setTimeout(() => { r.setHeader('Content-Type', 'application/json'); r.end(JSON.stringify(x)); }, 300);
+    }); return;
+  }
+  if (u === '/sw.js') { r.statusCode = 404; r.end(); return; } // sin service worker: siempre lo último
+  const f = path.join(PUB, u === '/' ? 'index.html' : path.normalize(u));
+  if (!f.startsWith(PUB) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.statusCode = 404; r.end(); return; }
+  let c = fs.readFileSync(f);
+  if (u === '/app.js') { const s = c.toString(), t = s.replace(/const API = '[^']+'/, "const API = '/api-demo'"); if (s === t) { r.statusCode = 500; r.end('no encontré la API'); return; } c = t; }
+  r.setHeader('Content-Type', TIPOS[path.extname(f)] || 'application/octet-stream'); r.setHeader('Cache-Control', 'no-store'); r.end(c);
+}).listen(PORT, '127.0.0.1', () => console.log('Demo en http://localhost:' + PORT + '/#k=demodemodemodemodemodemo'));

@@ -19,6 +19,7 @@
   --ok:#3ecf8e;--okbg:rgba(62,207,142,.14);--warn:#f5b83d;--warnbg:rgba(245,184,61,.14);--bad:#ff6b5e;--badbg:rgba(255,107,94,.14);--inp:#0b0b0d}
 [data-tema="claro"]{--bg:#f6f6f7;--bg2:#ffffff;--card:#ffffff;--card2:#f1f1f3;--tx:#141416;--mut:#6b6b74;--line:#e6e6ea;--sombra:0 1px 2px rgba(0,0,0,.05);
   --okbg:rgba(30,150,90,.12);--ok:#178a52;--warnbg:rgba(200,140,20,.14);--warn:#9a6b00;--badbg:rgba(210,60,50,.12);--bad:#c23a2e;--inp:#fff}
+html{color-scheme:dark}html[data-tema="claro"]{color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:inherit}
@@ -96,12 +97,32 @@ label{display:block;font-size:12px;color:var(--mut);margin:12px 2px 6px;font-wei
 .req{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;padding:7px 0;border-bottom:1px solid var(--line)}.req:last-child{border:0}
 .req .det{color:var(--mut);font-size:12px}
 .req .chip{margin:0}
+.toast[hidden]{display:none}
+.accesos{display:flex;gap:8px;margin-top:12px}
+.accesos a,.accesos button{flex:1;text-align:center;background:var(--card2);border:1px solid var(--line);color:var(--tx);text-decoration:none;border-radius:11px;padding:11px 6px;font-size:13px;font-weight:650;line-height:1.2;font-family:inherit;cursor:pointer}
+.seg{display:flex;background:var(--card2);border-radius:12px;padding:3px;margin:12px 0;gap:2px}
+.seg button{flex:1;background:none;border:0;color:var(--mut);border-radius:10px;padding:10px 4px;font-size:13px;font-weight:650;font-family:inherit;cursor:pointer;white-space:nowrap}
+.seg button.on{background:var(--card);color:var(--tx);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.seg b{color:var(--n)}
+.faltan{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.faltan .chip{margin:0;border:0;padding:7px 10px;font-family:inherit;color:var(--tx)}.faltan .chip.bad{color:var(--bad)}button.chip{cursor:pointer}
+.alerta{border-color:color-mix(in srgb,var(--bad) 50%,var(--line))}.alerta .links{margin-bottom:0}
+.persona select.ok{color:var(--ok)}.persona select.warn{color:var(--warn)}.persona select.bad{color:var(--bad)}.persona option{color:var(--tx)}
+.persona .btn{flex:none}
+.matriz{overflow-x:auto;margin-top:12px}.matriz table{border-collapse:collapse;width:100%;font-size:13px}
+.matriz th,.matriz td{padding:8px;border-top:1px solid var(--line);text-align:center;white-space:nowrap}
+.matriz thead th{border-top:0;vertical-align:bottom;color:var(--mut)}
+.matriz tr>th:first-child{text-align:left;position:sticky;left:0;background:var(--card);font-weight:600}
+.matriz td{color:var(--mut)}.matriz td.si{color:var(--ok)}.matriz td.no{color:var(--bad);background:var(--badbg);font-weight:700}
+.matriz button{background:none;border:0;color:var(--tx);font-size:13px;font-weight:700;font-family:inherit;padding:0;cursor:pointer}.matriz small{display:block;color:var(--mut);font-weight:500}
+@media (min-width:900px){.hoy{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}.hoy>div:last-child h3{margin-top:4px}}
+button:focus-visible,a:focus-visible{outline:2px solid var(--n);outline-offset:2px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 </style>
 </head>
 <body>
 <header><div class="marca">C</div><h1 id="titulo">Corta</h1><button id="estado" class="pill off"><i></i>…</button><button class="icono" id="tema" title="Modo claro / oscuro">☾</button></header>
 <main id="main"><div class="vacio">Cargando…</div></main>
+<div id="toast" class="toast" role="status" hidden></div>
 <nav id="nav"></nav>
 <script src="/app.js"></script>
 </body>
