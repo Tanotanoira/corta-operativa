@@ -1,12 +1,13 @@
 # Respaldo y vuelta atrás
 
-Todo lo que se carga (en la app o a mano en Sheets) vive en la **Base Operativa** de Google Sheets. Para que nada se pierda ni dependa de Claude, de la app o de una sola cuenta, hay cuatro capas. **Funcionan solas: no hay nada que activar.**
+Todo lo que se carga (en la app o a mano en Sheets) vive en la **Base Operativa** de Google Sheets. Para que nada se pierda ni dependa de Claude, de la app o de una sola cuenta, hay cinco capas. **Funcionan solas: no hay nada que activar.**
 
 | Capa | Qué guarda | Cuándo | Dónde | Quién lo ve |
 |---|---|---|---|---|
 | Historial de versiones de Google | Cada cambio de cada celda | Siempre | Sheets → Archivo → Historial de versiones | Quien tenga acceso a la Base |
 | Copia antes de cada publicación | La Base entera, **tal como estaba antes** de que el código nuevo escriba algo | La primera vez que corre cada versión publicada | Carpeta **"Respaldos de la Base"** (junto a la Base). Nombre: `… · antes de <versión>` | Solo Tano |
 | Copia diaria | La Base entera (fórmulas, formatos, pestañas ocultas). Se guardan 90 copias | Una vez por día | La misma carpeta. Nombre: `… · diario` | Solo Tano |
+| Liquidaciones y planillas del equipo | Cada liquidación (shows y giras), el Resumen de liquidaciones, las plantillas y las planillas "Shows de …" de cada persona del equipo (con sus gastos). Solo los archivos que cambiaron, como mucho una copia por archivo por día. No se borran solas | Cada 6 horas se fija qué cambió | **"Respaldos de la Base / Liquidaciones y equipo / <fecha>"**. Nombre: `… · respaldo <fecha hora>` | Solo Tano |
 | Repo privado en GitHub | Cada pestaña en CSV + links, el staff de cada show y el texto de cada hoja de ruta. Cada respaldo es un commit | Cada 6 horas | **Tanotanoira/corta-respaldos** (privado) | Quien tenga acceso a ese repo |
 
 Además, la app nunca borra: eliminar una fecha o gira la pasa a la pestaña **"Eliminados"** con todos sus datos y links, y borrar un posteo lo deja como **Cancelado**. Cada cambio hecho desde la app queda en **"Historial app"**.
@@ -32,7 +33,7 @@ Además, la app nunca borra: eliminar una fecha o gira la pasa a la pestaña **"
 
 ## Qué no entra (todavía)
 
-- Las **liquidaciones** y las **planillas de gastos** de cada road manager son archivos aparte en Drive: tienen su historial de versiones, pero no van en estas copias.
+- Las liquidaciones y las planillas del equipo se copian en Drive, pero no van al repo `corta-respaldos` (CSV).
 - Las **imágenes** de posteos y fotos de tickets quedan en sus carpetas de Drive (en GitHub va el link).
 
 Datos sensibles: corta-respaldos tiene DNI y nacimiento del staff y montos. Tiene que seguir **privado** y con la menor cantidad de gente posible.

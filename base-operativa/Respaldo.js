@@ -6,11 +6,16 @@
  *     Se guardan las últimas 90 copias; las más viejas van a la papelera.
  *  2. GitHub (repo privado corta-respaldos): cada 6 horas su workflow pide "respaldo" a la API y guarda cada pestaña en CSV,
  *     el staff de cada show y el texto de cada hoja de ruta. Cada respaldo es un commit.
+ *  3. Liquidaciones (cada show y gira, el Resumen y las plantillas) y planillas del equipo (con sus gastos): copia en Drive
+ *     cada vez que cambian, como mucho una por archivo por día, en "Respaldos de la Base/Liquidaciones y equipo/<fecha>".
+ *     Corre en cada pedido de GitHub (cada 6 horas) y en la copia diaria. No borra copias viejas.
  *  La clave del pedido vive en corta-respaldos (quien la lee ya ve los datos); acá solo está su huella SHA-256.
  *  Cómo recuperar: RESPALDO.md.
  */
 const RESP = { carpeta: 'Respaldos de la Base', guardar: 90, hora: 4, clave: 'respaldoToken', diaria: 20 * 3600 * 1000,
   huella: 'ea001c889c614c7892b121cb21dbb3dead6ed98ac233e799d997f938d1a2ba0c' };
+// Liquidaciones y planillas del equipo. tope: tiempo máximo por pedido (lo que no entra sale en el siguiente). minimo: una copia por archivo por día.
+const RESP_ARCH = { carpeta: 'Liquidaciones y equipo', tope: 45 * 1000, minimo: 20 * 3600 * 1000, prefijo: 'respArch_', avisoUlt: 'respArchAviso' };
 
 /** Menú (solo Tano, una vez): disparador diario de la copia en Drive y la clave para GitHub. */
 function activarRespaldo() {
@@ -34,20 +39,84 @@ function activarRespaldo() {
 /** Disparador diario. */
 function respaldoDiario() {
   try { respaldoDrive_(); } catch (e) { console.error('respaldo drive: ' + e); MailApp.sendEmail(OWNER, '[Corta] Falló la copia diaria de la Base', String(e)); }
+  try { respaldoArchivos_(); } catch (e) { console.error('respaldo liquidaciones y equipo: ' + e); }
 }
 
 /** Copia completa de la Base en Drive. Devuelve el link. motivo: 'diario', 'antes de <versión>', etc. */
 function respaldoDrive_(motivo) {
-  const base = DriveApp.getFileById(BASE_ID), raiz = base.getParents().next();
-  const it = raiz.getFoldersByName(RESP.carpeta), c = it.hasNext() ? it.next() : raiz.createFolder(RESP.carpeta);
-  // solo Tano: la carpeta no hereda el acceso del equipo
-  try { c.getEditors().forEach(u => { if (!esOwner_(u.getEmail())) c.removeEditor(u); }); } catch (e) {}
+  const base = DriveApp.getFileById(BASE_ID), c = carpetaResp_();
   const nombre = 'Base Operativa · respaldo ' + Utilities.formatDate(new Date(), APP.tz, 'yyyy-MM-dd HH.mm') + (motivo ? ' · ' + motivo : '');
   const copia = base.makeCopy(nombre, c);
   // las más viejas a la papelera (quedan 30 días más ahí)
   const xs = []; const fs = c.getFiles(); while (fs.hasNext()) { const f = fs.next(); if (f.getName().indexOf('Base Operativa · respaldo ') === 0) xs.push(f); }
   xs.sort((a, b) => b.getDateCreated() - a.getDateCreated()).slice(RESP.guardar).forEach(f => { try { f.setTrashed(true); } catch (e) {} });
   return copia.getUrl();
+}
+
+/** Carpeta "Respaldos de la Base" (junto a la Base), solo Tano. */
+function carpetaResp_() {
+  const raiz = DriveApp.getFileById(BASE_ID).getParents().next();
+  const it = raiz.getFoldersByName(RESP.carpeta), c = it.hasNext() ? it.next() : raiz.createFolder(RESP.carpeta);
+  soloTano_(c);
+  return c;
+}
+
+/** Saca de una carpeta a cualquiera que no sea Tano (la carpeta no hereda el acceso del equipo). */
+function soloTano_(c) {
+  try { c.getEditors().forEach(u => { if (!esOwner_(u.getEmail())) c.removeEditor(u); }); } catch (e) {}
+  try { c.getViewers().forEach(u => { if (!esOwner_(u.getEmail())) c.removeViewer(u); }); } catch (e) {}
+}
+
+/** Subcarpeta del día para las copias de liquidaciones y planillas del equipo. */
+function carpetaRespArch_() {
+  const sub = (padre, nombre) => { const it = padre.getFoldersByName(nombre); return it.hasNext() ? it.next() : padre.createFolder(nombre); };
+  const c = sub(carpetaResp_(), RESP_ARCH.carpeta); soloTano_(c);
+  const d = sub(c, Utilities.formatDate(new Date(), APP.tz, 'yyyy-MM-dd')); soloTano_(d);
+  return d;
+}
+
+/** Archivos fuera de la Base que hay que respaldar: {id: tipo}. */
+function archivosParaRespaldo_() {
+  const ids = {}, sumar = (id, tipo) => { if (id && id !== BASE_ID && !ids[id]) ids[id] = tipo; };
+  // liquidaciones: toda la carpeta de Contabilidad (incluye el Resumen y las plantillas) y lo que linkea la Base
+  const fs = DriveApp.getFolderById(CFG.carpetaConta).getFilesByType(MimeType.GOOGLE_SHEETS);
+  while (fs.hasNext()) sumar(fs.next().getId(), 'liquidación');
+  sumar(propsP_().getProperty('resumenId'), 'resumen');
+  const ss = base_();
+  ['Shows', PAGO.hoja, GIRA.hoja, GIRA.hojaTerm].forEach(nm => {
+    const d = datosHoja_(ss, nm); if (d) d.urls.forEach(u => sumar(fidDe_(u['Contabilidad']), 'liquidación'));
+  });
+  // planillas del equipo (Shows de cada uno, con sus gastos)
+  equipo_(ss).forEach(p => sumar(p.fileId, 'equipo'));
+  return ids;
+}
+
+/** Copia en Drive las liquidaciones y planillas del equipo que cambiaron desde su última copia (como mucho una por día cada una). */
+function respaldoArchivos_() {
+  const t0 = Date.now(), pr = propsP_(), ids = archivosParaRespaldo_(), errores = [];
+  let destino = null, copias = 0, pendientes = 0;
+  Object.keys(ids).forEach(id => {
+    try {
+      const f = DriveApp.getFileById(id), u = f.getLastUpdated().getTime();
+      const prev = JSON.parse(pr.getProperty(RESP_ARCH.prefijo + id) || '{}');
+      if (prev.u && prev.u >= u) return;                              // sin cambios desde la última copia
+      if (prev.t && Date.now() - prev.t < RESP_ARCH.minimo) return;   // ya tiene su copia de hoy
+      if (Date.now() - t0 > RESP_ARCH.tope) { pendientes++; return; } // sale en el próximo pedido
+      if (!destino) destino = carpetaRespArch_();
+      f.makeCopy(f.getName() + ' · respaldo ' + Utilities.formatDate(new Date(), APP.tz, 'yyyy-MM-dd HH.mm'), destino);
+      pr.setProperty(RESP_ARCH.prefijo + id, JSON.stringify({ u: u, t: Date.now() }));
+      copias++;
+    } catch (e) { errores.push(ids[id] + ' ' + id + ': ' + e); }
+  });
+  if (errores.length) {
+    console.error('respaldo de liquidaciones y equipo: ' + errores.join(' | '));
+    // un mail por día como mucho
+    if (Date.now() - Number(pr.getProperty(RESP_ARCH.avisoUlt) || 0) > RESP_ARCH.minimo) {
+      pr.setProperty(RESP_ARCH.avisoUlt, String(Date.now()));
+      try { MailApp.sendEmail(OWNER, '[Corta] No se pudieron respaldar ' + errores.length + ' archivos (liquidaciones / equipo)', errores.join('\n')); } catch (e) {}
+    }
+  }
+  return { copias: copias, pendientes: pendientes, errores: errores.length };
 }
 
 /** Primera vez que corre un código publicado nuevo: copia la Base antes de que ese código escriba nada. */
@@ -78,6 +147,7 @@ function respaldoApp_(token) {
   if (!token || !(mismaClave_(huella_(token), RESP.huella) || mismaClave_(token, propsP_().getProperty(RESP.clave)))) return null;
   const pr = propsP_(), ult = Number(pr.getProperty('respaldoDriveUlt') || 0);
   if (Date.now() - ult > RESP.diaria) { try { respaldoDrive_('diario'); pr.setProperty('respaldoDriveUlt', String(Date.now())); } catch (e) { console.error('copia diaria: ' + e); } }
+  try { respaldoArchivos_(); } catch (e) { console.error('respaldo liquidaciones y equipo: ' + e); }
   const ss = base_(), hojas = {}, links = {};
   ss.getSheets().forEach(sh => {
     const n = sh.getLastRow(), m = sh.getLastColumn(); if (!n || !m) { hojas[sh.getName()] = []; return; }
