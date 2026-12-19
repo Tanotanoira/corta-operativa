@@ -176,7 +176,7 @@ const ICO = {
   nube: svg('<path d="M7 18a4.5 4.5 0 1 1 .9-8.9A6 6 0 0 1 19.5 11 3.5 3.5 0 0 1 18 18z"/><path d="M12 11v5m0-5-2 2m2-2 2 2"/>'),
   gente: svg('<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14c2.3.2 4 1.6 4.5 4.5"/>')
 };
-const PALETA = ['#7c5cff', '#2bb3a3', '#e0475b', '#3b82f6', '#d97706', '#a855f7', '#10b981', '#ec4899'];
+const PALETA = ['#7c5cff', '#2bb3a3', '#e0475b', '#3b82f6', '#0ea5a4', '#a855f7', '#10b981', '#ec4899']; // sin naranjas: el naranja es Corta
 function avatar(cat, tam) {
   tam = tam || 40;
   const st = 'width:' + tam + 'px;height:' + tam + 'px;font-size:' + Math.round(tam * 0.38) + 'px;';
