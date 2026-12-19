@@ -10,6 +10,9 @@ Cada push a `main` publica solo lo que cambió (`.github/workflows/publicar.yml`
 
 Secretos del repositorio: `CLASPRC_JSON` (credencial de clasp de ignacio@cortaproducciones.ar), `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
 
+## Respaldo
+Copia diaria de la Base en Drive y respaldo cada 6 horas en el repo privado `corta-respaldos`: ver `RESPALDO.md`.
+
 ## Reglas
 - La Base es la fuente de verdad. La app nunca pisa: cola con id único por cambio, conflictos para decidir, todo en "Historial app".
 - Antes de cambios grandes en la Base: probar con datos reales y revisar las planillas.

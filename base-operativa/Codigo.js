@@ -12,6 +12,8 @@ const CFG = {
 };
 
 function onOpen() {
+  // copia de respaldo (Respaldo.js): trae el script, pero el menú no tiene que tocar la Base real
+  if (SpreadsheetApp.getActive().getId() !== BASE_ID) { SpreadsheetApp.getUi().createMenu('Corta (copia de respaldo)').addItem('Esta es una copia: el menú está apagado', 'avisoCopiaRespaldo').addToUi(); return; }
   SpreadsheetApp.getUi().createMenu('Corta')
     .addItem('Crear archivos del show (fila seleccionada)', 'crearArchivosShow')
     .addSeparator()
@@ -30,6 +32,9 @@ function onOpen() {
     .addSeparator()
     .addItem('App del celular: links del equipo', 'linksApp')
     .addItem('App del celular: renovar el link de alguien', 'renovarLinkApp')
+    .addSeparator()
+    .addItem('Respaldo: activar (solo Tano, una vez)', 'activarRespaldo')
+    .addItem('Respaldo: hacer una copia ahora', 'respaldoDiario')
     .addToUi();
 }
 
