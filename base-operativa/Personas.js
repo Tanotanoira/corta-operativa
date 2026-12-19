@@ -82,6 +82,8 @@ function asignados_(d, i) {
   // road manager del artista (Listas): ve todos sus shows y giras
   const cA = d.enc.indexOf('Artista');
   if (cA >= 0) { const rm = rmDe_(d.disp[i][cA]).toLowerCase(); if (rm && out.indexOf(rm) < 0) out.push(rm); }
+  // 3° responsable (reemplazo, Responsables.js)
+  const t3 = terceroFila_(d, i).toLowerCase(); if (t3 && out.indexOf(t3) < 0) out.push(t3);
   return out;
 }
 

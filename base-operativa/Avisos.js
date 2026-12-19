@@ -107,7 +107,7 @@ function revisarAvisos_(ss) {
       const f = d.vals[i][d.enc.indexOf('Fecha')];
       shows.push({ d: d, i: i, id: id || gid, esFilaGira: esGira && !id, gira: gid, fecha: f instanceof Date ? Utilities.formatDate(f, APP.tz, 'yyyy-MM-dd') : '',
         artista: g('Artista'), venue: g('Evento / Venue'), estado: g('Estado'), formato: g('Formato'),
-        resp: ['Responsable', '2° responsable', '3° responsable'].map(g).filter(Boolean), asig: asignados_(d, i) });
+        resp: ['Responsable', '2° responsable'].map(g).concat(terceroFila_(d, i)).filter(Boolean), asig: asignados_(d, i) });
     });
   });
   const tano = tanoP_(ss).nombre, desc = s => [s.artista, s.venue, s.fecha ? s.fecha.slice(8) + '/' + s.fecha.slice(5, 7) : ''].filter(Boolean).join(' · ');
