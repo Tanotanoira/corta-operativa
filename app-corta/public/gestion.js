@@ -13,6 +13,14 @@ function pendientes(f) {
   const xs = (f.reqs || []).map(q => { const c = cfg.find(y => y.i === q.r) || { g: 'Técnica', dias: null }, g = reg[q.r] || {}; return { r: q.r, v: q.v || 'No', d: q.d || '', resp: g.resp || '', vence: g.vence || '', g: c.g, dias: c.dias, extra: false, staff: esDeStaff(q.r) }; })
     .concat(cfg.filter(c => c.extra).map(c => { const g = reg[c.i] || {}; return { r: c.i, v: g.v || 'No', d: g.d || '', resp: g.resp || '', vence: g.vence || '', g: c.g, dias: c.dias, extra: true, staff: false }; }));
   S.cola.forEach(o => { if (o.op.tipo === 'pendiente' && o.op.show === f.id) { const x = xs.find(y => y.r === o.op.i); if (x) Object.assign(x, o.op.cambios, { pend: true }); } });
+  // staff: misma regla que la Base, con lo que todavía no se subió
+  const st = f.staffUrl ? staffVista(f) : [];
+  xs.filter(x => x.staff).forEach(x => {
+    const g = st.filter(y => y.puesto === x.r), con = g.filter(y => y.nombre); if (!g.length) return;
+    x.v = !con.length ? (g.some(y => y.conf === 'No va') ? 'N/A' : 'No') : con.some(y => y.conf === 'Sí') && !con.some(y => y.conf !== 'Sí' && y.conf !== 'No va') ? 'Resuelto' : 'No';
+    x.d = con.filter(y => y.conf !== 'No va').map(y => y.nombre + (y.conf === 'Sí' ? '' : y.conf === 'No' ? ' (dijo que no)' : ' (sin confirmar)')).join(' · ');
+    x.pend = g.some(y => y.pend);
+  });
   xs.forEach(x => {
     x.auto = f.fecha && x.dias !== null ? isoMas(f.fecha, -x.dias) : '';
     x.limite = x.vence || x.auto; x.ok = REQ_OK.indexOf(x.v) >= 0; x.faltan = x.limite ? diasHasta(x.limite) : null;
@@ -42,20 +50,24 @@ function cardPendientes(f) {
   }).join('');
 }
 function filaPend(f, x, edita) {
-  const abierto = S.pen === x.r && edita && !x.staff, na = x.v === 'N/A';
+  const abierto = S.pen === x.r && edita, na = x.v === 'N/A';
   const sub = [x.staff ? '' : x.resp, x.ok ? '' : textoLimite(x), x.d].filter(Boolean).join(' · ');
   const cu = '<span class="pn">' + esc(x.r) + (x.pend ? ' <span class="pend">⏳</span>' : '') + '</span>' + (sub ? '<span class="det2 ' + nivel(x) + '">' + esc(sub) + '</span>' : '');
-  const chip = na ? '<span class="chip">No aplica</span>' : x.staff && !x.ok ? '<span class="chip">Staff ›</span>' : '';
+  const chip = na ? '<span class="chip">No aplica</span>' : '';
   if (!edita) return '<div class="pen' + (x.ok ? ' ok' : '') + '"><span class="tic">' + (x.ok ? '✓' : '') + '</span><div class="cu">' + cu + '</div>' + chip + '</div>';
-  if (x.staff) return '<div class="pen' + (x.ok ? ' ok' : '') + '"><span class="tic auto">' + (x.ok ? '✓' : '') + '</span><button class="cu" data-tab="staff">' + cu + '</button>' + chip + '</div>';
+  if (x.staff) {
+    const rot = ' data-p="abrir" data-i="' + esc(x.r) + '" aria-expanded="' + abierto + '"';
+    return '<div class="pen' + (x.ok ? ' ok' : '') + '"><button class="tic auto"' + rot + ' aria-label="Elegir o confirmar ' + esc(x.r) + '">' + (x.ok ? '✓' : '+') + '</button><button class="cu"' + rot + '>' + cu + '</button>' + chip + '</div>' +
+      (abierto ? '<div class="panel">' + (f.staffUrl ? puestoHtml(f, x.r, staffVista(f)) : '<div class="t2" style="padding-top:8px">Este show todavía no tiene planilla de staff.</div>') + '</div>' : '');
+  }
   let h = '<div class="pen' + (x.ok ? ' ok' : '') + (abierto ? ' ab' : '') + '"><button class="tic" data-p="tic" data-i="' + esc(x.r) + '" aria-pressed="' + x.ok + '" aria-label="' + (x.ok ? 'Volver a dejar pendiente: ' : 'Marcar resuelto: ') + esc(x.r) + '">' + (x.ok ? '✓' : '') + '</button>' +
     '<button class="cu" data-p="abrir" data-i="' + esc(x.r) + '" aria-expanded="' + abierto + '">' + cu + '</button>' + chip + '</div>';
   if (abierto) {
     const op = (v, t, sel) => '<option value="' + esc(v) + '"' + (sel ? ' selected' : '') + '>' + esc(t) + '</option>', eq = f.equipo || f.resp, gente = eq.concat(x.resp && eq.indexOf(x.resp) < 0 ? [x.resp] : []);
-    h += '<div class="panel"><div class="r2i"><div><label for="pEst">Estado</label><select id="pEst">' + op('No', 'Falta', !x.ok) + op('Resuelto', 'Resuelto', x.ok && !na) + op('N/A', 'No aplica', na) + '</select></div>' +
+    h += '<div class="panel">' + (x.r === 'Seguros' ? resumenSeguro(f) : '') + '<div class="r2i"><div><label for="pEst">Estado</label><select id="pEst">' + op('No', 'Falta', !x.ok) + op('Resuelto', 'Resuelto', x.ok && !na) + op('N/A', 'No aplica', na) + '</select></div>' +
       '<div><label for="pVence">Fecha límite</label><input id="pVence" type="date" value="' + esc(x.limite) + '"></div></div>' +
       '<label for="pResp">Responsable</label><select id="pResp">' + op('', 'Sin asignar', !x.resp) + gente.map(n => op(n, n, n === x.resp)).join('') + '</select>' +
-      '<label for="pNota">Nota</label><textarea id="pNota" placeholder="Quién, cómo, qué falta…">' + esc(x.d) + '</textarea>' +
+      '<label for="pNota">Nota</label><textarea id="pNota" placeholder="Quién, cómo, qué falta…">' + esc(x.d) + '</textarea>' + tildeGira('pGira', otrasGira(f).length, 'Estado y responsable también en') +
       '<div class="accesos"><button data-p="cerrar">Cancelar</button><button class="pri" data-p="guardar" data-i="' + esc(x.r) + '">Guardar</button></div></div>';
   }
   return h;
@@ -107,6 +119,92 @@ function cardLugar(f) {
   return h + (ver ? '<div style="margin-top:12px">' + ver + '</div>' : '<div class="t2" style="margin-top:6px">Dirección, acceso, contacto técnico y notas. Queda para la próxima vez y completa la hoja de ruta.</div>') + '</div>';
 }
 
+/* ---------- Toda la gira junta ---------- */
+/** Las otras fechas de la misma gira que todavía no pasaron. */
+const otrasGira = f => f.gira ? S.datos.fechas.filter(g => g.gira === f.gira && g.id !== f.id && (diasA(g) === null || diasA(g) >= 0)) : [];
+const nFechas = n => n === 1 ? 'la otra fecha' : 'las otras ' + n + ' fechas';
+const tildeGira = (id, n, t) => n ? '<label class="tilde" for="' + id + '"><input type="checkbox" id="' + id + '"><span>' + t + ' ' + nFechas(n) + ' de la gira</span></label>' : '';
+/** Fechas de la gira donde se puede sumar a la persona: no se pisa a otra, ni un "No va", ni a quien dijo que no. */
+function fechasPara(f, puesto, nombre, conf) {
+  return otrasGira(f).filter(g => g.staffUrl).filter(g => {
+    const xs = staffVista(g).filter(x => x.puesto === puesto), suya = xs.find(x => x.nombre.toLowerCase() === nombre.toLowerCase());
+    if (suya) return suya.conf !== conf && suya.conf === 'Pendiente';
+    return !xs.some(x => (x.nombre && x.conf !== 'No') || (!x.nombre && x.conf === 'No va'));
+  });
+}
+const avisoGira = (hechas, total) => toast(hechas ? 'También en ' + hechas + (hechas === 1 ? ' fecha más' : ' fechas más') + ' de la gira.' + (hechas < total ? ' Las que ya tenían otra cosa cargada no se tocaron.' : '') : 'Las otras fechas ya tenían algo cargado: no se tocaron.');
+async function staffGira(f, puesto, nombre, conf) {
+  const gs = fechasPara(f, puesto, nombre, conf); for (const g of gs) await opStaff(g, 'agregar', puesto, nombre, conf);
+  avisoGira(gs.length, otrasGira(f).length);
+}
+/** "No lleva" en el resto de la gira: solo donde no hay nadie cargado. */
+const fechasNoVa = (f, puesto) => otrasGira(f).filter(g => g.staffUrl && !staffVista(g).some(x => x.puesto === puesto && (x.nombre || x.conf === 'No va')));
+/** Abre un pendiente; si es de staff y no hay nadie, va directo a elegir. */
+function abrirPen(f, r) {
+  const x = f && hayPend() && pendientes(f).find(y => y.r === r); S.pen = x ? r : '';
+  S.agregando = x && x.staff && f.staffUrl && !x.d && x.v !== 'N/A' ? r : '';
+}
+
+/* ---------- Seguro del staff ---------- */
+const conSeguro = f => staffVista(f).filter(x => x.nombre && x.conf !== 'No' && x.conf !== 'No va');
+function chipSeguro(x) {
+  if (x.seguro === undefined || x.conf === 'No' || x.conf === 'No va') return ''; // recién cargado sin señal: todavía no se sabe
+  return x.seguro === 'Póliza OK' ? '<span class="chip ok">Asegurado</span>' : x.sinDatos ? '<span class="chip bad">Faltan datos para el seguro</span>' : x.seguro === 'Pedido' ? '<span class="chip warn">Seguro pedido</span>' : '<span class="chip">Seguro sin pedir</span>';
+}
+function resumenSeguro(f) {
+  const vistos = {}, xs = conSeguro(f).filter(x => x.seguro !== undefined && !vistos[x.nombre.toLowerCase()] && (vistos[x.nombre.toLowerCase()] = 1)); if (!xs.length) return '';
+  const de = q => xs.filter(q).map(x => x.nombre), ok = de(x => x.seguro === 'Póliza OK'), faltan = de(x => x.seguro !== 'Póliza OK' && x.sinDatos), pedido = de(x => x.seguro === 'Pedido' && !x.sinDatos), sin = de(x => x.seguro !== 'Póliza OK' && x.seguro !== 'Pedido' && !x.sinDatos);
+  const l = (t, ns, c) => ns.length ? '<div class="seguro ' + c + '"><b>' + t + '</b> ' + esc(ns.join(', ')) + '</div>' : '';
+  return '<div class="t2" style="margin-top:8px">Seguro: ' + ok.length + ' de ' + xs.length + ' con póliza</div>' + l('Faltan datos:', faltan, 'bad') + l('Sin pedir:', sin, '') + l('Pedido:', pedido, '') + (ok.length ? l('Asegurados:', ok, '') : '') +
+    (faltan.length ? '<div class="t2">Les falta DNI o fecha de nacimiento en la Base de staff: pasales el formulario de alta.</div>' : '');
+}
+
+/* ---------- Contactos ---------- */
+const dato = x => { const t = String(x || '').trim(); return t === '[A COMPLETAR]' ? '' : t; };
+const CAMPOS_CONT = ['rol', 'nombre', 'empresa', 'tel', 'mail', 'notas'];
+function ponerContacto(lista, f, op) {
+  const c = lista.find(x => x.k === op.k); if (c) return Object.assign(c, op.cambios);
+  if (op.nuevo && (op.para === f.id || (f.gira && op.para === f.gira))) { const n = Object.assign({ id: op.para, k: op.k }, op.cambios); lista.push(n); return n; }
+}
+function contactosVista(f) {
+  const xs = f.contactos.map(c => Object.assign({}, c));
+  S.cola.forEach(o => { if (o.op.tipo === 'contacto') { const c = ponerContacto(xs, f, o.op); if (c) c.pend = true; } });
+  return xs;
+}
+/** Los de toda la gira los cambia quien tiene la gira asignada (lo controla también la Base). */
+const editaContacto = (f, c) => !!(S.datos.roles && c.k && (c.id === f.id || S.datos.giras[f.gira]));
+const notaAuto = t => /^(cargad[oa] (por|desde)|gira creada por|pasado desde) [^.]*\.?$/i.test(String(t || '').trim());
+function contactoHtml(f, c) {
+  const tel = dato(c.tel).replace(/[^\d+]/g, ''), mail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dato(c.mail)) ? dato(c.mail) : '', edita = editaContacto(f, c), nom = dato(c.nombre) || dato(c.empresa) || '[A COMPLETAR]';
+  const ac = (tel ? '<a href="tel:' + esc(tel) + '">Llamar</a><a href="https://wa.me/' + esc(telWA(c.tel)) + '" target="_blank" rel="noopener">WhatsApp</a>' : edita ? '<button data-p="contEditar" data-i="' + esc(c.k) + '">Cargar teléfono</button>' : '') + (mail ? '<a href="mailto:' + esc(mail) + '">Mail</a>' : '');
+  return '<div class="cont"><div class="fila"><div class="cu"><div class="t1">' + esc(nom) + (c.pend ? ' <span class="pend">⏳</span>' : '') + '</div><div class="t2">' + esc([dato(c.rol), dato(c.nombre) ? dato(c.empresa) : '', c.id === f.gira && f.gira ? 'toda la gira' : ''].filter(Boolean).join(' · ')) + '</div></div>' +
+    (edita ? '<button class="btn s" data-p="contEditar" data-i="' + esc(c.k) + '" aria-label="Editar a ' + esc(nom) + '">Editar</button>' : '') + '</div>' +
+    (dato(c.notas) && !notaAuto(c.notas) ? '<div class="pre t2">' + esc(c.notas) + '</div>' : '') + (ac ? '<div class="accesos">' + ac + '</div>' : '') + '</div>';
+}
+function formContacto(f, c, previo) {
+  // un "Contacto clave" escrito a mano se reemplaza al cargar el primero: se trae para no perderlo
+  const d = c || { rol: '', notas: previo, mail: (/[^\s@·(]+@[^\s@·)]+\.[a-z]{2,}/i.exec(previo) || [''])[0] };
+  const inp = (id, t, v, x) => '<label for="' + id + '">' + t + '</label><input id="' + id + '" value="' + esc(dato(v)) + '" autocomplete="off"' + (x || '') + '>';
+  return '<div class="cont"><div class="t1">' + (c ? 'Editar contacto' : 'Contacto nuevo') + '</div><label for="cRol">Rol</label><select id="cRol"><option value="">Elegir</option>' + S.datos.roles.map(r => '<option' + (r === d.rol ? ' selected' : '') + '>' + esc(r) + '</option>').join('') + '</select>' +
+    inp('cNom', 'Nombre', d.nombre) + inp('cEmp', 'Empresa o lugar', d.empresa) + inp('cTel', 'Teléfono', d.tel, ' type="tel"') + inp('cMail', 'Mail', d.mail, ' type="email" autocapitalize="off"') + '<label for="cNot">Notas</label><textarea id="cNot">' + esc(dato(d.notas)) + '</textarea>' +
+    (!c && S.datos.giras[f.gira] ? '<label class="tilde" for="cGira"><input type="checkbox" id="cGira"><span>Sirve para toda la gira</span></label>' : '') +
+    '<div class="accesos"><button data-p="contCerrar">Cancelar</button><button class="pri" data-p="contGuardar">Guardar contacto</button></div></div>';
+}
+function tabContactos(f) {
+  const xs = contactosVista(f), previo = xs.length ? '' : dato(f.clave);
+  return '<div class="card">' + xs.map(c => S.contEd === c.k && editaContacto(f, c) ? formContacto(f, c) : contactoHtml(f, c)).join('') +
+    (!xs.length && S.contEd !== 'nuevo' ? '<div class="t2">' + (previo ? 'En la Base figura: <span style="color:var(--tx)">' + esc(previo) + '</span>' : 'Sin contactos cargados.') + '</div>' : '') +
+    (S.contEd === 'nuevo' ? formContacto(f, null, previo) : '') + '</div>' + (S.datos.roles && S.contEd !== 'nuevo' ? '<button class="btn" data-p="contEditar" data-i="nuevo">+ Agregar contacto</button>' : '');
+}
+
+/* ---------- Lo importante del show ---------- */
+function cardImportante(f) {
+  const c = contactosVista(f)[0], notas = dato(f.notas) && !notaAuto(f.notas) ? f.notas : '';
+  const h = (notas ? '<div class="pre nota">' + esc(notas) + '</div>' : '') + (f.arreglo !== undefined ? kv('Arreglo (solo Tano)', f.arreglo || f.tipo || '[A COMPLETAR]') + kv('Pago (solo Tano)', f.pago) : '') +
+    (c ? contactoHtml(f, c) : dato(f.clave) ? kv('Contacto', f.clave) : '');
+  return h ? '<h3>Lo importante</h3><div class="card">' + h + '</div>' : '';
+}
+
 /** Redibuja sin perder la posición del panel derecho en la compu. */
 function renderQuieto() { const d = document.querySelector('.det'), y = d ? d.scrollTop : 0; render(); const n = document.querySelector('.det'); if (n) n.scrollTop = y; }
 
@@ -120,12 +218,41 @@ document.addEventListener('click', async ev => {
   const f = S.datos.fechas.find(x => x.id === S.show); if (!f) return;
   const x = t.dataset.i && pendientes(f).find(y => y.r === t.dataset.i), val = id => $(id).value.trim();
   if (a === 'tic') { await cambiarPend(f, x, { v: x.ok ? 'No' : 'Resuelto' }); return; }
-  if (a === 'abrir') { S.pen = S.pen === x.r ? '' : x.r; renderQuieto(); return; }
+  if (a === 'abrir') {
+    if (S.pen === x.r) S.pen = S.agregando = ''; else abrirPen(f, x.r);
+    renderQuieto(); return;
+  }
   if (a === 'cerrar') { S.pen = ''; renderQuieto(); return; }
   if (a === 'guardar') {
     const v = val('#pEst'), vence = val('#pVence');
     const nuevo = { v: v === 'Resuelto' && x.v === 'Sí' ? 'Sí' : v, d: val('#pNota'), resp: val('#pResp'), vence: vence === x.auto ? '' : vence };
-    S.pen = ''; renderQuieto(); await cambiarPend(f, x, nuevo); return;
+    const gira = $('#pGira') && $('#pGira').checked ? otrasGira(f) : [];
+    S.pen = ''; renderQuieto(); await cambiarPend(f, x, nuevo);
+    let n = 0;
+    for (const g of gira) {
+      const y = pendientes(g).find(z => z.r === x.r); if (!y) continue;
+      const c = {};
+      if (v !== y.v && !(v === 'Resuelto' && y.v === 'Sí') && (v !== 'No' || x.ok)) c.v = v; // "Falta" solo se copia si recién se lo volvió a abrir
+      if (nuevo.resp && nuevo.resp !== y.resp && (g.equipo || g.resp).indexOf(nuevo.resp) >= 0) c.resp = nuevo.resp;
+      if (Object.keys(c).length) { n++; await cambiarPend(g, y, c); }
+    }
+    if (gira.length) toast(n ? 'También en ' + n + (n === 1 ? ' fecha más' : ' fechas más') + ' de la gira.' : 'Las otras fechas ya estaban así.');
+    return;
+  }
+  if (a === 'staffGira') { const [p, n, c] = t.dataset.x.split('|'); t.disabled = true; await staffGira(f, p, n, c); return; }
+  if (a === 'novaGira') {
+    const p = t.dataset.x, gs = fechasNoVa(f, p); if (!confirm('¿La gira no lleva ' + p + '? Se marca en esta fecha y en ' + (gs.length === 1 ? 'otra más.' : 'otras ' + gs.length + '.'))) return;
+    for (const g of [f].concat(gs)) await opStaff(g, 'agregar', p, '', 'No va');
+    avisoGira(gs.length, otrasGira(f).length); return;
+  }
+  if (a === 'contEditar') { S.contEd = t.dataset.i; S.tab = 'contactos'; renderQuieto(); const c = $('#cNom'); if (c) c.closest('.cont').scrollIntoView({ block: 'nearest' }); return; }
+  if (a === 'contCerrar') { S.contEd = ''; renderQuieto(); return; }
+  if (a === 'contGuardar') {
+    const c = contactosVista(f).find(y => y.k === S.contEd), d = { rol: val('#cRol'), nombre: val('#cNom'), empresa: val('#cEmp'), tel: val('#cTel'), mail: val('#cMail'), notas: val('#cNot') };
+    if (!d.nombre && !d.empresa) { toast('Poné el nombre o la empresa.'); return; }
+    const base = {}, cambios = {}; CAMPOS_CONT.forEach(k => { base[k] = c ? dato(c[k]) : ''; if (d[k] !== base[k]) cambios[k] = d[k]; });
+    const op = { uid: uid(), tipo: 'contacto', show: f.id, k: c ? c.k : 'C' + uid().replace(/[^0-9a-z]/gi, '').slice(-12), nuevo: !c, para: c ? c.id : $('#cGira') && $('#cGira').checked ? f.gira : f.id, base: base, cambios: cambios };
+    S.contEd = ''; renderQuieto(); if (Object.keys(cambios).length) await encolar(op, (f.venue || f.id) + ' · contacto ' + (d.nombre || d.empresa)); return;
   }
   if (a === 'lugEditar') { S.lugEd = f.id; renderQuieto(); return; }
   if (a === 'lugCerrar') { S.lugEd = ''; renderQuieto(); return; }

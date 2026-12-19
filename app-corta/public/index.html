@@ -99,7 +99,7 @@ label{display:block;font-size:12px;color:var(--mut);margin:12px 2px 6px;font-wei
 .req .chip{margin:0}
 .toast[hidden]{display:none}
 .accesos{display:flex;gap:8px;margin-top:12px}
-.accesos a,.accesos button{flex:1;text-align:center;background:var(--card2);border:1px solid var(--line);color:var(--tx);text-decoration:none;border-radius:11px;padding:11px 6px;font-size:13px;font-weight:650;line-height:1.2;font-family:inherit;cursor:pointer}
+.accesos a,.accesos button{flex:1;text-align:center;background:var(--card2);border:1px solid var(--line);color:var(--tx);text-decoration:none;border-radius:11px;padding:11px 6px;font-size:13px;font-weight:650;line-height:1.2;font-family:inherit;cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:center}
 .seg{display:flex;background:var(--card2);border-radius:12px;padding:3px;margin:12px 0;gap:2px}
 .seg button{flex:1;background:none;border:0;color:var(--mut);border-radius:10px;padding:10px 4px;font-size:13px;font-weight:650;font-family:inherit;cursor:pointer;white-space:nowrap}
 .seg button.on{background:var(--card);color:var(--tx);box-shadow:0 1px 3px rgba(0,0,0,.25)}
@@ -113,6 +113,10 @@ label{display:block;font-size:12px;color:var(--mut);margin:12px 2px 6px;font-wei
 .matriz thead th{border-top:0;vertical-align:bottom;color:var(--mut)}
 .matriz tr>th:first-child{text-align:left;position:sticky;left:0;background:var(--card);font-weight:600}
 .matriz td{color:var(--mut)}.matriz td.si{color:var(--ok)}.matriz td.no{color:var(--bad);background:var(--badbg);font-weight:700}
+.matriz tbody td{padding:0}.matriz td button{min-width:100%;min-height:44px;padding:0 10px;color:inherit;font-weight:inherit}
+.cont+.cont,.nota+.cont{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}.kv+.cont{padding-top:12px}.cont .cu{flex:1;min-width:0;overflow-wrap:anywhere}.cont .pre{margin-top:6px}.cont .btn{min-height:44px;min-width:44px}.nota{font-size:14px;overflow-wrap:anywhere;padding-bottom:8px}.nota:last-child{padding-bottom:0}
+.seguro{font-size:13px;margin-top:4px}.seguro.bad{color:var(--bad)}.tilde{display:flex;gap:10px;align-items:center;min-height:44px;margin:8px 0 0;font-size:14px;font-weight:500;color:var(--tx);cursor:pointer}.tilde input,.panel .tilde input{width:22px;height:22px;flex:none;accent-color:var(--n)}
+.enl{background:none;border:0;padding:12px 0;margin:-12px 0;font:inherit;color:var(--mut);text-decoration:underline;cursor:pointer}.btn.gira{margin-top:8px;min-height:44px}.persona .chip{margin-top:4px}
 .matriz button{background:none;border:0;color:var(--tx);font-size:13px;font-weight:700;font-family:inherit;padding:0;cursor:pointer}.matriz small{display:block;color:var(--mut);font-weight:500}
 @media (min-width:900px){.hoy{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}.hoy>div:last-child h3{margin-top:4px}}
 button:focus-visible,a:focus-visible{outline:2px solid var(--n);outline-offset:2px}
@@ -137,7 +141,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--n);outline-offset:2
 .hf.sig .ic{box-shadow:0 0 0 3px color-mix(in srgb,var(--n) 45%,transparent)}.hf.sig .hr b{color:var(--n2)}
 .pen{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);min-height:52px}.fila+.pen{margin-top:10px}
 .pen .tic{width:26px;height:26px;border-radius:50%;border:2px solid var(--mut);background:none;color:#fff;font-weight:800;font-size:14px;display:grid;place-items:center;flex:none;padding:0;position:relative;font-family:inherit}
-button.tic{cursor:pointer}button.tic::after{content:"";position:absolute;inset:-11px}.pen .tic.auto{border-style:dashed}.pen.ok .tic{background:var(--ok);border-color:var(--ok);border-style:solid;color:var(--bg)}
+button.tic{cursor:pointer}button.tic::after{content:"";position:absolute;inset:-11px}.pen .tic.auto{border-style:dashed;color:var(--mut)}.pen.ok .tic{background:var(--ok);border-color:var(--ok);border-style:solid;color:var(--bg)}
 .pen .cu{flex:1;min-width:0;background:none;border:0;color:var(--tx);text-align:left;font:inherit;font-size:14px;padding:9px 0 9px 4px;overflow-wrap:anywhere}button.cu{cursor:pointer}.pen .pn{display:block;font-weight:600}.pen.ok .pn{color:var(--mut);font-weight:500}
 .pen .det2{display:block;font-size:12px;color:var(--mut)}.pen .det2.bad{color:var(--bad)}.pen .det2.warn{color:var(--warn)}.pen .chip{margin:0;flex:none}
 .panel{background:var(--card2);border-radius:14px;padding:4px 12px 12px;margin:2px 0 12px}.r2i{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.panel input,.panel select{height:46px}

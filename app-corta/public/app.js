@@ -33,7 +33,7 @@ const DB = {
 };
 
 /* ---------- Estado ---------- */
-const S = { k: '', datos: null, cola: [], conflictos: [], errores: [], ult: null, sync: false, vista: 'hoy', show: null, tab: 'resumen', volverA: 'hoy', modo: '', mes: '', dia: '', pen: '', lugEd: '', mio: false, ed: null, borradores: {}, buscar: '', formN: 0, artGasto: '', online: navigator.onLine };
+const S = { k: '', datos: null, cola: [], conflictos: [], errores: [], ult: null, sync: false, vista: 'hoy', show: null, tab: 'resumen', volverA: 'hoy', modo: '', mes: '', dia: '', pen: '', lugEd: '', contEd: '', mio: false, ed: null, borradores: {}, buscar: '', formN: 0, artGasto: '', online: navigator.onLine };
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/-/g, '');
 const $ = s => document.querySelector(s);
@@ -66,7 +66,7 @@ async function sincronizar() {
     let cola = await DB.cola();
     while (cola.length) {
       const lote = cola[0].foto ? [cola[0]] : [];
-      if (!lote.length) for (const o of cola) { if (o.foto || lote.length >= 10) break; lote.push(o); }
+      if (!lote.length) for (const o of cola) { if (o.foto || lote.length >= 10 || lote.filter(y => y.op.tipo === 'staff').length >= 4) break; /* cada cambio de staff abre una planilla: de a pocos para no pasarse de tiempo */ lote.push(o); }
       const r = await api({ op: 'sync', ops: lote.map(o => o.op) }, lote[0].foto ? 120000 : 60000);
       if (!r.ok) throw new Error(r.msg || r.error);
       let parar = false;
@@ -76,6 +76,7 @@ async function sincronizar() {
           await DB.sacar(o.uid);
           if (x.staff && S.datos) { const f = S.datos.fechas.find(z => z.id === o.op.show); if (f) f.staff = x.staff; }
           if (o.op.tipo === 'pendiente' && S.datos) aplicarPend(o.op);
+          if (o.op.tipo === 'contacto' && S.datos) S.datos.fechas.forEach(f => ponerContacto(f.contactos, f, o.op));
           if (x.lugar && S.datos && S.datos.lugares) S.datos.lugares[x.lugar.clave] = x.lugar.v;
           if (x.hoja && S.datos && S.datos.hdrs) (S.datos.hdrs[x.hoja.clave] = S.datos.hdrs[x.hoja.clave] || {})[x.hoja.parte] = x.hoja.v;
         } else if (x.estado === 'conflicto') {
@@ -83,6 +84,10 @@ async function sincronizar() {
           if (o.op.tipo === 'lugar') S.conflictos = S.conflictos.filter(c => !(c.op.tipo === 'lugar' && c.op.clave === o.op.clave));
           if (o.op.tipo === 'pendiente') { // varios cambios míos al mismo pendiente: se decide una sola vez
             const ya = S.conflictos.find(c => c.op.tipo === 'pendiente' && c.op.show === o.op.show && c.op.i === o.op.i);
+            if (ya) { o.op = Object.assign({}, o.op, { cambios: Object.assign({}, ya.op.cambios, o.op.cambios) }); S.conflictos = S.conflictos.filter(c => c !== ya); }
+          }
+          if (o.op.tipo === 'contacto') {
+            const ya = S.conflictos.find(c => c.op.tipo === 'contacto' && c.op.k === o.op.k);
             if (ya) { o.op = Object.assign({}, o.op, { cambios: Object.assign({}, ya.op.cambios, o.op.cambios) }); S.conflictos = S.conflictos.filter(c => c !== ya); }
           }
           S.conflictos.push({ uid: o.uid, op: o.op, desc: o.desc, msg: x.msg, actual: x.actual }); await DB.sacar(o.uid);
@@ -137,7 +142,7 @@ function instalada() { return window.matchMedia('(display-mode: standalone)').ma
  * suave = redibujo automático (sincronización): si alguien está escribiendo, no se le toca la pantalla. */
 let claveAntes = '';
 function pintar(m, h, suave) {
-  const clave = [S.vista, S.show, S.tab, S.artGasto, S.agregando, S.formN, S.ed ? S.ed.clave + S.ed.parte : '', S.pen, S.lugEd].join('|'), misma = clave === claveAntes, act = document.activeElement;
+  const clave = [S.vista, S.show, S.tab, S.artGasto, S.agregando, S.formN, S.ed ? S.ed.clave + S.ed.parte : '', S.pen, S.lugEd, S.contEd].join('|'), misma = clave === claveAntes, act = document.activeElement;
   if (suave && misma && act && m.contains(act) && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName)) return;
   const campos = misma ? [...m.querySelectorAll('input[id],select[id],textarea[id],#gPrev')] : [];
   const det = m.querySelector('.det'), y = misma && det ? det.scrollTop : 0;
@@ -286,7 +291,7 @@ function vistaHoy() {
     const n = diasA(x.f), c = n <= 7 ? 'bad' : n <= 14 ? 'warn' : '';
     h += '<div class="card"><div class="fila tap" data-show="' + esc(x.f.id) + '"><div style="flex:1;min-width:0"><div class="t1">' + esc(x.f.venue || 'A confirmar') + '</div><div class="t2">' + esc(x.f.artista) + ' · ' + esc(fechaCorta(x.f)) + '</div></div><span class="chip ' + c + '" style="margin:0">' + enDias(n) + '</span></div><div class="faltan">' +
       (x.sinResp ? '<span class="chip bad">Sin responsable</span>' : '') +
-      x.falta.sort((a, b) => (a.limite || '9999').localeCompare(b.limite || '9999')).map(r => '<button class="chip ' + nivel(r) + '" data-show="' + esc(x.f.id) + '" data-tab="' + (r.staff ? 'staff' : 'resumen') + '" data-pen="' + (r.staff ? '' : esc(r.r)) + '"' + (nivel(r) === 'bad' ? ' aria-label="' + esc(r.r) + ', vencido" title="Vencido"' : '') + '>' + esc(r.r) + '</button>').join('') + '</div></div>';
+      x.falta.sort((a, b) => (a.limite || '9999').localeCompare(b.limite || '9999')).map(r => '<button class="chip ' + nivel(r) + '" data-show="' + esc(x.f.id) + '" data-tab="' + (r.staff && !hayPend() ? 'staff' : 'resumen') + '" data-pen="' + esc(r.r) + '"' + (nivel(r) === 'bad' ? ' aria-label="' + esc(r.r) + ', vencido" title="Vencido"' : '') + '>' + esc(r.r) + '</button>').join('') + '</div></div>';
   });
   return h + '</div></div>';
 }
@@ -301,7 +306,7 @@ function vistaGiras() {
     const ps = fs.map(pctDe).filter(p => p !== null), p = ps.length ? Math.round(ps.reduce((a, b) => a + b, 0) / ps.length) : null;
     return '<div class="card"><div class="fila">' + avatar(g.artista, 42) + '<div style="flex:1;min-width:0"><div class="t1" style="font-size:17px">' + esc(g.nombre || id) + '</div><div class="t2">' + esc(g.artista) + ' · ' + fs.length + (fs.length === 1 ? ' show' : ' shows') + (p !== null ? ' · ' + p + '% listo' : '') + '</div></div></div>' +
       '<div class="matriz"><table><thead><tr><th>Requisito</th>' + fs.map(f => '<th><button data-show="' + esc(f.id) + '">' + esc(f.ciudad || f.venue || f.id) + '<small>' + esc(fechaCorta(f)) + '</small></button></th>').join('') + '</tr></thead><tbody>' +
-      cols.map(c => '<tr><th>' + esc(c) + '</th>' + fs.map(f => { const r = pendientes(f).find(x => x.r === c), v = !r ? '–' : r.v === 'N/A' ? 'N/A' : REQ_OK.indexOf(r.v) >= 0 ? '✓' : 'Falta'; return '<td class="' + (v === '✓' ? 'si' : v === 'Falta' ? 'no' : '') + '">' + v + '</td>'; }).join('') + '</tr>').join('') +
+      cols.map(c => '<tr><th>' + esc(c) + '</th>' + fs.map(f => { const r = pendientes(f).find(x => x.r === c), v = !r ? '–' : r.v === 'N/A' ? 'N/A' : REQ_OK.indexOf(r.v) >= 0 ? '✓' : 'Falta'; return '<td class="' + (v === '✓' ? 'si' : v === 'Falta' ? 'no' : '') + '">' + (r && hayPend() ? '<button data-show="' + esc(f.id) + '" data-pen="' + esc(c) + '" aria-label="' + esc(c + ' en ' + (f.ciudad || f.venue || f.id) + ': ' + (v === '✓' ? 'resuelto' : v === 'N/A' ? 'no aplica' : 'falta')) + '">' + v + '</button>' : v) + '</td>'; }).join('') + '</tr>').join('') +
       '</tbody></table></div>' + (g.hdr ? '<div class="links"><a href="' + esc(g.hdr) + '" target="_blank" rel="noopener">Hoja de ruta de la gira</a></div>' : '') + '</div>';
   }).join('');
 }
@@ -356,15 +361,37 @@ function vistaShow() {
   if (S.tab === 'staff') return h + tabStaff(f);
   if (S.tab === 'hoja') return S.ed ? editorHoja(f) : h + tabHoja(f);
   if (S.tab === 'contactos') return h + tabContactos(f);
-  h += cardPendientes(f) + cardLugar(f);
+  h += cardImportante(f) + cardPendientes(f) + cardLugar(f);
   h += '<h3>Datos</h3><div class="card">' +
     kv('Fecha', d ? DIAS[d.getDay()] + ' ' + d.toLocaleDateString('es-AR') : f.fechaTxt || 'A confirmar') + kv('Ciudad', f.ciudad) + kv('ID', f.id + (g ? ' · ' + f.gira + ' ' + (g.nombre || '') : '')) +
-    kv('Estado', f.estado) + kv('Formato', f.formato) + kv('Responsables', f.resp.join(' y ')) +
-    (f.arreglo !== undefined ? kv('Arreglo (solo Tano)', f.arreglo || f.tipo || '[A COMPLETAR]') : '') + (f.notas ? kv('Notas', f.notas) : '') + '</div>';
+    kv('Estado', f.estado) + kv('Formato', f.formato) + kv('Responsables', f.resp.join(' y ')) + '</div>';
   h += '<div class="links">' + (f.hdr ? '<a href="' + esc(f.hdr) + '" target="_blank">Hoja de ruta (Drive)</a>' : '') + (f.staffUrl ? '<a href="' + esc(f.staffUrl) + '" target="_blank">Planilla de staff</a>' : '') +
     (f.conta ? '<a href="' + esc(f.conta) + '" target="_blank">Liquidación</a>' : '') + '</div>';
 
   return h;
+}
+
+/** Un puesto con su gente: se usa en la pestaña Staff y en Pendientes. */
+function puestoHtml(f, p, lista) {
+      let h = '';
+      const gente = lista.filter(x => x.puesto === p && x.nombre), noVa = lista.some(x => x.puesto === p && x.conf === 'No va');
+      h += '<div class="puesto"><div class="tit"><span>' + esc(p) + (noVa && !gente.length ? ' <span class="chip">No va</span>' : '') + '</span>' + (S.agregando === p ? '' : '<button class="btn s" data-agregar="' + esc(p) + '">+ Agregar</button>') + '</div>';
+      gente.forEach(x => {
+        h += '<div class="persona"><span class="nom">' + esc(x.nombre) + (x.pend ? ' <span class="pend">⏳</span>' : '') + (x.tel ? '<br><a class="t2" href="tel:' + esc(x.tel) + '">' + esc(x.tel) + '</a>' : '') + (chipSeguro(x) ? '<br>' + chipSeguro(x) : '') + '</span>' +
+          (x.conf === 'Pendiente' && telWA(telDe(x)) ? '<a class="btn s" target="_blank" rel="noopener" href="https://wa.me/' + telWA(telDe(x)) + '?text=' + encodeURIComponent(convocatoria(f, x)) + '">Convocar</a>' : '') +
+          '<select class="' + (x.conf === 'Sí' ? 'ok' : x.conf === 'No' ? 'bad' : 'warn') + '" aria-label="Confirmación de ' + esc(x.nombre) + '" data-conf="' + esc(p) + '|' + esc(x.nombre) + '|' + esc(x.conf) + '">' + S.datos.conf.map(c => '<option' + (c === x.conf ? ' selected' : '') + '>' + c + '</option>').join('') + '</select>' +
+          '<button class="btn s peligro" aria-label="Sacar a ' + esc(x.nombre) + '" data-quitar="' + esc(p) + '|' + esc(x.nombre) + '|' + esc(x.conf) + '">✕</button></div>';
+        const nG = x.conf === 'No' || x.conf === 'No va' ? 0 : fechasPara(f, p, x.nombre, x.conf).length;
+        if (nG) h += '<button class="btn s gira" data-p="staffGira" data-x="' + esc(p) + '|' + esc(x.nombre) + '|' + esc(x.conf) + '">' + (x.conf === 'Sí' ? 'Confirmar' : 'Poner') + ' a ' + esc(x.nombre.split(' ')[0]) + ' en ' + (nG === 1 ? 'otra fecha' : 'otras ' + nG + ' fechas') + ' de la gira</button>';
+      });
+      if (!gente.length && !noVa) h += '<div class="t2" style="margin-top:6px">Sin asignar · <a href="#" data-nova="' + esc(p) + '" style="color:var(--mut)">este show no lleva</a>' + (fechasNoVa(f, p).length ? ' · <button class="enl" data-p="novaGira" data-x="' + esc(p) + '">la gira no lleva</button>' : '') + '</div>';
+      if (S.agregando === p) {
+        h += '<div style="margin-top:8px"><input list="dir" id="nuevoNom" placeholder="Nombre y apellido" autocomplete="off"><datalist id="dir">' + S.datos.staffDir.map(x => '<option value="' + esc(x.n) + '">' + esc(x.rol) + '</option>').join('') + '</datalist>' +
+          '<select id="nuevoConf" style="margin-top:8px">' + S.datos.conf.filter(c => c !== 'No va').map(c => '<option>' + c + '</option>').join('') + '</select>' + tildeGira('nuevoGira', otrasGira(f).filter(g => g.staffUrl).length, 'También en') +
+          '<div class="accesos"><button data-a="cancelar">Cancelar</button><button class="pri" data-guardar-staff="' + esc(p) + '">Guardar</button></div></div>';
+      }
+      h += '</div>';
+      return h;
 }
 
 function tabStaff(f) {
@@ -372,35 +399,12 @@ function tabStaff(f) {
   if (!f.staffUrl) h += '<div class="t2">Este show todavía no tiene planilla de staff.</div>';
   else {
     const lista = staffVista(f), puestos = S.datos.puestos.concat(lista.map(x => x.puesto).filter((p, i, a) => p && S.datos.puestos.indexOf(p) < 0 && a.indexOf(p) === i));
-    puestos.forEach(p => {
-      const gente = lista.filter(x => x.puesto === p && x.nombre), noVa = lista.some(x => x.puesto === p && x.conf === 'No va');
-      h += '<div class="puesto"><div class="tit"><span>' + esc(p) + (noVa && !gente.length ? ' <span class="chip">No va</span>' : '') + '</span><button class="btn s" data-agregar="' + esc(p) + '">+ Agregar</button></div>';
-      gente.forEach(x => {
-        h += '<div class="persona"><span class="nom">' + esc(x.nombre) + (x.pend ? ' <span class="pend">⏳</span>' : '') + (x.tel ? '<br><a class="t2" href="tel:' + esc(x.tel) + '">' + esc(x.tel) + '</a>' : '') + '</span>' +
-          (x.conf === 'Pendiente' && telWA(telDe(x)) ? '<a class="btn s" target="_blank" rel="noopener" href="https://wa.me/' + telWA(telDe(x)) + '?text=' + encodeURIComponent(convocatoria(f, x)) + '">Convocar</a>' : '') +
-          '<select class="' + (x.conf === 'Sí' ? 'ok' : x.conf === 'No' ? 'bad' : 'warn') + '" aria-label="Confirmación de ' + esc(x.nombre) + '" data-conf="' + esc(p) + '|' + esc(x.nombre) + '|' + esc(x.conf) + '">' + S.datos.conf.map(c => '<option' + (c === x.conf ? ' selected' : '') + '>' + c + '</option>').join('') + '</select>' +
-          '<button class="btn s peligro" aria-label="Sacar a ' + esc(x.nombre) + '" data-quitar="' + esc(p) + '|' + esc(x.nombre) + '|' + esc(x.conf) + '">✕</button></div>';
-      });
-      if (!gente.length && !noVa) h += '<div class="t2" style="margin-top:6px">Sin asignar · <a href="#" data-nova="' + esc(p) + '" style="color:var(--mut)">este show no lleva</a></div>';
-      if (S.agregando === p) {
-        h += '<div style="margin-top:8px"><input list="dir" id="nuevoNom" placeholder="Nombre y apellido" autocomplete="off"><datalist id="dir">' + S.datos.staffDir.map(x => '<option value="' + esc(x.n) + '">' + esc(x.rol) + '</option>').join('') + '</datalist>' +
-          '<select id="nuevoConf" style="margin-top:8px">' + S.datos.conf.filter(c => c !== 'No va').map(c => '<option>' + c + '</option>').join('') + '</select>' +
-          '<button class="btn p" data-guardar-staff="' + esc(p) + '">Guardar</button><button class="btn" data-a="cancelar">Cancelar</button></div>';
-      }
-      h += '</div>';
-    });
+    puestos.forEach(p => { h += puestoHtml(f, p, lista); });
+    if (resumenSeguro(f)) h = '<div class="card">' + resumenSeguro(f) + '</div>' + h;
   }
   h += '</div>';
 
   return h;
-}
-
-function tabContactos(f) {
-  return '<div class="card">' + (f.contactos.length ? f.contactos.map(c => {
-    const tel = String(c.tel || '').replace(/[^\d+]/g, ''), wa = telWA(c.tel);
-    return '<div class="req"><div><b>' + esc(c.nombre || '[A COMPLETAR]') + '</b>' + (c.empresa ? ' · ' + esc(c.empresa) : '') + '<div class="det">' + esc(c.rol || '') + (c.mail ? ' · ' + esc(c.mail) : '') + '</div></div><div>' +
-      (tel ? '<a class="btn s" href="tel:' + esc(tel) + '">Llamar</a><a class="btn s" href="https://wa.me/' + esc(wa) + '" target="_blank">WA</a>' : '') + '</div></div>';
-  }).join('') : '<div class="t2">Sin contactos cargados.</div>') + '</div>';
 }
 
 /** Resumen para mandar por WhatsApp. No lleva arreglo, liquidación ni teléfonos. */
@@ -519,12 +523,13 @@ document.addEventListener('click', async e => {
     if (!confirm('¿Renovar el link de ' + n + '? El actual deja de funcionar' + (yo ? ' (en este celu se actualiza solo; en tus otros dispositivos vas a tener que pegar el nuevo)' : '') + '.')) return;
     S.equipo = null; render(); cargarEquipo(n); return;
   }
-  if (t.dataset.v || t.dataset.show || t.dataset.tab) { S.pen = t.dataset.pen || ''; S.lugEd = ''; }
+  if (t.dataset.v || t.dataset.show || t.dataset.tab) { S.pen = t.dataset.pen || ''; S.lugEd = S.contEd = ''; }
   if (t.id === 'estado') { sincronizar(); return; }
   if (t.dataset.v) { S.vista = t.dataset.v; S.agregando = ''; S.tab = 'resumen'; render(); window.scrollTo(0, 0); return; }
   if (t.dataset.show) {
     if (S.vista !== 'show') S.volverA = S.vista === 'hoy' ? 'hoy' : 'fechas';
     S.show = t.dataset.show; S.agregando = ''; S.tab = t.dataset.tab || 'resumen';
+    if (S.pen) abrirPen(S.datos.fechas.find(x => x.id === S.show), S.pen);
     if (t.dataset.parteHoja) S.hojaSel = { show: S.show, parte: t.dataset.parteHoja };
     if (ancho()) { S.vista = 'fechas'; render(); const det = document.querySelector('.det'); if (det) det.scrollTop = 0; if (S.pen) verPanel(); }
     else { if (S.vista !== 'show') history.pushState({ show: 1 }, ''); S.vista = 'show'; render(); window.scrollTo(0, 0); if (S.pen) verPanel(); }
@@ -535,9 +540,10 @@ document.addEventListener('click', async e => {
   if (t.dataset.agregar) { S.agregando = t.dataset.agregar; render(); const i = $('#nuevoNom'); if (i) i.focus(); return; }
   if (t.dataset.nova) { e.preventDefault(); if (confirm('¿Este show no lleva ' + t.dataset.nova + '?')) await opStaff(f, 'agregar', t.dataset.nova, '', 'No va'); return; }
   if (t.dataset.guardarStaff) {
-    const nom = ($('#nuevoNom').value || '').trim(), conf = $('#nuevoConf').value; if (!nom) { toast('Poné el nombre.'); return; }
+    const nom = ($('#nuevoNom').value || '').trim(), conf = $('#nuevoConf').value, gira = $('#nuevoGira') && $('#nuevoGira').checked; if (!nom) { toast('Poné el nombre.'); return; }
     S.agregando = '';
     await opStaff(f, 'agregar', t.dataset.guardarStaff, nom, conf);
+    if (gira && conf !== 'No') await staffGira(f, t.dataset.guardarStaff, nom, conf);
     if (!S.datos.staffDir.some(x => x.n.toLowerCase() === nom.toLowerCase())) toast(nom + ' no está en la Base de staff: cargá sus datos desde la compu o con el formulario de alta para el seguro.');
     return;
   }
@@ -549,6 +555,9 @@ document.addEventListener('click', async e => {
     const c = S.conflictos.find(x => x.uid === t.dataset.cMio); if (!c) return;
     S.conflictos = S.conflictos.filter(x => x !== c); await DB.set('conflictos', S.conflictos);
     if (c.op.tipo === 'pendiente') { await encolar(Object.assign({}, c.op, { uid: uid(), base: c.actual }), c.desc); return; }
+    if (c.op.tipo === 'contacto') { // si lo borraron, se vuelve a crear entero
+      await encolar(Object.assign({}, c.op, { uid: uid() }, c.actual ? { base: c.actual } : { nuevo: true, cambios: Object.assign({}, c.op.base, c.op.cambios), base: {} }), c.desc); return;
+    }
     if (c.op.tipo === 'hoja' || c.op.tipo === 'lugar') { await encolar(Object.assign({}, c.op, { uid: uid(), base: c.actual ? c.actual.rev : '' }), c.desc); return; }
     const op = Object.assign({}, c.op, { uid: uid(), base: c.actual ? Object.assign({}, c.op.base, { conf: c.actual.conf }) : c.op.base });
     if (!c.actual) { // la persona ya no estaba en el puesto
@@ -601,7 +610,7 @@ document.addEventListener('click', async e => {
 
 document.addEventListener('input', e => { if (e.target.id === 'buscar') { S.buscar = e.target.value; render(); } });
 // botón Atrás del celular: vuelve del show a la lista en vez de cerrar la app
-window.addEventListener('popstate', () => { if (S.vista === 'show') { guardarBorrador(); S.ed = null; S.vista = S.volverA; S.agregando = ''; S.pen = ''; S.lugEd = ''; render(); window.scrollTo(0, 0); } });
+window.addEventListener('popstate', () => { if (S.vista === 'show') { guardarBorrador(); S.ed = null; S.vista = S.volverA; S.agregando = ''; S.pen = ''; S.lugEd = S.contEd = ''; render(); window.scrollTo(0, 0); } });
 
 document.addEventListener('change', async e => {
   const t = e.target;

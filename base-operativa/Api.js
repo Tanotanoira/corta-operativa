@@ -113,7 +113,8 @@ function staffApp_(fid) {
     const out = [];
     v.forEach((r, k) => {
       const p = puestoDe_(r[0]) || r[0].trim(); if (!p && !r[1].trim()) return;
-      out.push({ fila: STF.fila0 + k, puesto: p, nombre: r[1].trim(), tel: r[4].trim(), conf: r[5].trim() || 'Pendiente', seguro: r[6].trim(), nota: r[7].trim() });
+      out.push({ fila: STF.fila0 + k, puesto: p, nombre: r[1].trim(), tel: r[4].trim(), conf: r[5].trim() || 'Pendiente', seguro: r[6].trim(), nota: r[7].trim(),
+        sinDatos: !!r[1].trim() && (!r[2].trim() || !r[3].trim()) }); // falta DNI o nacimiento para el seguro: los datos en sí no salen de la planilla
     });
     return out;
   });
@@ -152,7 +153,8 @@ function datosApp_(yo) {
       artista: g('Artista'), venue: g('Evento / Venue'), ciudad: g('Ciudad'), formato: g('Formato'), estado: g('Estado'),
       resp: [g('Responsable'), g('2° responsable')].filter(Boolean), falta: g('Falta'), pct: g('% listo'), notas: g('Notas'),
       reqs: reqs, hdr: hdr, hdrId: hdrId || '', staffUrl: d.urls[i]['Staff y seguro'] || '',
-      contactos: (cont[id] || []).concat(gid ? (cont[gid] || []) : []).map(c => ({ rol: c.Rol, nombre: c.Nombre, empresa: c.Empresa, tel: c['Teléfono'], mail: c.Mail, notas: c.Notas })),
+      contactos: (cont[id] || []).concat(gid ? (cont[gid] || []) : []).map(c => ({ id: c.ID, k: c[CONT.clave] || '', rol: c.Rol, nombre: c.Nombre, empresa: c.Empresa, tel: c['Teléfono'], mail: c.Mail, notas: c.Notas })),
+      clave: g('Contacto clave'),
       staff: []
     };
     o.tipo = esGira ? 'Gira' : g('Tipo');
@@ -160,7 +162,7 @@ function datosApp_(yo) {
     o.equipo = o.resp.concat(rmDe_(o.artista), tano).filter((x, k, a) => x && a.findIndex(y => y.toLowerCase() === x.toLowerCase()) === k); // quiénes pueden quedar a cargo de un pendiente
     // categoría para la app: eventos de la productora aparte de los artistas de management
     o.cat = ['Producción', 'Booking'].indexOf(o.tipo) >= 0 ? 'Corta Producciones' : (g('Artista') || 'Sin artista');
-    if (yo.esTano) { o.arreglo = g('Arreglo') || ''; o.conta = d.urls[i]['Contabilidad'] || ''; }
+    if (yo.esTano) { o.arreglo = g('Arreglo') || ''; o.pago = g(PAGO.col); o.conta = d.urls[i]['Contabilidad'] || ''; }
     const sf = fidDe_(o.staffUrl);
     if (sf) { try { o.staff = staffApp_(sf); } catch (e) { console.error('staff ' + id + ': ' + e); } }
     if (hdrId && !hojas[hdrId]) hojas[hdrId] = hojaRutaApp_(hdrId);
@@ -178,7 +180,7 @@ function datosApp_(yo) {
     gastos.push({ art: x.art, rm: x.rm, opciones: opcionesGastos_(ss, x.art), lista: listaGastosApp_(ss, x) });
   });
   return { yo: { nombre: yo.nombre, esTano: !!yo.esTano }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrsApp_(ss, fechas, giras), pendCfg: pendCfg_(yo), pend: pendApp_(ss, yo, fechas), lugares: lugaresApp_(ss, fechas), staffDir: staffDir, gastos: gastos,
-    puestos: STF.puestos, conf: STF.conf, ts: new Date().toISOString() };
+    puestos: STF.puestos, conf: STF.conf, roles: CONT.roles, ts: new Date().toISOString() };
 }
 
 function listaGastosApp_(ss, x) {
@@ -209,7 +211,7 @@ function syncApp_(yo, ops) {
   try {
     const h = histApp_(), n = h.getLastRow() - 1, hechos = {};
     if (n > 0) h.getRange(2, 3, n, 1).getDisplayValues().forEach(r => { if (r[0]) hechos[r[0]] = true; });
-    const out = [], tocados = [];
+    const out = [], tocados = [], contactos = [];
     ops.slice(0, 25).forEach(op => {
       if (!op || !op.uid) return;
       if (hechos[op.uid]) { out.push({ uid: op.uid, estado: 'ok', repetido: true }); return; }
@@ -221,15 +223,18 @@ function syncApp_(yo, ops) {
         else if (op.tipo === 'hoja') r = opHoja_(yo, op);
         else if (op.tipo === 'pendiente') r = opPendiente_(yo, op);
         else if (op.tipo === 'lugar') r = opLugar_(yo, op);
+        else if (op.tipo === 'contacto') r = opContacto_(yo, op);
         else r = { estado: 'error', msg: 'Tipo de cambio desconocido' };
       } catch (e) { console.error(e); r = { estado: 'error', msg: String((e && e.message) || e) }; }
       r.uid = op.uid;
       if (r.tocado) tocados.push(r.tocado);
-      delete r.tocado;
+      if (r.contacto) contactos.push(r.contacto);
+      delete r.tocado; delete r.contacto;
       if (r.estado === 'ok') { h.appendRow([new Date(), yo.nombre, op.uid, op.tipo, r.resumen || '', r.antes || '']); hechos[op.uid] = true; }
       out.push(r);
     });
     if (tocados.length) { try { SpreadsheetApp.flush(); reflejarPend_(base_(), tocados); } catch (e) { console.error('pendientes: ' + e); } }
+    if (contactos.length) { try { sincronizarContactos_(true, contactos); } catch (e) { console.error('contactos: ' + e); } } // contacto clave, planillas personales y hojas de ruta
     return out;
   } finally { lock.releaseLock(); }
 }

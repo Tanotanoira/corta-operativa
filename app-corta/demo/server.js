@@ -9,7 +9,8 @@ const PUESTOS = ['Productor de campo', 'Sonidista', 'Monitorista', 'Luces', 'Sta
 const REQ = ['Rider', 'Backline', 'Logos', 'Sonidista', 'Monitorista', 'Luces', 'Stage', 'Fotógrafo', 'Seguros', 'Invitados'];
 const dir = [['Juana Prueba', 'Sonidista', '11 5555-0101'], ['Beto Ejemplo', 'Monitorista', '11 5555-0102'], ['Caro Demo', 'Luces', '11 5555-0103'], ['Dani Ficticio', 'Stage', '11 5555-0104'], ['Eli Muestra', 'Fotógrafo', '11 5555-0105'], ['Fran Inventado', 'Productor de campo', '11 5555-0106']];
 const tel = n => (dir.find(x => x[0] === n) || [])[2] || '';
-const st = o => PUESTOS.map(p => { const x = o[p]; return x === 'No va' ? { puesto: p, nombre: '', conf: 'No va', tel: '' } : { puesto: p, nombre: x ? x[0] : '', conf: x ? x[1] : 'Pendiente', tel: x ? tel(x[0]) : '' }; });
+const seg = n => ({ seguro: n === 'Juana Prueba' ? 'Póliza OK' : n === 'Caro Demo' ? 'Pedido' : 'Pendiente', sinDatos: !!n && (n === 'Beto Ejemplo' || !tel(n)) });
+const st = o => PUESTOS.map(p => { const x = o[p]; return x === 'No va' ? { puesto: p, nombre: '', conf: 'No va', tel: '' } : { puesto: p, nombre: x ? x[0] : '', conf: x ? x[1] : 'Pendiente', tel: x ? tel(x[0]) : '', ...seg(x && x[0]) }; });
 const HOJA = 'HOJA DE RUTA (ejemplo)\n\nCitación equipo: 13:00\nArmado: 14:00\nPrueba de sonido: 17:30\nPuertas: 20:00\nShow: 21:30\nDesarme: 23:30\n\nHotel: Hotel Ejemplo, Av. Siempreviva 123\nIngreso de carga por calle lateral.';
 let n = 100;
 function show(en, artista, venue, ciudad, o) {
@@ -22,18 +23,18 @@ function show(en, artista, venue, ciudad, o) {
   return { id: 'S' + (++n), gira: o.gira || '', fecha: en === null ? '' : dia(en), fechaTxt: '', artista, venue, ciudad, formato: o.formato || 'Banda completa', estado: o.estado || 'Confirmado',
     resp: o.resp || ['Persona Demo'], falta: faltan.map(r => r.r).join(', '), pct: Math.round(100 * (REQ.length - faltan.length) / REQ.length) + '%', notas: o.notas || '', reqs,
     hdr: 'https://example.com/hoja', hdrId: 'h1', staffUrl: 'https://example.com/staff', staff,
-    contactos: [{ rol: 'Producción local', nombre: 'Gabi Contacto', empresa: venue, tel: '+54 9 11 5555-0199', mail: 'gabi@example.com' }, { rol: 'Técnica sala', nombre: 'Hugo Sala', empresa: '', tel: '11 5555-0198', mail: '' }],
+    clave: o.clave || '', pago: 'Pendiente',
     tipo: o.gira ? 'Gira' : 'Management', cat: o.cat || artista, arreglo: 'Ejemplo', conta: '' };
 }
 const F = 'Fran Inventado', J = 'Juana Prueba', B = 'Beto Ejemplo', C = 'Caro Demo', D = 'Dani Ficticio', E = 'Eli Muestra';
 const fechas = [
-  show(1, 'Los Ejemplos', 'Teatro Demo', 'CABA', { staff: { 'Productor de campo': [F, 'Sí'], Sonidista: [J, 'Sí'], Monitorista: [B, 'Pendiente'], Luces: [C, 'Sí'], Stage: [D, 'Sí'], 'Fotógrafo': 'No va' }, falta: ['Invitados'] }),
+  show(1, 'Los Ejemplos', 'Teatro Demo', 'CABA', { staff: { 'Productor de campo': [F, 'Sí'], Sonidista: [J, 'Sí'], Monitorista: [B, 'Pendiente'], Luces: [C, 'Sí'], Stage: [D, 'Sí'], 'Fotógrafo': 'No va' }, falta: ['Invitados'], notas: 'Carga por el portón lateral hasta las 15.\nLa sala presta el backline de batería.' }),
   show(6, 'Luna Ficticia', 'Club Muestra', 'La Plata', { staff: { Sonidista: [J, 'Pendiente'], Luces: [C, 'Sí'] }, falta: ['Seguros', 'Backline'], resp: [] }),
   show(6, 'Fiesta Inventada', 'Galpón Prueba', 'CABA', { cat: 'Corta Producciones', staff: { 'Productor de campo': [F, 'Sí'], Sonidista: [J, 'Sí'], Monitorista: 'No va', Luces: [C, 'No'], Stage: [D, 'Sí'], 'Fotógrafo': [E, 'Sí'] } }),
   show(19, 'Los Ejemplos', 'Anfiteatro Uno', 'Rosario', { gira: 'G1', staff: { Sonidista: [J, 'Sí'], Monitorista: [B, 'Sí'], Luces: [C, 'Sí'], Stage: [D, 'Sí'], 'Fotógrafo': 'No va' }, falta: ['Seguros'] }),
   show(20, 'Los Ejemplos', 'Sala Dos', 'Córdoba', { gira: 'G1', staff: { Sonidista: [J, 'Sí'], Monitorista: [B, 'Pendiente'] }, falta: ['Seguros', 'Rider'] }),
   show(22, 'Los Ejemplos', 'Patio Tres', 'Mendoza', { gira: 'G1', staff: { Sonidista: [J, 'Pendiente'] }, falta: ['Seguros', 'Rider', 'Logos'], estado: 'A confirmar' }),
-  show(50, 'Luna Ficticia', 'Festival Cuatro', 'Mar del Plata', { falta: ['Rider', 'Backline', 'Logos', 'Seguros', 'Invitados'], estado: 'A confirmar' }),
+  show(50, 'Luna Ficticia', 'Festival Cuatro', 'Mar del Plata', { falta: ['Rider', 'Backline', 'Logos', 'Seguros', 'Invitados'], estado: 'A confirmar', clave: 'Ines Ejemplo (Festival Cuatro) · ines@example.com', notas: 'Cargado por Persona Demo.' }),
   show(null, 'Luna Ficticia', '', 'Salta', { falta: REQ, estado: 'A confirmar' })
 ];
 const datos = { yo: { nombre: 'Persona Demo', esTano: true }, fechas, giras: { G1: { gid: 'G1', nombre: 'Gira de Ejemplo', artista: 'Los Ejemplos', fechas: '', hdr: '' } }, hojas: { h1: HOJA },
@@ -42,19 +43,24 @@ const datos = { yo: { nombre: 'Persona Demo', esTano: true }, fechas, giras: { G
 /* HojaRuta.js de verdad, con una planilla en memoria. Con k=otra… entra otra persona; con k=ajena… una sin shows asignados. */
 const nuevaHoja = () => { const filas = []; return { getLastRow: () => filas.length, getMaxRows: () => 1000, setFrozenRows() {}, hideSheet() {}, getRange: (f, c, n) => { const r = { setValues: v => { v.forEach((x, i) => { filas[f - 1 + i] = x; }); return r; }, getValues: () => filas.slice(f - 1, f - 1 + n), setNumberFormat: () => r, setFontWeight: () => r, setBackground: () => r, setFontColor: () => r }; return r; } }; };
 const hojas = {}, ssFalsa = { getSheetByName: n => hojas[n] || null, insertSheet: n => hojas[n] = nuevaHoja() };
-const LARGO = { Logos: 'Logos / gráfica', Seguros: 'Seguros AP' }, ENC = ['ID', 'Evento / Venue', 'Ciudad', 'Artista', 'Última modificación'].concat(REQ.flatMap(r => [LARGO[r] || r, 'Detalle ' + r]));
+const LARGO = { Logos: 'Logos / gráfica', Seguros: 'Seguros AP' }, ENC = ['ID', 'Gira', 'Contacto clave', 'Evento / Venue', 'Ciudad', 'Artista', 'Última modificación'].concat(REQ.flatMap(r => [LARGO[r] || r, 'Detalle ' + r]));
 /** El show de la demo leído y escrito como si fuera una fila de la Base. */
 const filaFalsa = f => ({ getRange: (fila, c) => {
   const nm = ENC[c - 1], q = f.reqs.find(r => (LARGO[r.r] || r.r) === nm), det = f.reqs.find(r => 'Detalle ' + r.r === nm);
-  const r = { getDisplayValue: () => q ? q.v : det ? det.d : { ID: f.id, 'Evento / Venue': f.venue, Ciudad: f.ciudad, Artista: f.artista }[nm] || '', getDisplayValues: () => [ENC.map(() => '')], setNumberFormat: () => r, setValue: v => { if (q) q.v = v; else if (det) det.d = v; } };
+  const r = { getDisplayValue: () => q ? q.v : det ? det.d : { ID: f.id, Gira: f.gira, 'Contacto clave': f.clave, 'Evento / Venue': f.venue, Ciudad: f.ciudad, Artista: f.artista }[nm] || '', getDisplayValues: () => [ENC.map(() => '')], setNumberFormat: () => r, setValue: v => { if (q) q.v = v; else if (det) det.d = v; } };
   return r;
 } });
-const HR = require('vm').createContext({ console, GIRA: { hoja: 'Giras', hojaTerm: 'x', req: ['Comidas', 'Pasajes'] }, REQUISITOS: REQ.map(r => LARGO[r] || r), ETIQ_REQ: { 'Logos / gráfica': 'Logos', 'Seguros AP': 'Seguros' }, STF: { req: { Sonidista: 'Sonidista', Monitorista: 'Monitorista', Luces: 'Luces', Stage: 'Stage', 'Fotógrafo': 'Fotógrafo' } }, nombreDetalle_: r => 'Detalle ' + ({ 'Logos / gráfica': 'Logos', 'Seguros AP': 'Seguros' }[r] || r), tanoP_: () => ({ nombre: 'Persona Demo' }), asignados_: () => ['persona demo', 'otra persona'], base_: () => ssFalsa, SpreadsheetApp: { flush() {} },
+const HR = require('vm').createContext({ console, CFG: { filaEncabezados: 1 }, numId_: id => +String(id).replace(/\D/g, ''), encab_: sh => sh.enc, GIRA: { colGira: 'Gira', hoja: 'Giras', hojaTerm: 'x', req: ['Comidas', 'Pasajes'] }, REQUISITOS: REQ.map(r => LARGO[r] || r), ETIQ_REQ: { 'Logos / gráfica': 'Logos', 'Seguros AP': 'Seguros' }, STF: { req: { Sonidista: 'Sonidista', Monitorista: 'Monitorista', Luces: 'Luces', Stage: 'Stage', 'Fotógrafo': 'Fotógrafo' } }, nombreDetalle_: r => 'Detalle ' + ({ 'Logos / gráfica': 'Logos', 'Seguros AP': 'Seguros' }[r] || r), tanoP_: () => ({ nombre: 'Persona Demo' }), asignados_: () => ['persona demo', 'otra persona'], base_: () => ssFalsa, SpreadsheetApp: { flush() {} },
   showApp_: (ss, id, yo) => { const f = fechas.find(x => x.id === id); return f ? { puede: !yo.ajena, enc: ENC, fila: 1, sh: filaFalsa(f) } : null; },
   datosHoja_: (ss, h) => h === 'Giras' ? { vals: fechas.filter(f => f.gira), urls: [] } : null, giraFila_: (d, i) => d.vals[i].gira, asignados_: () => ['persona demo', 'otra persona'], idFila_: (d, i) => d.vals[i].id });
-['HojaRuta.js', 'Pendientes.js', 'Lugares.js'].forEach(a => require('vm').runInContext(fs.readFileSync(path.join(__dirname, '..', '..', 'base-operativa', a), 'utf8'), HR));
+['HojaRuta.js', 'Pendientes.js', 'Lugares.js', 'Contactos.js'].forEach(a => require('vm').runInContext(fs.readFileSync(path.join(__dirname, '..', '..', 'base-operativa', a), 'utf8'), HR));
 fechas.forEach(f => { f.lug = HR.claveLugar_(f.venue, f.ciudad); f.equipo = [...new Set(f.resp.concat('Persona Demo', 'Otra Persona'))]; });
-const OPS = { hoja: 'opHoja_', pendiente: 'opPendiente_', lugar: 'opLugar_' };
+const OPS = { hoja: 'opHoja_', pendiente: 'opPendiente_', lugar: 'opLugar_', contacto: 'opContacto_' };
+/* Pestaña Contactos en memoria, leída y escrita por Contactos.js de verdad. */
+const CENC = ['ID', 'Show', 'Rol', 'Nombre', 'Empresa', 'Teléfono', 'Mail', 'Notas', 'Clave'], cg = [CENC];
+hojas.Contactos = { enc: CENC, getLastRow: () => cg.length, getMaxRows: () => 1000, getRange: (a, c, n = 1, m = 1) => { const z = { getDisplayValues: () => Array.from({ length: n }, (_, i) => Array.from({ length: m }, (_, j) => String((cg[a - 1 + i] || [])[c - 1 + j] || ''))), getFormula: () => '', copyTo() {}, setNumberFormat: () => z, setValue: v => { (cg[a - 1] = cg[a - 1] || [])[c - 1] = v; return z; } }; return z; } };
+fechas.forEach((f, i) => { if (f.clave || !f.venue) return; cg.push([f.id, '', 'Venue / Programación', 'Gabi Contacto', f.venue, '+54 9 11 5555-0199', 'gabi@example.com', 'Atiende después de las 14.', 'Cdemo' + i + 'a'], [f.id, '', 'Técnica', 'Hugo Sala', '', '[A COMPLETAR]', '', '', 'Cdemo' + i + 'b']); });
+const contactosDe = f => { const m = HR.porId_(HR.datosContactos_(ssFalsa)); return (m[f.id] || []).concat(m[f.gira] || []).map(c => ({ id: c.ID, k: c.Clave, rol: c.Rol, nombre: c.Nombre, empresa: c.Empresa, tel: c['Teléfono'], mail: c.Mail, notas: c.Notas })); };
 const quien = k => /^otra/.test(k) ? { nombre: 'Otra Persona' } : /^ajena/.test(k) ? { nombre: 'Persona Ajena', ajena: true } : { nombre: 'Persona Demo', esTano: true };
 const fl = (h, q, dur, dir) => ({ h, q, dur: dur || '', dir: dir || '' });
 const semilla = (clave, parte, d) => HR.opHoja_(quien(''), { uid: 'semilla' + clave + parte, clave, parte, base: '', datos: d });
@@ -69,11 +75,11 @@ HR.opLugar_(demoYo, { uid: 'lugar1', show: 'S105', clave: 'salados|cordoba', bas
 [['S101', 'Invitados', 'Otra Persona'], ['S102', 'Backline', 'Persona Demo']].forEach(x => HR.opPendiente_(demoYo, { uid: 'p' + x[0], show: x[0], i: x[1], base: {}, cambios: { resp: x[2] } }));
 const uidsHechos = {};
 function sync(op, yo) {
-  if (OPS[op.tipo]) { if (uidsHechos[op.uid]) return { uid: op.uid, estado: 'ok', repetido: true }; const r = HR[OPS[op.tipo]](yo, op); delete r.tocado; if (r.estado === 'ok') uidsHechos[op.uid] = 1; return Object.assign(r, { uid: op.uid }); }
+  if (OPS[op.tipo]) { if (uidsHechos[op.uid]) return { uid: op.uid, estado: 'ok', repetido: true }; const r = HR[OPS[op.tipo]](yo, op); delete r.tocado; delete r.contacto; if (r.estado === 'ok') uidsHechos[op.uid] = 1; return Object.assign(r, { uid: op.uid }); }
   if (op.tipo === 'gasto') { datos.gastos[0].lista.unshift({ show: op.show, concepto: op.concepto, monto: '$ ' + op.monto, pagado: op.pagado, fecha: op.fecha, foto: '' }); return { uid: op.uid, estado: 'ok' }; }
   const f = fechas.find(x => x.id === op.show), nom = op.accion === 'agregar' ? op.nombre : op.base.nombre, base = f.staff.find(x => x.puesto === op.puesto && x.nombre === nom);
-  if (op.accion === 'agregar' && !base) { const v = f.staff.find(x => x.puesto === op.puesto && !x.nombre), y = { puesto: op.puesto, nombre: op.nombre, conf: op.conf, tel: tel(op.nombre) }; if (v) Object.assign(v, y); else f.staff.push(y); }
-  else if (op.accion === 'quitar') Object.assign(base, { nombre: '', conf: 'Pendiente', tel: '' });
+  if (op.accion === 'agregar' && !base) { const v = f.staff.find(x => x.puesto === op.puesto && !x.nombre), y = { puesto: op.puesto, nombre: op.nombre, conf: op.conf, tel: tel(op.nombre), ...seg(op.nombre) }; if (v) Object.assign(v, y); else f.staff.push(y); }
+  else if (op.accion === 'quitar') Object.assign(base, { nombre: '', conf: 'Pendiente', tel: '', ...seg('') });
   else base.conf = op.conf;
   return { uid: op.uid, estado: 'ok', staff: f.staff };
 }
@@ -82,7 +88,7 @@ http.createServer((q, r) => {
   if (u === '/api-demo') {
     let b = ''; q.on('data', c => b += c).on('end', () => {
       const p = JSON.parse(b), yo = quien(p.k);
-      const x = p.op === 'datos' ? { ok: true, datos: Object.assign({}, datos, { yo: { nombre: yo.nombre, esTano: !!yo.esTano }, hdrs: HR.hdrsApp_(ssFalsa, fechas, datos.giras), pendCfg: HR.pendCfg_(yo), pend: HR.pendApp_(ssFalsa, yo, fechas), lugares: HR.lugaresApp_(ssFalsa, fechas) }) } : p.op === 'sync' ? { ok: true, res: p.ops.map(o => sync(o, yo)) } : { ok: true, equipo: [{ nombre: 'Persona Demo', mail: '', tel: '', link: 'https://example.com/#k=demo' }] };
+      const x = p.op === 'datos' ? { ok: true, datos: Object.assign({}, datos, { fechas: fechas.map(f => { const o = Object.assign({}, f, { contactos: contactosDe(f) }); if (!yo.esTano) { delete o.arreglo; delete o.pago; delete o.conta; } return o; }), roles: require('vm').runInContext('CONT.roles', HR), yo: { nombre: yo.nombre, esTano: !!yo.esTano }, hdrs: HR.hdrsApp_(ssFalsa, fechas, datos.giras), pendCfg: HR.pendCfg_(yo), pend: HR.pendApp_(ssFalsa, yo, fechas), lugares: HR.lugaresApp_(ssFalsa, fechas) }) } : p.op === 'sync' ? { ok: true, res: p.ops.map(o => sync(o, yo)) } : { ok: true, equipo: [{ nombre: 'Persona Demo', mail: '', tel: '', link: 'https://example.com/#k=demo' }] };
       setTimeout(() => { r.setHeader('Content-Type', 'application/json'); r.end(JSON.stringify(x)); }, 300);
     }); return;
   }

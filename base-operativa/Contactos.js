@@ -264,6 +264,46 @@ function alEditarContactosPersonal_(e) {
   } finally { lock.releaseLock(); }
 }
 
+/* ---------- Desde la app ---------- */
+
+const CONT_APP = { rol: 'Rol', nombre: 'Nombre', empresa: 'Empresa', tel: 'Teléfono', mail: 'Mail', notas: 'Notas' };
+
+/** op: {show, k (Clave; la crea la app si es nuevo), nuevo, para (ID del show o de la gira), base: {…}, cambios: {los campos que se tocaron}} */
+function opContacto_(yo, op) {
+  const ss = base_(), id = String(op.show || ''), k = String(op.k || ''), s = showApp_(ss, id, yo);
+  if (!s) return { estado: 'error', msg: 'No encuentro el show ' + id };
+  if (!s.puede) return { estado: 'error', msg: 'No tenés asignado ' + id };
+  if (!/^C[0-9a-z]{6,20}$/i.test(k)) return { estado: 'error', msg: 'Contacto desconocido' };
+  const dc = datosContactos_(ss), col = nm => dc.enc.indexOf(nm) + 1;
+  if (!dc || !col(CONT.clave)) return { estado: 'error', msg: 'Falta la pestaña Contactos en la Base' };
+  const o = dc.filas.find(x => x[CONT.clave] === k), cG = s.enc.indexOf(GIRA.colGira) + 1, gid = cG ? s.sh.getRange(s.fila, cG).getDisplayValue().trim() : '';
+  const para = o ? o.ID : String(op.para || id);
+  if (para !== id) {
+    if (!gid || para !== gid) return { estado: 'error', msg: 'Ese contacto no es de ' + id };
+    if (!yo.esTano && idsPersona_([datosHoja_(ss, GIRA.hoja)], yo).indexOf(gid) < 0) return { estado: 'error', msg: 'Ese contacto es de toda la gira ' + gid + ' y no la tenés asignada' };
+  }
+  if (!o && !op.nuevo) return { estado: 'conflicto', msg: 'Mientras tanto alguien borró este contacto.', actual: null };
+  const lim = x => { const t = String(x == null ? '' : x).trim().slice(0, 500); return vacio_(t) ? '' : t; }, c = op.cambios || {}, b = op.base || {}, act = {}, campos = [];
+  Object.keys(CONT_APP).forEach(f => { act[f] = o ? lim(o[CONT_APP[f]]) : ''; if (f in c && lim(c[f]) !== act[f]) campos.push(f); });
+  const choca = o ? campos.filter(f => lim(b[f]) !== act[f]) : [];
+  if (choca.length) return { estado: 'conflicto', msg: 'Mientras tanto cambió ' + choca.map(f => CONT_APP[f].toLowerCase() + ' (ahora: ' + (act[f] || 'vacío') + ')').join(' y ') + '.', actual: act };
+  if (campos.indexOf('rol') >= 0 && lim(c.rol) && CONT.roles.indexOf(lim(c.rol)) < 0) return { estado: 'error', msg: 'Rol desconocido' };
+  const queda = f => f in c ? lim(c[f]) : act[f];
+  if (!queda('nombre') && !queda('empresa')) return { estado: 'error', msg: 'Falta el nombre o la empresa' };
+  let fila = o && o.fila, antes = campos.map(f => act[f]).filter(Boolean).join(' · ');
+  if (!o) {
+    // si el show tenía un "Contacto clave" escrito a mano, ahora se arma solo: queda en el historial
+    const cC = s.enc.indexOf('Contacto clave') + 1; if (cC) antes = s.sh.getRange(s.fila, cC).getDisplayValue().trim();
+    const f0 = CFG.filaEncabezados + 1; fila = dc.filas.length ? Math.max.apply(null, dc.filas.map(x => x.fila)) + 1 : f0;
+    if (fila > dc.sh.getMaxRows()) dc.sh.insertRowsAfter(dc.sh.getMaxRows(), 50);
+    const cS = col('Show'); if (cS && fila !== f0 && !dc.sh.getRange(fila, cS).getFormula()) dc.sh.getRange(f0, cS).copyTo(dc.sh.getRange(fila, cS));
+    dc.sh.getRange(fila, col('ID')).setValue(para); dc.sh.getRange(fila, col(CONT.clave)).setValue(k);
+  }
+  campos.forEach(f => { const z = dc.sh.getRange(fila, col(CONT_APP[f])); if (f !== 'rol') z.setNumberFormat('@'); z.setValue(textoCelda_(lim(c[f]))); });
+  SpreadsheetApp.flush();
+  return { estado: 'ok', resumen: para + ' · contacto ' + (o ? '' : 'nuevo ') + (queda('nombre') || queda('empresa')) + ': ' + (campos.map(f => lim(c[f]) || CONT_APP[f].toLowerCase() + ' vacío').join(' · ') || 'sin cambios'), antes: antes, contacto: campos.length || !o ? para : '' };
+}
+
 /** Correr una vez desde el editor: columna Clave en la Base, "Mis contactos" en cada planilla y primera sincronización. */
 function configurarContactos() {
   const ss = base_(), sh = ss.getSheetByName(CONT.hoja);

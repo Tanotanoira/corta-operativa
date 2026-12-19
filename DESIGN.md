@@ -51,9 +51,13 @@ Colores semánticos **solo** con su significado. Avatares de artistas: colores p
 - **Próxima fecha**: tarjeta destacada con la cuenta regresiva ("En 17 días"), solo en celular.
 - **Filtros**: chips horizontales con avatar por categoría (artistas de management + "Corta Producciones").
 - **Detalle del show**: cabecera con avatar grande · datos clave en filas clave/valor · links · Staff por puesto (varias personas, selector de confirmación, ✕) · Requisitos con chip semántico · Contactos (Llamar / WA) · Hoja de ruta en texto (se lee sin señal).
-- **Pendientes** (`gestion.js`): tarjeta por grupo (Técnica, Comunicación y logística, Administrativo) · círculo para marcar con un toque (punteado = sale solo de la planilla de staff) · panel con estado, fecha límite, responsable y nota. Rojo solo si venció.
+- **Pendientes** (`gestion.js`): tarjeta por grupo (Técnica, Comunicación y logística, Administrativo) · círculo para marcar con un toque (punteado con + = staff: abre el puesto para elegir persona, confirmar o "no lleva") · panel con estado, fecha límite, responsable y nota. Rojo solo si venció.
 - **Calendario** (`gestion.js`): mes con un punto por show del color del artista (hueco = a confirmar), raya gris = viaje, borde rojo = choque; siempre con leyenda.
 - **Ficha de lugar** (`gestion.js`): dirección, acceso, contacto técnico y notas; reutiliza `ficha()` de `hoja.js`.
+- **Lo importante** (`gestion.js`): primera tarjeta del Resumen con notas, contacto clave y, solo para Tano, arreglo y pago.
+- **Contacto** (`contactoHtml`): nombre, rol, notas y Llamar / WhatsApp / Mail; se edita en el lugar. Sin teléfono ofrece cargarlo.
+- **Tilde de gira** (`.tilde`): copia lo que se guarda a las otras fechas de la gira; nunca pisa lo que otra persona ya cargó en staff.
+- **Seguro por persona** (`chipSeguro`): Asegurado · Seguro pedido · Seguro sin pedir · Faltan datos. Nunca muestra DNI ni nacimiento.
 - **Banners**: avisos que requieren acción (instalar en iPhone, conflictos). No para decorar.
 
 ## Prohibido (estética genérica de IA y errores comunes)
