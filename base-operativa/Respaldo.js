@@ -1,11 +1,16 @@
-/** Respaldo de todo lo cargado, en dos lugares independientes de Claude y de la app:
- *  1. Google Drive: todos los días a la madrugada, una copia completa de la Base (con fórmulas, formatos y pestañas ocultas)
- *     en la carpeta "Respaldos de la Base" (solo Tano). Se guardan las últimas 90 copias; las más viejas van a la papelera.
- *  2. GitHub (repo privado aparte, corta-respaldos): cada 6 horas, GitHub Actions pide "respaldo" a la API con su propia clave
- *     y guarda cada pestaña en CSV, el staff de cada show y el texto de cada hoja de ruta. El historial del repo guarda cada versión.
- *  Se activa una vez desde el menú Corta → "Respaldo: activar" (solo Tano). Cómo recuperar: RESPALDO.md.
+/** Respaldo de todo lo cargado, en lugares independientes de Claude y de la app:
+ *  1. Google Drive: copia completa de la Base (fórmulas, formatos, pestañas ocultas) en "Respaldos de la Base" (solo Tano):
+ *     - una por día (la pide el respaldo de GitHub), y
+ *     - ANTES de que la versión nueva del script toque algo: la primera vez que corre un código publicado nuevo (CODIGO_VERSION),
+ *       copia la Base tal como estaba. Así cada publicación tiene su copia para volver atrás.
+ *     Se guardan las últimas 90 copias; las más viejas van a la papelera.
+ *  2. GitHub (repo privado corta-respaldos): cada 6 horas su workflow pide "respaldo" a la API y guarda cada pestaña en CSV,
+ *     el staff de cada show y el texto de cada hoja de ruta. Cada respaldo es un commit.
+ *  La clave del pedido vive en corta-respaldos (quien la lee ya ve los datos); acá solo está su huella SHA-256.
+ *  Cómo recuperar: RESPALDO.md.
  */
-const RESP = { carpeta: 'Respaldos de la Base', guardar: 90, hora: 4, clave: 'respaldoToken' };
+const RESP = { carpeta: 'Respaldos de la Base', guardar: 90, hora: 4, clave: 'respaldoToken', diaria: 20 * 3600 * 1000,
+  huella: 'ea001c889c614c7892b121cb21dbb3dead6ed98ac233e799d997f938d1a2ba0c' };
 
 /** Menú (solo Tano, una vez): disparador diario de la copia en Drive y la clave para GitHub. */
 function activarRespaldo() {
@@ -31,19 +36,34 @@ function respaldoDiario() {
   try { respaldoDrive_(); } catch (e) { console.error('respaldo drive: ' + e); MailApp.sendEmail(OWNER, '[Corta] Falló la copia diaria de la Base', String(e)); }
 }
 
-/** Copia completa de la Base en Drive. Devuelve el link. */
-function respaldoDrive_() {
+/** Copia completa de la Base en Drive. Devuelve el link. motivo: 'diario', 'antes de <versión>', etc. */
+function respaldoDrive_(motivo) {
   const base = DriveApp.getFileById(BASE_ID), raiz = base.getParents().next();
   const it = raiz.getFoldersByName(RESP.carpeta), c = it.hasNext() ? it.next() : raiz.createFolder(RESP.carpeta);
   // solo Tano: la carpeta no hereda el acceso del equipo
   try { c.getEditors().forEach(u => { if (!esOwner_(u.getEmail())) c.removeEditor(u); }); } catch (e) {}
-  const nombre = 'Base Operativa · respaldo ' + Utilities.formatDate(new Date(), APP.tz, 'yyyy-MM-dd HH.mm');
+  const nombre = 'Base Operativa · respaldo ' + Utilities.formatDate(new Date(), APP.tz, 'yyyy-MM-dd HH.mm') + (motivo ? ' · ' + motivo : '');
   const copia = base.makeCopy(nombre, c);
   // las más viejas a la papelera (quedan 30 días más ahí)
   const xs = []; const fs = c.getFiles(); while (fs.hasNext()) { const f = fs.next(); if (f.getName().indexOf('Base Operativa · respaldo ') === 0) xs.push(f); }
   xs.sort((a, b) => b.getDateCreated() - a.getDateCreated()).slice(RESP.guardar).forEach(f => { try { f.setTrashed(true); } catch (e) {} });
   return copia.getUrl();
 }
+
+/** Primera vez que corre un código publicado nuevo: copia la Base antes de que ese código escriba nada. */
+function respaldoSiNuevaVersion_() {
+  if (typeof CODIGO_VERSION === 'undefined' || CODIGO_VERSION === 'dev') return;
+  const pr = propsP_(); if (pr.getProperty('respaldoVersion') === CODIGO_VERSION) return;
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(60000)) return;
+  try {
+    if (pr.getProperty('respaldoVersion') === CODIGO_VERSION) return;
+    pr.setProperty('respaldoVersion', CODIGO_VERSION); // antes de copiar: si la copia falla, no se reintenta en cada pedido
+    respaldoDrive_('antes de ' + CODIGO_VERSION);
+  } catch (e) { console.error('respaldo de versión: ' + e); } finally { lock.releaseLock(); }
+}
+
+/** Huella SHA-256 en hexadecimal. */
+function huella_(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join(''); }
 
 /** Comparación de claves sin cortar en el primer carácter distinto. */
 function mismaClave_(a, b) {
@@ -55,7 +75,9 @@ function mismaClave_(a, b) {
 
 /** op "respaldo" (GitHub Actions): todas las pestañas + staff de cada show + texto de las hojas de ruta. */
 function respaldoApp_(token) {
-  if (!mismaClave_(token, propsP_().getProperty(RESP.clave))) return null;
+  if (!token || !(mismaClave_(huella_(token), RESP.huella) || mismaClave_(token, propsP_().getProperty(RESP.clave)))) return null;
+  const pr = propsP_(), ult = Number(pr.getProperty('respaldoDriveUlt') || 0);
+  if (Date.now() - ult > RESP.diaria) { try { respaldoDrive_('diario'); pr.setProperty('respaldoDriveUlt', String(Date.now())); } catch (e) { console.error('copia diaria: ' + e); } }
   const ss = base_(), hojas = {}, links = {};
   ss.getSheets().forEach(sh => {
     const n = sh.getLastRow(), m = sh.getLastColumn(); if (!n || !m) { hojas[sh.getName()] = []; return; }

@@ -1,42 +1,38 @@
-# Respaldo de la Base Operativa
+# Respaldo y vuelta atrás
 
-Todo lo que se carga (en la app o a mano en Sheets) vive en la **Base Operativa** de Google Sheets. Para que nada se pierda ni dependa de Claude, de la app o de una sola cuenta, hay **tres capas**:
+Todo lo que se carga (en la app o a mano en Sheets) vive en la **Base Operativa** de Google Sheets. Para que nada se pierda ni dependa de Claude, de la app o de una sola cuenta, hay cuatro capas. **Funcionan solas: no hay nada que activar.**
 
-| Capa | Qué guarda | Cada cuánto | Dónde | Quién lo ve |
+| Capa | Qué guarda | Cuándo | Dónde | Quién lo ve |
 |---|---|---|---|---|
 | Historial de versiones de Google | Cada cambio de cada celda | Siempre | Sheets → Archivo → Historial de versiones | Quien tenga acceso a la Base |
-| Copia diaria en Drive | La Base entera (fórmulas, formatos, pestañas ocultas). Se guardan 90 copias | Todos los días a las 4 | Carpeta **"Respaldos de la Base"**, junto a la Base | Solo Tano |
-| Respaldo en GitHub | Cada pestaña en CSV + links, el staff de cada show y el texto de cada hoja de ruta. Cada respaldo es un commit (historial completo) | Cada 6 horas | Repo privado **Tanotanoira/corta-respaldos** | Quien tenga acceso a ese repo |
+| Copia antes de cada publicación | La Base entera, **tal como estaba antes** de que el código nuevo escriba algo | La primera vez que corre cada versión publicada | Carpeta **"Respaldos de la Base"** (junto a la Base). Nombre: `… · antes de <versión>` | Solo Tano |
+| Copia diaria | La Base entera (fórmulas, formatos, pestañas ocultas). Se guardan 90 copias | Una vez por día | La misma carpeta. Nombre: `… · diario` | Solo Tano |
+| Repo privado en GitHub | Cada pestaña en CSV + links, el staff de cada show y el texto de cada hoja de ruta. Cada respaldo es un commit | Cada 6 horas | **Tanotanoira/corta-respaldos** (privado) | Quien tenga acceso a ese repo |
 
 Además, la app nunca borra: eliminar una fecha o gira la pasa a la pestaña **"Eliminados"** con todos sus datos y links, y borrar un posteo lo deja como **Cancelado**. Cada cambio hecho desde la app queda en **"Historial app"**.
 
-## Activarlo (una sola vez)
+## Volver atrás
 
-1. **Tano**, en la Base: menú **Corta → Respaldo: activar**. Eso:
-   - deja programada la copia diaria en Drive y hace la primera,
-   - muestra una **clave** (RESPALDO_TOKEN). No la compartas por chat.
-2. **Crear el repo privado** `corta-respaldos` en la cuenta de Tano: GitHub → New repository → nombre `corta-respaldos` → **Private** → tildá "Add a README" → Create.
-3. **Clave para que GitHub escriba en ese repo** (deploy key). Desde una terminal con `gh` instalado y con sesión en GitHub (el agente de Tano lo puede hacer):
-   ```bash
-   ssh-keygen -t ed25519 -N "" -C respaldo-corta -f /tmp/respaldo_corta
-   gh repo deploy-key add /tmp/respaldo_corta.pub -R Tanotanoira/corta-respaldos -t "Respaldo desde corta-operativa" -w
-   gh secret set RESPALDO_DEPLOY_KEY -R Tanotanoira/corta-operativa < /tmp/respaldo_corta
-   rm /tmp/respaldo_corta /tmp/respaldo_corta.pub
-   ```
-   Sin terminal: en **corta-respaldos** → Settings → Deploy keys → Add deploy key (pegá la clave **pública**, tildá **Allow write access**), y en **corta-operativa** → Settings → Secrets and variables → Actions → New repository secret `RESPALDO_DEPLOY_KEY` con la clave **privada**.
-4. En **corta-operativa** → Settings → Secrets and variables → Actions → New repository secret: nombre `RESPALDO_TOKEN`, valor la clave del paso 1.
-5. Probarlo: **Actions → Respaldo → Run workflow**. En un minuto tiene que aparecer un commit en corta-respaldos. Si falla, el error dice por qué (clave mal cargada, Google caído…). Si algo vino incompleto, **no pisa** el respaldo anterior.
+**El código (app y script de la Base).** Cada publicación queda etiquetada `v-AAAA-MM-DD-HHMM` (pestaña *Tags* del repo).
+- Para volver a una versión anterior: GitHub → corta-operativa → **Actions → Publicar → Run workflow** → en *version* poné la etiqueta → Run. Publica esa versión de la app y del script.
+- O pedíselo a un agente: "volvé a la versión v-…". También puede revertir el commit en `main`, que publica solo.
 
-## Recuperar
+**Los datos.**
+- Un dato puntual: Historial de versiones de la Base, o "Historial app" (quién, cuándo y el valor anterior).
+- Una fecha o gira eliminada desde la app: pestaña "Eliminados" → "Fila completa" tiene todo y los links a sus archivos (siguen en Drive).
+- Todo como estaba antes de una publicación: en "Respaldos de la Base", abrí la copia `antes de <versión>` y copiá lo que haga falta. Para reemplazar la Base entera hay que cambiar `BASE_ID` en el script: pedíselo a un agente con este archivo a mano.
+- Sin Google: en corta-respaldos, `hojas/*.csv` se abren con Excel o Sheets; cada archivo tiene su **History**.
 
-- **Un dato puntual que alguien cambió o borró a mano**: en la Base, Archivo → Historial de versiones, o la pestaña "Historial app" (dice quién, cuándo y el valor anterior).
-- **Una fecha o gira eliminada desde la app**: pestaña "Eliminados" → la columna "Fila completa" tiene todos sus datos y los links a sus archivos (siguen en Drive).
-- **La Base entera dañada**: abrí la última copia buena en Drive ("Respaldos de la Base") → Archivo → Hacer una copia. Para que la app y el script la usen, hay que cambiar el ID de la Base en el script (`BASE_ID` en Personas.js); mejor pedírselo a un agente con este archivo a mano.
-- **Sin Google** (o para leer desde cualquier lado): en corta-respaldos, `hojas/*.csv` se abren con Excel o Sheets. Para ver cómo estaba algo en otra fecha, abrí el archivo y tocá **History**.
+## Cómo funciona por dentro
+
+- `base-operativa/Version.js`: GitHub Actions escribe ahí el commit publicado. `Respaldo.js` (`respaldoSiNuevaVersion_`), al primer pedido con una versión nueva, copia la Base antes de seguir.
+- `corta-respaldos/.github/workflows/respaldo.yml`: cada 6 horas pide `respaldo` a la API y guarda los archivos. Si la respuesta viene incompleta o con error, **no pisa** el respaldo anterior. Ese pedido también dispara la copia diaria en Drive.
+- La clave del pedido está en `corta-respaldos/.respaldo/clave` (quien puede leer ese repo ya ve todos los datos). En el código de la Base solo está su huella SHA-256 (`RESP.huella`). Para cambiarla: nueva clave en ese archivo y su huella en `Respaldo.js`.
+- El menú Corta de la Base tiene "Respaldo: hacer una copia ahora". En una copia de respaldo, el menú queda apagado para no tocar la Base real.
 
 ## Qué no entra (todavía)
 
-- Las **liquidaciones** y las **planillas de gastos** de cada road manager son archivos aparte en Drive: tienen su propio historial de versiones, pero no van en la copia diaria ni en GitHub. Se pueden sumar si hace falta.
+- Las **liquidaciones** y las **planillas de gastos** de cada road manager son archivos aparte en Drive: tienen su historial de versiones, pero no van en estas copias.
 - Las **imágenes** de posteos y fotos de tickets quedan en sus carpetas de Drive (en GitHub va el link).
 
-Datos sensibles: corta-respaldos tiene DNI y nacimiento del staff (pestaña "Base de staff") y montos. Tiene que seguir **privado** y con la menor cantidad de gente posible.
+Datos sensibles: corta-respaldos tiene DNI y nacimiento del staff y montos. Tiene que seguir **privado** y con la menor cantidad de gente posible.
