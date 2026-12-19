@@ -136,12 +136,19 @@ const FILA = q => ({ h: '', fin: '', q: q || '', dur: '', dir: '' });
 const diaVacio = () => ({ fecha: '', titulo: '', ciudad: '', dir: '', acceso: '', encHora: '', encLugar: '', traslados: '', notas: '', hotel: { nombre: '', dir: '', tel: '', notas: '' }, bloques: [{ titulo: 'Viaje y hotel', filas: [FILA()] }] });
 /** Día nuevo con los renglones que siempre van; después se completan o se sacan. */
 function diaDeShow(f) {
-  return Object.assign(diaVacio(), { fecha: f.fecha || '', titulo: f.venue || 'A confirmar', ciudad: f.ciudad || '', bloques: [
+  const l = (lugarVista(f) || {}).d || {};
+  return Object.assign(diaVacio(), { fecha: f.fecha || '', titulo: f.venue || 'A confirmar', ciudad: f.ciudad || '', dir: l.dir || '', acceso: l.acceso || '', bloques: [
     { titulo: 'Viaje y hotel', filas: ['Salida', 'Llegada', 'Check-in'].map(q => FILA(q)) },
     { titulo: f.venue || 'Show', filas: ['Llegada al venue y armado', 'Prueba de sonido', 'Puertas', 'Show ' + f.artista, 'Desarme y salida'].map(q => FILA(q)) }] });
 }
 const RAPIDOS = ['Salida', 'Llegada', 'Check-in', 'Comida', 'Prueba de sonido', 'Puertas', 'Show', 'Desarme'];
 const generalVacio = () => ({ lista: false, viajan: '', notas: '', checklist: [], contactos: [] });
+
+/** Ficha del lugar de este día, si tiene algo que a la hoja le falta. */
+function faltaFicha(e) {
+  const l = lugarVista(S.datos.fechas.find(x => x.id === e.parte)), d = l && l.d;
+  return d && ((d.dir && !e.d.dir) || (d.acceso && !e.d.acceso)) ? d : null;
+}
 
 async function guardarBorrador() {
   if (!S.ed || !S.ed.tocado) return;
@@ -175,7 +182,7 @@ function editorHoja(f) {
     const ho = d.hotel = d.hotel || { nombre: '', dir: '', tel: '', notas: '' }; // las hojas cargadas antes no lo tienen
     const tit = (k, t) => '<div class="edt"><div class="ic">' + ico(k) + '</div>' + t + '</div>';
     h += '<div class="card">' + tit('lugar', 'Día y lugar') + '<label>Fecha</label>' + inp('fecha', d.fecha, 'Fecha', 'type="date"') + '<label>Título</label>' + inp('titulo', d.titulo, 'Venue, o “Vuelta a Buenos Aires”') + '<label>Ciudad o tramo</label>' + inp('ciudad', d.ciudad, 'Rosario, o Córdoba → Retiro') +
-      '<label>Dirección del lugar</label>' + inp('dir', d.dir || '', 'Para el mapa') + '<label>Acceso y carga</label>' + inp('acceso', d.acceso || '', 'Entrada técnica, estacionamiento…') + '</div>' +
+      '<label>Dirección del lugar</label>' + inp('dir', d.dir || '', 'Para el mapa') + '<label>Acceso y carga</label>' + inp('acceso', d.acceso || '', 'Entrada técnica, estacionamiento…') + (faltaFicha(e) ? '<button class="btn s" data-h="ficha" style="margin-top:10px">Completar con la ficha del lugar</button>' : '') + '</div>' +
       '<div class="card">' + tit('viaje', 'Encuentro y traslados') + '<label>Punto de encuentro</label><div class="r2">' + inp('encHora', d.encHora, 'Hora', 'data-hora') + inp('encLugar', d.encLugar, 'Lugar y dirección') + '</div><label>Traslados</label>' + inp('traslados', d.traslados, 'Quién los coordina') + '</div>';
     d.bloques.forEach((b, i) => {
       const l = 'bloques.' + i + '.filas';
@@ -266,6 +273,7 @@ document.addEventListener('click', async ev => {
     await tirarBorrador(e.clave, e.parte); render(); window.scrollTo(0, 0);
     toast(navigator.onLine ? 'Hoja guardada. Subiendo…' : 'Guardada en el teléfono. Se sube cuando haya señal.'); return;
   }
+  if (a === 'ficha') { const d = faltaFicha(e); if (d) { e.d.dir = e.d.dir || d.dir; e.d.acceso = e.d.acceso || d.acceso; e.tocado = true; } render(); guardarBorrador(); return; }
   const n = t.dataset.l, l = enRuta(e.d, n), i = +t.dataset.i;
   if (a === 'sacar' && n === 'bloques' && l[i].filas.some(r => r.h || r.q) && !confirm('¿Sacar el bloque con todos sus horarios?')) return;
   if (a === 'rapido') l.push(FILA(t.dataset.q === 'Show' ? 'Show ' + f.artista : t.dataset.q));

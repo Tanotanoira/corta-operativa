@@ -51,6 +51,9 @@ Colores semánticos **solo** con su significado. Avatares de artistas: colores p
 - **Próxima fecha**: tarjeta destacada con la cuenta regresiva ("En 17 días"), solo en celular.
 - **Filtros**: chips horizontales con avatar por categoría (artistas de management + "Corta Producciones").
 - **Detalle del show**: cabecera con avatar grande · datos clave en filas clave/valor · links · Staff por puesto (varias personas, selector de confirmación, ✕) · Requisitos con chip semántico · Contactos (Llamar / WA) · Hoja de ruta en texto (se lee sin señal).
+- **Pendientes** (`gestion.js`): tarjeta por grupo (Técnica, Comunicación y logística, Administrativo) · círculo para marcar con un toque (punteado = sale solo de la planilla de staff) · panel con estado, fecha límite, responsable y nota. Rojo solo si venció.
+- **Calendario** (`gestion.js`): mes con un punto por show del color del artista (hueco = a confirmar), raya gris = viaje, borde rojo = choque; siempre con leyenda.
+- **Ficha de lugar** (`gestion.js`): dirección, acceso, contacto técnico y notas; reutiliza `ficha()` de `hoja.js`.
 - **Banners**: avisos que requieren acción (instalar en iPhone, conflictos). No para decorar.
 
 ## Prohibido (estética genérica de IA y errores comunes)

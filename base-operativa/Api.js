@@ -130,7 +130,7 @@ function datosApp_(yo) {
   const hoy = soloDia_(new Date()), desde = new Date(hoy.getTime() - APP.diasAtras * 86400000);
   const dS = datosBase_(), dG = datosHoja_(ss, GIRA.hoja);
   const dc = datosContactos_(ss), cont = porId_(dc);
-  const fechas = [], giras = {}, hojas = {};
+  const fechas = [], giras = {}, hojas = {}, tano = yo.esTano ? yo.nombre : tanoP_(ss).nombre;
   const tomar = (d, i, esGira) => {
     const g = nm => { const c = d.enc.indexOf(nm); return c < 0 ? '' : String(d.disp[i][c] || '').trim(); };
     const v = nm => { const c = d.enc.indexOf(nm); return c < 0 ? '' : d.vals[i][c]; };
@@ -156,6 +156,8 @@ function datosApp_(yo) {
       staff: []
     };
     o.tipo = esGira ? 'Gira' : g('Tipo');
+    o.lug = claveLugar_(o.venue, o.ciudad);
+    o.equipo = o.resp.concat(rmDe_(o.artista), tano).filter((x, k, a) => x && a.findIndex(y => y.toLowerCase() === x.toLowerCase()) === k); // quiénes pueden quedar a cargo de un pendiente
     // categoría para la app: eventos de la productora aparte de los artistas de management
     o.cat = ['Producción', 'Booking'].indexOf(o.tipo) >= 0 ? 'Corta Producciones' : (g('Artista') || 'Sin artista');
     if (yo.esTano) { o.arreglo = g('Arreglo') || ''; o.conta = d.urls[i]['Contabilidad'] || ''; }
@@ -175,7 +177,7 @@ function datosApp_(yo) {
     const x = rms[k]; if (!yo.esTano && x.rm.toLowerCase() !== nom) return;
     gastos.push({ art: x.art, rm: x.rm, opciones: opcionesGastos_(ss, x.art), lista: listaGastosApp_(ss, x) });
   });
-  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrsApp_(ss, fechas, giras), staffDir: staffDir, gastos: gastos,
+  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrsApp_(ss, fechas, giras), pendCfg: pendCfg_(yo), pend: pendApp_(ss, yo, fechas), lugares: lugaresApp_(ss, fechas), staffDir: staffDir, gastos: gastos,
     puestos: STF.puestos, conf: STF.conf, ts: new Date().toISOString() };
 }
 
@@ -207,7 +209,7 @@ function syncApp_(yo, ops) {
   try {
     const h = histApp_(), n = h.getLastRow() - 1, hechos = {};
     if (n > 0) h.getRange(2, 3, n, 1).getDisplayValues().forEach(r => { if (r[0]) hechos[r[0]] = true; });
-    const out = [];
+    const out = [], tocados = [];
     ops.slice(0, 25).forEach(op => {
       if (!op || !op.uid) return;
       if (hechos[op.uid]) { out.push({ uid: op.uid, estado: 'ok', repetido: true }); return; }
@@ -217,12 +219,17 @@ function syncApp_(yo, ops) {
         else if (op.tipo === 'staff') r = opStaff_(yo, op);
         else if (op.tipo === 'persona') r = opPersona_(yo, op);
         else if (op.tipo === 'hoja') r = opHoja_(yo, op);
+        else if (op.tipo === 'pendiente') r = opPendiente_(yo, op);
+        else if (op.tipo === 'lugar') r = opLugar_(yo, op);
         else r = { estado: 'error', msg: 'Tipo de cambio desconocido' };
       } catch (e) { console.error(e); r = { estado: 'error', msg: String((e && e.message) || e) }; }
       r.uid = op.uid;
+      if (r.tocado) tocados.push(r.tocado);
+      delete r.tocado;
       if (r.estado === 'ok') { h.appendRow([new Date(), yo.nombre, op.uid, op.tipo, r.resumen || '', r.antes || '']); hechos[op.uid] = true; }
       out.push(r);
     });
+    if (tocados.length) { try { SpreadsheetApp.flush(); reflejarPend_(base_(), tocados); } catch (e) { console.error('pendientes: ' + e); } }
     return out;
   } finally { lock.releaseLock(); }
 }

@@ -33,7 +33,7 @@ const DB = {
 };
 
 /* ---------- Estado ---------- */
-const S = { k: '', datos: null, cola: [], conflictos: [], errores: [], ult: null, sync: false, vista: 'hoy', show: null, tab: 'resumen', volverA: 'hoy', porGira: false, ed: null, borradores: {}, buscar: '', formN: 0, artGasto: '', online: navigator.onLine };
+const S = { k: '', datos: null, cola: [], conflictos: [], errores: [], ult: null, sync: false, vista: 'hoy', show: null, tab: 'resumen', volverA: 'hoy', modo: '', mes: '', dia: '', pen: '', lugEd: '', mio: false, ed: null, borradores: {}, buscar: '', formN: 0, artGasto: '', online: navigator.onLine };
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/-/g, '');
 const $ = s => document.querySelector(s);
@@ -75,9 +75,16 @@ async function sincronizar() {
         if (x.estado === 'ok') {
           await DB.sacar(o.uid);
           if (x.staff && S.datos) { const f = S.datos.fechas.find(z => z.id === o.op.show); if (f) f.staff = x.staff; }
+          if (o.op.tipo === 'pendiente' && S.datos) aplicarPend(o.op);
+          if (x.lugar && S.datos && S.datos.lugares) S.datos.lugares[x.lugar.clave] = x.lugar.v;
           if (x.hoja && S.datos && S.datos.hdrs) (S.datos.hdrs[x.hoja.clave] = S.datos.hdrs[x.hoja.clave] || {})[x.hoja.parte] = x.hoja.v;
         } else if (x.estado === 'conflicto') {
           if (o.op.tipo === 'hoja') S.conflictos = S.conflictos.filter(c => !(c.op.tipo === 'hoja' && c.op.clave === o.op.clave && c.op.parte === o.op.parte)); // queda lo más nuevo mío
+          if (o.op.tipo === 'lugar') S.conflictos = S.conflictos.filter(c => !(c.op.tipo === 'lugar' && c.op.clave === o.op.clave));
+          if (o.op.tipo === 'pendiente') { // varios cambios míos al mismo pendiente: se decide una sola vez
+            const ya = S.conflictos.find(c => c.op.tipo === 'pendiente' && c.op.show === o.op.show && c.op.i === o.op.i);
+            if (ya) { o.op = Object.assign({}, o.op, { cambios: Object.assign({}, ya.op.cambios, o.op.cambios) }); S.conflictos = S.conflictos.filter(c => c !== ya); }
+          }
           S.conflictos.push({ uid: o.uid, op: o.op, desc: o.desc, msg: x.msg, actual: x.actual }); await DB.sacar(o.uid);
         } else if (x.estado === 'error') {
           S.errores.push({ uid: o.uid, op: o.op, desc: o.desc, msg: x.msg, foto: o.foto }); await DB.sacar(o.uid);
@@ -130,7 +137,7 @@ function instalada() { return window.matchMedia('(display-mode: standalone)').ma
  * suave = redibujo automático (sincronización): si alguien está escribiendo, no se le toca la pantalla. */
 let claveAntes = '';
 function pintar(m, h, suave) {
-  const clave = [S.vista, S.show, S.tab, S.artGasto, S.agregando, S.formN, S.ed ? S.ed.clave + S.ed.parte : ''].join('|'), misma = clave === claveAntes, act = document.activeElement;
+  const clave = [S.vista, S.show, S.tab, S.artGasto, S.agregando, S.formN, S.ed ? S.ed.clave + S.ed.parte : '', S.pen, S.lugEd].join('|'), misma = clave === claveAntes, act = document.activeElement;
   if (suave && misma && act && m.contains(act) && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName)) return;
   const campos = misma ? [...m.querySelectorAll('input[id],select[id],textarea[id],#gPrev')] : [];
   const det = m.querySelector('.det'), y = misma && det ? det.scrollTop : 0;
@@ -197,28 +204,31 @@ const ICO = {
   gente: svg('<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14c2.3.2 4 1.6 4.5 4.5"/>')
 };
 const PALETA = ['#7c5cff', '#2bb3a3', '#e0475b', '#3b82f6', '#0ea5a4', '#a855f7', '#10b981', '#ec4899']; // sin naranjas: el naranja es Corta
+function colorCat(cat) { if (cat === 'Corta Producciones') return '#FF5A1F'; let n = 0; for (const c of String(cat)) n = (n * 31 + c.charCodeAt(0)) >>> 0; return PALETA[n % PALETA.length]; }
 function avatar(cat, tam) {
   tam = tam || 40;
   const st = 'width:' + tam + 'px;height:' + tam + 'px;font-size:' + Math.round(tam * 0.38) + 'px;';
   if (cat === 'Corta Producciones') return '<div class="av" style="' + st + 'background:#FF5A1F;border-radius:' + Math.round(tam * 0.3) + 'px">C</div>';
   const foto = S.datos && S.datos.fotos && S.datos.fotos[cat];
-  let n = 0; for (const c of String(cat)) n = (n * 31 + c.charCodeAt(0)) >>> 0;
   const ini = String(cat).split(/\s+/).filter(w => w.length > 2 || /^[A-Z]/.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase() || String(cat).slice(0, 2).toUpperCase();
-  return '<div class="av" style="' + st + 'background:' + (foto ? 'url(' + esc(foto) + ')' : PALETA[n % PALETA.length]) + '">' + (foto ? '' : esc(ini)) + '</div>';
+  return '<div class="av" style="' + st + 'background:' + (foto ? 'url(' + esc(foto) + ')' : colorCat(cat)) + '">' + (foto ? '' : esc(ini)) + '</div>';
 }
 const ancho = () => window.matchMedia('(min-width: 900px)').matches;
 function diasA(f) { const d = fechaDe(f.fecha); if (!d) return null; const h = fechaDe(hoyISO()); return Math.round((d - h) / 86400000); }
 function proximo() { return S.datos.fechas.find(f => { const n = diasA(f); return n !== null && n >= 0; }); }
-function pctDe(f) { const n = parseFloat(String(f.pct).replace('%', '').replace(',', '.')); return isNaN(n) ? null : (n <= 1 ? n * 100 : n); }
+function pctDe(f) {
+  if (hayPend() && f.reqs.length) { // misma cuenta que la Base, con lo que todavía no se subió
+    const q = pendientes(f).filter(x => !x.extra), na = q.filter(x => x.v === 'N/A').length;
+    return na === q.length ? 100 : 100 * q.filter(x => x.ok && x.v !== 'N/A').length / (q.length - na);
+  }
+  const n = parseFloat(String(f.pct).replace('%', '').replace(',', '.')); return isNaN(n) ? null : (n <= 1 ? n * 100 : n);
+}
 
 /* ---------- Hoy: lo próximo y lo que falta resolver ---------- */
-const REQ_OK = ['Sí', 'Resuelto', 'N/A'];
-const DIAS_RESOLVER = 30;
-const faltantes = f => (f.reqs || []).filter(r => REQ_OK.indexOf(r.v) < 0);
 const enDias = n => n === 0 ? 'Hoy' : n === 1 ? 'Mañana' : 'En ' + n + ' días';
 const fechaCorta = f => { const d = fechaDe(f.fecha); return d ? DIAS[d.getDay()] + ' ' + d.getDate() + '/' + (d.getMonth() + 1) : f.fechaTxt || 'fecha a confirmar'; };
 const lugar = f => [f.venue, f.ciudad].filter(Boolean).join(', ');
-const mapa = f => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lugar(f));
+const mapa = f => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(dirMapa(f));
 
 /** Teléfono para wa.me. Un número local de 10 dígitos se toma como celular argentino; uno con + se respeta. */
 function telWA(tel) {
@@ -253,7 +263,7 @@ function vistaHoy() {
   const prox = S.datos.fechas.filter(f => { const n = diasA(f); return n !== null && n >= 0; });
   if (!prox.length) return '<div class="vacio">No tenés fechas próximas.</div>';
   const primero = prox.filter(f => f.fecha === prox[0].fecha);
-  const rev = prox.filter(f => diasA(f) <= DIAS_RESOLVER).map(f => ({ f: f, falta: faltantes(f), sinResp: !f.resp.length })).filter(x => x.falta.length || x.sinResp);
+  const rev = prox.filter(f => diasA(f) <= DIAS_RESOLVER).map(f => ({ f: f, falta: faltantes(f).filter(x => !S.mio || esMio(f, x)), sinResp: !S.mio && !f.resp.length })).filter(x => x.falta.length || x.sinResp);
   const ch = choques();
   let h = '<div class="hoy"><div>';
   primero.forEach(f => {
@@ -270,12 +280,13 @@ function vistaHoy() {
     ch.forEach(c => { h += '<div class="card alerta"><div class="t1">' + esc(c.nombre) + ' está en ' + c.shows.length + ' shows el ' + esc(fechaCorta(c.shows[0])) + '</div><div class="links">' + c.shows.map(f => '<button class="btn s" data-show="' + esc(f.id) + '" data-tab="staff">' + esc(f.venue || f.artista) + '</button>').join('') + '</div></div>'; });
   }
   h += '</div><div><h3>Para resolver · próximos ' + DIAS_RESOLVER + ' días</h3>';
-  if (!rev.length) h += '<div class="card"><div class="t1">Está todo resuelto</div><div class="t2">No falta nada en los shows de los próximos ' + DIAS_RESOLVER + ' días.</div></div>';
+  if (S.datos.fechas.some(f => (f.equipo || f.resp).length > 1)) h += '<div class="seg" style="margin-top:0"><button data-p="mio" data-x="" class="' + (S.mio ? '' : 'on') + '">Todo</button><button data-p="mio" data-x="1" class="' + (S.mio ? 'on' : '') + '">A mi cargo</button></div>';
+  if (!rev.length) h += '<div class="card"><div class="t1">' + (S.mio ? 'No tenés nada a cargo sin resolver' : 'Está todo resuelto') + '</div><div class="t2">No falta nada en los shows de los próximos ' + DIAS_RESOLVER + ' días.</div></div>';
   rev.forEach(x => {
     const n = diasA(x.f), c = n <= 7 ? 'bad' : n <= 14 ? 'warn' : '';
     h += '<div class="card"><div class="fila tap" data-show="' + esc(x.f.id) + '"><div style="flex:1;min-width:0"><div class="t1">' + esc(x.f.venue || 'A confirmar') + '</div><div class="t2">' + esc(x.f.artista) + ' · ' + esc(fechaCorta(x.f)) + '</div></div><span class="chip ' + c + '" style="margin:0">' + enDias(n) + '</span></div><div class="faltan">' +
       (x.sinResp ? '<span class="chip bad">Sin responsable</span>' : '') +
-      x.falta.map(r => '<button class="chip" data-show="' + esc(x.f.id) + '" data-tab="' + (esDeStaff(r.r) ? 'staff' : 'resumen') + '">' + esc(r.r) + '</button>').join('') + '</div></div>';
+      x.falta.sort((a, b) => (a.limite || '9999').localeCompare(b.limite || '9999')).map(r => '<button class="chip ' + nivel(r) + '" data-show="' + esc(x.f.id) + '" data-tab="' + (r.staff ? 'staff' : 'resumen') + '" data-pen="' + (r.staff ? '' : esc(r.r)) + '"' + (nivel(r) === 'bad' ? ' aria-label="' + esc(r.r) + ', vencido" title="Vencido"' : '') + '>' + esc(r.r) + '</button>').join('') + '</div></div>';
   });
   return h + '</div></div>';
 }
@@ -290,7 +301,7 @@ function vistaGiras() {
     const ps = fs.map(pctDe).filter(p => p !== null), p = ps.length ? Math.round(ps.reduce((a, b) => a + b, 0) / ps.length) : null;
     return '<div class="card"><div class="fila">' + avatar(g.artista, 42) + '<div style="flex:1;min-width:0"><div class="t1" style="font-size:17px">' + esc(g.nombre || id) + '</div><div class="t2">' + esc(g.artista) + ' · ' + fs.length + (fs.length === 1 ? ' show' : ' shows') + (p !== null ? ' · ' + p + '% listo' : '') + '</div></div></div>' +
       '<div class="matriz"><table><thead><tr><th>Requisito</th>' + fs.map(f => '<th><button data-show="' + esc(f.id) + '">' + esc(f.ciudad || f.venue || f.id) + '<small>' + esc(fechaCorta(f)) + '</small></button></th>').join('') + '</tr></thead><tbody>' +
-      cols.map(c => '<tr><th>' + esc(c) + '</th>' + fs.map(f => { const r = f.reqs.find(x => x.r === c), v = !r ? '–' : r.v === 'N/A' ? 'N/A' : REQ_OK.indexOf(r.v) >= 0 ? '✓' : 'Falta'; return '<td class="' + (v === '✓' ? 'si' : v === 'Falta' ? 'no' : '') + '">' + v + '</td>'; }).join('') + '</tr>').join('') +
+      cols.map(c => '<tr><th>' + esc(c) + '</th>' + fs.map(f => { const r = pendientes(f).find(x => x.r === c), v = !r ? '–' : r.v === 'N/A' ? 'N/A' : REQ_OK.indexOf(r.v) >= 0 ? '✓' : 'Falta'; return '<td class="' + (v === '✓' ? 'si' : v === 'Falta' ? 'no' : '') + '">' + v + '</td>'; }).join('') + '</tr>').join('') +
       '</tbody></table></div>' + (g.hdr ? '<div class="links"><a href="' + esc(g.hdr) + '" target="_blank" rel="noopener">Hoja de ruta de la gira</a></div>' : '') + '</div>';
   }).join('');
 }
@@ -301,20 +312,26 @@ function vistaFechas() {
   const q = norm(S.buscar).trim();
   const fs = S.datos.fechas.filter(f => (!S.filtro || (f.cat || f.artista) === S.filtro) && (!q || norm([f.venue, f.ciudad, f.artista, f.id, f.gira].join(' ')).indexOf(q) >= 0));
   let h = '<input id="buscar" type="search" placeholder="Buscar lugar, ciudad o artista" aria-label="Buscar" value="' + esc(S.buscar) + '">';
-  if (Object.keys(S.datos.giras).length) h += '<div class="seg"><button data-modo="" class="' + (S.porGira ? '' : 'on') + '">Por fecha</button><button data-modo="gira" class="' + (S.porGira ? 'on' : '') + '">Por gira</button></div>';
+  h += '<div class="seg">' + [['', 'Lista'], ['cal', 'Calendario']].concat(Object.keys(S.datos.giras).length ? [['gira', 'Por gira']] : []).map(x => '<button data-modo="' + x[0] + '" class="' + (S.modo === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>';
   if (cats.length > 1) {
     h += '<div class="filtros"><button class="filtro todos' + (!S.filtro ? ' on' : '') + '" data-filtro="">Todos</button>' +
       cats.map(c => '<button class="filtro' + (S.filtro === c ? ' on' : '') + '" data-filtro="' + esc(c) + '">' + avatar(c, 24) + esc(c) + '</button>').join('') + '</div>';
   }
-  if (S.porGira && !q) return h + vistaGiras();
+  if (S.modo === 'gira' && !q) return h + vistaGiras();
+  if (S.modo === 'cal' && !q) return h + vistaCalendario(fs);
   if (!fs.length) return h + '<div class="vacio">' + (q ? 'Nada coincide con la búsqueda.</div>' : 'No tenés fechas ' + (S.filtro ? 'de ' + esc(S.filtro) + ' ' : '') + 'por ahora.</div>');
   let mes = '';
   fs.forEach(f => {
     const d = fechaDe(f.fecha), m = d ? MESES[d.getMonth()] + ' ' + d.getFullYear() : 'Sin fecha';
     if (m !== mes) { mes = m; h += '<div class="mes">' + esc(m) + '</div>'; }
-    const g = f.gira && S.datos.giras[f.gira], p = pctDe(f);
+    h += tarjeta(f);
+  });
+  return h;
+}
+function tarjeta(f) {
+    const d = fechaDe(f.fecha), g = f.gira && S.datos.giras[f.gira], p = pctDe(f);
     const pend = S.cola.some(o => o.op.show === f.id);
-    h += '<div class="card tap' + (ancho() && S.show === f.id ? ' sel' : '') + '" data-show="' + esc(f.id) + '"><div class="fila">' +
+    return '<div class="card tap' + (ancho() && S.show === f.id ? ' sel' : '') + '" data-show="' + esc(f.id) + '"><div class="fila">' +
       '<div class="dia"><div class="d">' + (d ? d.getDate() : '–') + '</div><div class="s">' + (d ? DIAS[d.getDay()] : 'a conf.') + '</div></div>' +
       avatar(f.cat || f.artista, 38) + '<div style="flex:1;min-width:0">' +
       '<div class="t1">' + esc(f.venue || 'A confirmar') + '</div>' +
@@ -323,8 +340,6 @@ function vistaFechas() {
       (g ? '<span class="chip">' + esc(f.gira) + '</span>' : '') + (f.formato ? '<span class="chip">' + esc(f.formato) + '</span>' : '') +
       (pend ? '<span class="chip n">⏳ sin subir</span>' : '') +
       (p !== null ? '<div class="barra"><i style="width:' + Math.round(p) + '%"></i></div>' : '') + '</div></div></div>';
-  });
-  return h;
 }
 
 function vistaShow() {
@@ -341,9 +356,7 @@ function vistaShow() {
   if (S.tab === 'staff') return h + tabStaff(f);
   if (S.tab === 'hoja') return S.ed ? editorHoja(f) : h + tabHoja(f);
   if (S.tab === 'contactos') return h + tabContactos(f);
-  // primero lo que falta
-  const orden = f.reqs.slice().sort((a, b) => (REQ_OK.indexOf(a.v) >= 0) - (REQ_OK.indexOf(b.v) >= 0));
-  h += '<h3>Requisitos · ' + (nF ? (nF === 1 ? 'falta 1' : 'faltan ' + nF) : 'todo listo') + '</h3><div class="card">' + orden.map(r => '<div class="req"><div>' + esc(r.r) + (r.d ? '<div class="det">' + esc(r.d) + '</div>' : '') + '</div><span class="chip ' + (r.v === 'N/A' ? '' : REQ_OK.indexOf(r.v) >= 0 ? 'ok' : 'bad') + '">' + esc(REQ_OK.indexOf(r.v) >= 0 ? r.v : !r.v || r.v === 'No' ? 'Falta' : r.v) + '</span></div>').join('') + '</div>';
+  h += cardPendientes(f) + cardLugar(f);
   h += '<h3>Datos</h3><div class="card">' +
     kv('Fecha', d ? DIAS[d.getDay()] + ' ' + d.toLocaleDateString('es-AR') : f.fechaTxt || 'A confirmar') + kv('Ciudad', f.ciudad) + kv('ID', f.id + (g ? ' · ' + f.gira + ' ' + (g.nombre || '') : '')) +
     kv('Estado', f.estado) + kv('Formato', f.formato) + kv('Responsables', f.resp.join(' y ')) +
@@ -426,7 +439,7 @@ function vistaPend() {
     h += '<h3>Conflictos: decidí cuál queda</h3>';
     S.conflictos.forEach(c => {
       h += '<div class="card"><div class="t1">' + esc(c.desc) + '</div><div class="t2">' + esc(c.msg) + '</div>' +
-        (c.op.tipo === 'hoja' ? compararHoja(c) : '') + '<button class="btn p s" data-c-mio="' + c.uid + '">Dejar lo mío</button><button class="btn s" data-c-suyo="' + c.uid + '">Dejar lo que está</button></div>';
+        (c.op.tipo === 'hoja' ? compararHoja(c) : c.op.tipo === 'lugar' ? '<details><summary>Ver lo mío</summary>' + verLugar(c.op.datos) + '</details><details><summary>Ver lo que está</summary>' + (c.actual && c.actual.d ? verLugar(c.actual.d) : '') + '</details>' : '') + '<button class="btn p s" data-c-mio="' + c.uid + '">Dejar lo mío</button><button class="btn s" data-c-suyo="' + c.uid + '">Dejar lo que está</button></div>';
     });
   }
   if (S.errores.length) {
@@ -473,6 +486,7 @@ async function cargarEquipo(renovar) {
 }
 
 /* ---------- Acciones ---------- */
+function verPanel() { const p = document.querySelector('.panel'); if (p) p.previousElementSibling.scrollIntoView({ block: 'center' }); }
 async function opStaff(f, accion, puesto, nombre, conf, base) {
   const op = { uid: uid(), tipo: 'staff', show: f.id, accion: accion, puesto: puesto, nombre: nombre, conf: conf, base: base || null };
   const desc = f.id + ' · ' + puesto + ': ' + (accion === 'agregar' ? (nombre ? '+ ' + nombre + ' (' + conf + ')' : 'este show no lleva') : accion === 'quitar' ? '− ' + base.nombre : base.nombre + ' → ' + conf);
@@ -497,7 +511,7 @@ document.addEventListener('click', async e => {
     document.querySelector('meta[name=theme-color]').content = nuevo === 'claro' ? '#f6f6f7' : '#0e0e10';
     render(); return;
   }
-  if (t.hasAttribute('data-modo')) { S.porGira = t.dataset.modo === 'gira'; render(); return; }
+  if (t.hasAttribute('data-modo')) { S.modo = t.dataset.modo; render(); return; }
   if (t.hasAttribute('data-filtro')) { S.filtro = t.dataset.filtro; render(); return; }
   if (t.dataset.copiar) { try { await navigator.clipboard.writeText(t.dataset.copiar); toast('Copiado.'); } catch (err) { prompt('Copiá el link:', t.dataset.copiar); } return; }
   if (t.dataset.renovar) {
@@ -505,13 +519,15 @@ document.addEventListener('click', async e => {
     if (!confirm('¿Renovar el link de ' + n + '? El actual deja de funcionar' + (yo ? ' (en este celu se actualiza solo; en tus otros dispositivos vas a tener que pegar el nuevo)' : '') + '.')) return;
     S.equipo = null; render(); cargarEquipo(n); return;
   }
+  if (t.dataset.v || t.dataset.show || t.dataset.tab) { S.pen = t.dataset.pen || ''; S.lugEd = ''; }
   if (t.id === 'estado') { sincronizar(); return; }
   if (t.dataset.v) { S.vista = t.dataset.v; S.agregando = ''; S.tab = 'resumen'; render(); window.scrollTo(0, 0); return; }
   if (t.dataset.show) {
     if (S.vista !== 'show') S.volverA = S.vista === 'hoy' ? 'hoy' : 'fechas';
     S.show = t.dataset.show; S.agregando = ''; S.tab = t.dataset.tab || 'resumen';
-    if (ancho()) { S.vista = 'fechas'; render(); const det = document.querySelector('.det'); if (det) det.scrollTop = 0; }
-    else { if (S.vista !== 'show') history.pushState({ show: 1 }, ''); S.vista = 'show'; render(); window.scrollTo(0, 0); }
+    if (t.dataset.parteHoja) S.hojaSel = { show: S.show, parte: t.dataset.parteHoja };
+    if (ancho()) { S.vista = 'fechas'; render(); const det = document.querySelector('.det'); if (det) det.scrollTop = 0; if (S.pen) verPanel(); }
+    else { if (S.vista !== 'show') history.pushState({ show: 1 }, ''); S.vista = 'show'; render(); window.scrollTo(0, 0); if (S.pen) verPanel(); }
     return;
   }
   if (t.dataset.tab) { S.tab = t.dataset.tab; S.agregando = ''; render(); return; }
@@ -532,7 +548,8 @@ document.addEventListener('click', async e => {
   if (t.dataset.cMio) {
     const c = S.conflictos.find(x => x.uid === t.dataset.cMio); if (!c) return;
     S.conflictos = S.conflictos.filter(x => x !== c); await DB.set('conflictos', S.conflictos);
-    if (c.op.tipo === 'hoja') { await encolar(Object.assign({}, c.op, { uid: uid(), base: c.actual ? c.actual.rev : '' }), c.desc); return; }
+    if (c.op.tipo === 'pendiente') { await encolar(Object.assign({}, c.op, { uid: uid(), base: c.actual }), c.desc); return; }
+    if (c.op.tipo === 'hoja' || c.op.tipo === 'lugar') { await encolar(Object.assign({}, c.op, { uid: uid(), base: c.actual ? c.actual.rev : '' }), c.desc); return; }
     const op = Object.assign({}, c.op, { uid: uid(), base: c.actual ? Object.assign({}, c.op.base, { conf: c.actual.conf }) : c.op.base });
     if (!c.actual) { // la persona ya no estaba en el puesto
       if (op.accion === 'quitar') { toast('Listo: ya no estaba.'); render(); return; }
@@ -584,7 +601,7 @@ document.addEventListener('click', async e => {
 
 document.addEventListener('input', e => { if (e.target.id === 'buscar') { S.buscar = e.target.value; render(); } });
 // botón Atrás del celular: vuelve del show a la lista en vez de cerrar la app
-window.addEventListener('popstate', () => { if (S.vista === 'show') { guardarBorrador(); S.ed = null; S.vista = S.volverA; S.agregando = ''; render(); window.scrollTo(0, 0); } });
+window.addEventListener('popstate', () => { if (S.vista === 'show') { guardarBorrador(); S.ed = null; S.vista = S.volverA; S.agregando = ''; S.pen = ''; S.lugEd = ''; render(); window.scrollTo(0, 0); } });
 
 document.addEventListener('change', async e => {
   const t = e.target;
