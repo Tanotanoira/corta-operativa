@@ -4,6 +4,7 @@
  *  - "sync": la cola de cambios hechos en el celular. Cada cambio trae un id único (uid): si llega dos veces, se aplica una sola.
  *    Staff con control de conflictos: si alguien cambió a la misma persona del mismo puesto mientras tanto, no se pisa: vuelve como conflicto.
  *  - Todo lo que entra por la app queda en la pestaña "Historial app" de la Base.
+ *  - Altas y bajas de fechas y giras: Altas.js (lo eliminado se archiva en "Eliminados", no se borra).
  */
 const APP = {
   url: 'https://app.cortaproducciones.ar/',
@@ -167,7 +168,7 @@ function datosApp_(yo) {
     const id = idFila_(d, i);
     if (esGira && !id) { // fila de gira
       const gid = giraFila_(d, i);
-      if (yo.esTano || asignados_(d, i).indexOf(nom) >= 0) giras[gid] = { gid: gid, nombre: g('Evento / Venue'), artista: g('Artista'), fechas: g('Fecha'), hdr: d.urls[i]['Hoja de ruta'] || '' };
+      if (yo.esTano || asignados_(d, i).indexOf(nom) >= 0) giras[gid] = { gid: gid, nombre: g('Evento / Venue'), artista: g('Artista'), fechas: g('Fecha'), hdr: d.urls[i]['Hoja de ruta'] || '', resp: g('Responsable') };
       return;
     }
     if (!id) return;
@@ -180,7 +181,7 @@ function datosApp_(yo) {
     const o = {
       id: id, gira: gid, fecha: f instanceof Date ? Utilities.formatDate(f, APP.tz, 'yyyy-MM-dd') : '', fechaTxt: g('Fecha'),
       artista: g('Artista'), venue: g('Evento / Venue'), ciudad: g('Ciudad'), formato: g('Formato'), estado: g('Estado'),
-      resp: [g('Responsable'), g('2° responsable')].filter(Boolean), falta: g('Falta'), pct: g('% listo'), notas: g('Notas'),
+      resp: [g('Responsable'), g('2° responsable')].filter(Boolean), respP: g('Responsable'), falta: g('Falta'), pct: g('% listo'), notas: g('Notas'),
       reqs: reqs, hdr: hdr, hdrId: hdrId || '', staffUrl: d.urls[i]['Staff y seguro'] || '',
       contactos: (cont[id] || []).concat(gid ? (cont[gid] || []) : []).map(c => ({ id: c.ID, k: c[CONT.clave] || '', rol: c.Rol, nombre: c.Nombre, empresa: c.Empresa, tel: c['Teléfono'], mail: c.Mail, notas: c.Notas })),
       clave: g('Contacto clave'),
@@ -263,6 +264,8 @@ function syncApp_(yo, ops) {
         else if (op.tipo === 'adjunto') r = opAdjunto_(yo, op);
         else if (op.tipo === 'alim') r = opAlim_(yo, op);
         else if (op.tipo === 'cobro') r = opCobro_(yo, op);
+        else if (op.tipo === 'fecha') r = opFecha_(yo, op); // alta / baja de fechas (Altas.js)
+        else if (op.tipo === 'gira') r = opGira_(yo, op);
         else r = { estado: 'error', msg: 'Tipo de cambio desconocido' };
       } catch (e) { console.error(e); r = { estado: 'error', msg: String((e && e.message) || e) }; }
       r.uid = op.uid;
@@ -271,6 +274,7 @@ function syncApp_(yo, ops) {
       delete r.tocado; delete r.contacto;
       if (r.estado === 'ok' && op.tipo === 'gasto') subirVer_('gst');
       if (r.estado === 'ok' && op.tipo === 'cobro') subirVer_('fin');
+      if (r.estado === 'ok' && (op.tipo === 'fecha' || op.tipo === 'gira')) { subirVer_('fin'); subirVer_('gst'); } // cambian las opciones de gastos y los finalizados
       if (r.estado === 'ok') { h.appendRow([new Date(), yo.nombre, op.uid, op.tipo, r.resumen || '', r.antes || '']); hechos[op.uid] = true; }
       out.push(r);
     });
