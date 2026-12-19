@@ -9,7 +9,7 @@ App: `app-corta/public/` (PWA offline: `index.html` con los estilos, `app.js` co
 
 ## Identidad
 - Marca: **Corta Producciones**. Acento único: **naranja Corta `#FF5A1F`** (hover/claro `#FF7A47`, fondo suave `rgba(255,90,31,.14)`). El naranja es de Corta: no se usa para artistas ni para decorar.
-- **Modo oscuro por defecto**; modo claro opcional (botón en el header, se guarda en `localStorage.tema`).
+- **Modo oscuro por defecto**; modo claro opcional (fila "Pasar a modo claro/oscuro" en Más, se guarda en `localStorage.tema`).
 - Alto contraste, superficies planas, jerarquía por tipografía y espacio, no por efectos.
 
 ## Tokens
@@ -60,6 +60,12 @@ Colores semánticos **solo** con su significado. Avatares de artistas: colores p
 - **Seguro por persona** (`chipSeguro`): Asegurado · Seguro pedido · Seguro sin pedir · Faltan datos. Nunca muestra DNI ni nacimiento.
 - **Altas y bajas** (`altas.js`): "+ Nueva" en Fechas abre la pantalla de alta (Fecha suelta / Gira, varias fechas por gira); "+ Sumar fecha" y "Eliminar gira" en Por gira; "Eliminar fecha" al pie del detalle (solo Tano o el Responsable, con confirmación). Lo que no se subió se ve con "⏳ sin subir" y se puede descartar. Una fecha suelta se pasa a una gira desde su detalle ("Pasar a una gira": una del mismo artista o una nueva) o desde "Sumar fecha" de la gira.
 - **Posteos** (`posteos.js`): sección propia con Próximos (por día, atrasados en rojo) y Calendario aparte del de fechas (punto por posteo con el color de la cuenta; hueco = sin publicar). Fila de posteo: miniatura 56px · hora y cuenta · primera línea del copy · chips (Programado / Publicado / Sin publicar, formato). Detalle con imagen, copy con "Copiar copy", colaboradores y "Marcar publicado". En Hoy solo aparece "Para postear hoy" si ese día hay posteos programados.
+- **Header**: logo · título · estado · lupa (Buscar en todo: fechas, giras, staff, contactos, lugares y posteos; atajo "/" en PC) · Más.
+- **Fechas**: segmento Lista · Calendario · Por gira · Finalizados (Finalizados ya no está en la barra de abajo).
+- **Deshacer** (`toast(msg, deshacer)`): las acciones chicas y reversibles (sacar a alguien del staff, "no lleva", marcar varios pendientes) se hacen sin preguntar y muestran "Deshacer" 6 segundos. Borrar fechas o giras sigue pidiendo confirmación.
+- **Borradores**: el alta de fechas/giras y el posteo nuevo se guardan solos mientras se escriben; al volver se ofrecen con "Empezar de cero".
+- **Sin dato**: lo que falta se muestra como `[A COMPLETAR]` (lugar: `Lugar [A COMPLETAR]`); "A confirmar" solo cuando el estado del show lo dice.
+- **Posteos en PC**: lista y detalle en dos columnas, como Fechas.
 - **Banners**: avisos que requieren acción (instalar en iPhone, conflictos). No para decorar.
 
 ## Prohibido (estética genérica de IA y errores comunes)
