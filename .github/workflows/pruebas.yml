@@ -24,6 +24,7 @@ jobs:
           node-version: '22'
       - run: node pruebas/simulador/prueba-base.js
       - run: node pruebas/worker/prueba-worker.mjs
+      - run: node pruebas/worker/prueba-push.mjs
 
   app:
     name: App en ${{ matrix.dispositivo }}

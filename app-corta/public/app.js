@@ -223,6 +223,7 @@ function render(suave) {
   else if (S.vista === 'posteos') h += vistaPosteos();
   else if (S.vista === 'buscar') h += vistaBuscar();
   else if (S.vista === 'calsus') h += vistaCalendarioSus();
+  else if (S.vista === 'avisos') h += vistaAvisos();
   else h += vistaFechas();
   pintar(m, h, suave);
 }
