@@ -238,8 +238,9 @@ function datosApp_(yo) {
   let posteos = []; try { posteos = posteosApp_(ss); } catch (e) { console.error('posteos: ' + e); } marca_('posteos');
   try { plataApp_(ss, yo, fechas); } catch (e) { console.error('plata: ' + e); } // Plata.js: seña y saldo (Tano y producciones propias)
   let invitados = {}; try { invitados = invitadosApp_(ss, fechas); } catch (e) { console.error('invitados: ' + e); } marca_('invitados');
+  let setlists = {}; try { setlists = setlistsApp_(ss, fechas); } catch (e) { console.error('setlists: ' + e); } // Setlists.js
   const hdrs = hdrsApp_(ss, fechas, giras), pend = pendApp_(ss, yo, fechas), lugares = lugaresApp_(ss, fechas), adj = adjApp_(ss, fechas), alim = alimApp_(ss); marca_('hojas, pendientes, lugares, adjuntos');
-  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano, conta: !!yo.esTano || fechas.some(f => f.conta) || fin.shows.some(x => x.liq) }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrs, pendCfg: pendCfg_(yo), pend: pend, lugares: lugares, staffDir: staffDir, gastos: gastos, adj: adj, alim: alim, fin: fin, posteos: posteos, invitados: invitados, equipo: equipo_(ss).map(p => p.nombre).filter(Boolean),
+  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano, conta: !!yo.esTano || fechas.some(f => f.conta) || fin.shows.some(x => x.liq) }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrs, pendCfg: pendCfg_(yo), pend: pend, lugares: lugares, staffDir: staffDir, gastos: gastos, adj: adj, alim: alim, fin: fin, posteos: posteos, invitados: invitados, setlists: setlists, equipo: equipo_(ss).map(p => p.nombre).filter(Boolean),
     puestos: STF.puestos, conf: STF.conf, roles: CONT.roles, ts: new Date().toISOString() };
 }
 
@@ -293,6 +294,7 @@ function syncApp_(yo, ops) {
         else if (op.tipo === 'posteoImg') r = opPosteoImg_(yo, op);
         else if (op.tipo === 'plata') r = opPlata_(yo, op); // Plata.js
         else if (op.tipo === 'invitado') r = opInvitado_(yo, op); // Invitados.js
+        else if (op.tipo === 'setlist') r = opSetlist_(yo, op); // Setlists.js
         else r = { estado: 'error', msg: 'Tipo de cambio desconocido' };
       } catch (e) { console.error(e); r = { estado: 'error', msg: String((e && e.message) || e) }; }
       r.uid = op.uid;

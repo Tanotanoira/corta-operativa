@@ -363,7 +363,7 @@ function vistaShow() {
   const tabs = [['resumen', 'Resumen', nF], ['staff', 'Staff', sinConf], ['hoja', 'Hoja', 0], ['contactos', 'Contactos', 0], ['invitados', 'Invitados', 0]];
   h += '<div class="seg seg5">' + tabs.map(t => '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '">' + t[1] + (t[2] ? ' <span class="nb" aria-label="' + t[2] + (t[0] === 'staff' ? ' sin confirmar' : ' por resolver') + '">' + t[2] + '</span>' : '') + '</button>').join('') + '</div>';
   if (S.tab === 'staff') return h + tabStaff(f);
-  if (S.tab === 'hoja') return S.ed ? editorHoja(f) : h + tabHoja(f);
+  if (S.tab === 'hoja') return S.ed ? editorHoja(f) : h + cardSetlist(f) + tabHoja(f);
   if (S.tab === 'contactos') return h + tabContactos(f);
   if (S.tab === 'invitados') return h + tabInvitados(f);
   h += cardImportante(f) + cardCobro(f) + cardPendientes(f) + cardLugar(f);
