@@ -1,0 +1,30 @@
+/* Prueba de "Sumar a mi calendario" (Más → Calendario) en la demo. */
+const { abrir, contexto, URL, DISP } = require('./comun');
+const log = [], errs = []; const ok = (c, m) => log.push((c ? 'OK   ' : 'FALLA ') + m);
+const cap = n => (process.env.CAPTURAS || '/tmp') + '/' + DISP + '-' + n + '.png';
+(async () => {
+  const b = await abrir(); const c = await contexto(b); const p = await c.newPage();
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/404|Failed to fetch|ERR_INTERNET/.test(m.text()) && errs.push(m.text()));
+  p.on('dialog', d => d.accept());
+  await p.goto(URL + '/#k=demodemodemodemodemodemo'); await p.waitForFunction(() => S.datos && S.ult, null, { timeout: 20000 });
+  await p.click('#masB'); await p.click('[data-v="calsus"]'); await p.waitForTimeout(200);
+  ok(await p.$('[data-cs="crear"]') !== null, 'sin link todavía: ofrece crearlo');
+  await p.click('[data-cs="crear"]'); await p.waitForSelector('a[href*="calendar.google.com"]', { timeout: 15000 });
+  const g = await p.getAttribute('a[href*="calendar.google.com"]', 'href'), w = await p.getAttribute('a[href^="webcal:"]', 'href');
+  ok(/cid=webcal%3A%2F%2Fapp\.cortaproducciones\.ar%2Fcal%2F[a-f0-9]{32}\.ics$/.test(g), 'botón de Google Calendar con el link webcal');
+  ok(/^webcal:\/\/app\.cortaproducciones\.ar\/cal\/[a-f0-9]{32}\.ics$/.test(w), 'botón para iPhone/Mac/Outlook');
+  ok(/demo@example\.com/.test(await p.innerText('#main')), 'explica que los shows a su cargo ya llegan por mail');
+  await p.screenshot({ path: cap('c1-calendario') });
+  await p.check('#csPost'); await p.waitForTimeout(200);
+  ok(/\.ics\?posteos=1$/.test(await p.getAttribute('a[href^="webcal:"]', 'href')), 'sumar posteos cambia el link');
+  await c.setOffline(true); await p.reload(); await p.waitForFunction(() => S.datos, null, { timeout: 20000 });
+  await p.evaluate(() => { S.vista = 'calsus'; render(); });
+  ok(await p.$('a[href^="webcal:"]') !== null, 'sin señal el link sigue a mano');
+  await p.click('[data-cs="renovar"]'); await p.waitForTimeout(300);
+  ok(await p.getAttribute('a[href^="webcal:"]', 'href') === (w + '?posteos=1'), 'sin señal no renueva (avisa)');
+  await c.setOffline(false); await p.evaluate(() => window.dispatchEvent(new Event('online')));
+  await p.click('[data-cs="renovar"]'); await p.waitForFunction(old => { const a = document.querySelector('a[href^="webcal:"]'); return a && a.getAttribute('href') !== old; }, w + '?posteos=1', { timeout: 15000 });
+  ok(true, 'renovar da un link nuevo (y conserva "sumar posteos")');
+  await p.evaluate(() => { document.documentElement.dataset.tema = 'claro'; render(); }); await p.screenshot({ path: cap('c2-claro') });
+  await b.close(); console.log(log.join('\n')); console.log(errs.length ? 'ERRORES:\n' + errs.join('\n') : 'Sin errores de consola'); process.exitCode = log.some(l => l.startsWith('FALLA')) || errs.length ? 1 : 0;
+})().catch(e => { console.log(log.join('\n')); console.log('ROTO', e.message); process.exit(1); });

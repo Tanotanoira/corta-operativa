@@ -46,6 +46,24 @@ if (tiene('opInvitado_')) intento('invitados y prensa', () => {
   ok(b.estado === 'ok' && /álvaro/.test(b.antes) && !B.tabla('Invitados').some(x => x.ID === 'I-aaaa0002'), 'borrar saca la fila y deja los datos en el Historial');
 });
 
+if (tiene('icsCalendario_')) intento('calendario para suscribirse', () => {
+  const l = B.api(B.links.ana, { op: 'calLink' });
+  ok(l.ok && /^https:\/\/app\.cortaproducciones\.ar\/cal\/[a-f0-9]{32}\.ics$/.test(l.url), 'Ana recibe su link de calendario');
+  ok(B.api(B.links.ana, { op: 'calLink' }).url === l.url, 'pedirlo de nuevo da el mismo link');
+  const clave = l.url.split('/cal/')[1].replace('.ics', ''), ics = q => B.ctx.doGet({ parameter: q }).getContent();
+  const t = ics({ cal: clave });
+  ok(/^BEGIN:VCALENDAR\r\n/.test(t) && /END:VCALENDAR\r\n$/.test(t) && /UID:S01@/.test(t) && !/UID:S02@/.test(t), 'el .ics trae los shows de Ana (S01) y no los de Beto (S02)');
+  ok(/DTSTART;VALUE=DATE:\d{8}/.test(t) && /X-WR-CALNAME:Corta · Ana Prueba/.test(t), 'eventos de día completo con nombre de calendario');
+  ok(t.split('\r\n').every(x => x.length <= 75), 'líneas cortadas como pide el formato');
+  ok(/UID:S0[45]@/.test(t), 'incluye las fechas de la gira de Ana');
+  const tt = ics({ cal: B.api(B.links.tano, { op: 'calLink' }).url.split('/cal/')[1].replace('.ics', '') });
+  ok(/UID:S01@/.test(tt) && /UID:S02@/.test(tt), 'Tano ve todos los shows');
+  ok(ics({ cal: 'f'.repeat(32) }) === 'No existe' && ics({ cal: '../x' }) === 'No existe', 'una clave inventada no ve nada');
+  const n = B.api(B.links.ana, { op: 'calLink', renovar: true });
+  ok(n.url !== l.url && ics({ cal: clave }) === 'No existe', 'renovar invalida el link viejo');
+  ok(/BEGIN:VCALENDAR/.test(ics({ cal: n.url.split('/cal/')[1].replace('.ics', ''), posteos: '1' })), 'con posteos=1 también responde');
+});
+
 intento('datos', () => {
   const d = B.api(B.links.tano, { op: 'datos' });
   ok(d.ok && d.datos.fechas.length === 5, 'datos de Tano: 5 fechas');
