@@ -1,6 +1,7 @@
 name = "corta-app"
 main = "worker.js"
 compatibility_date = "2026-12-01"
+workers_dev = false # solo app.cortaproducciones.ar (el subdominio workers.dev existe porque Cloudflare lo pide para el cron)
 routes = [
   { pattern = "app.cortaproducciones.ar", custom_domain = true }
 ]
