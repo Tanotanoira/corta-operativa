@@ -187,6 +187,32 @@ if (tiene('opPosteo_')) intento('posteos', () => {
   ok(true, 'el mail diario de posteos corre (mails simulados: ' + B.g.registro.mails.length + ')');
 });
 
+if (tiene('pushColaApp_')) intento('avisos push', () => {
+  const vm = require('vm'), corre = x => vm.runInContext(x, B.ctx);
+  corre("AVISO.huella = huella_('tokenPushPrueba')"); // en la Base real está la huella del PUSH_TOKEN de Cloudflare
+  const sub = (k, ep) => B.api(k, { op: 'pushSub', sub: { endpoint: ep, keys: { p256dh: 'BPclave', auth: 'secreto' } }, tipos: { posteo: false }, aparato: 'prueba' });
+  ok(sub(B.links.ana, 'https://fcm.googleapis.com/ana').ok && sub(B.links.beto, 'https://web.push.apple.com/beto').ok, 'Ana y Beto activan los avisos');
+  ok(sub(B.links.ana, 'https://fcm.googleapis.com/ana').ok && B.tabla('Avisos').length === 2, 'suscribirse otra vez desde el mismo aparato no duplica');
+  ok(B.api(B.links.ana, { op: 'pushSub', sub: { endpoint: 'javascript:x' } }).ok === false, 'rechaza una suscripción rara');
+  ok(B.ctx.pushColaApp_('otra') === null, 'la cola rechaza una clave equivocada');
+  B.ctx.pushColaApp_('tokenPushPrueba'); // primera pasada: saca la foto de responsables y horarios, no avisa nada viejo
+  ok(B.api(B.links.ana, { op: 'pushProbar' }).ok, 'Ana pide un aviso de prueba');
+  let c = B.ctx.pushColaApp_('tokenPushPrueba');
+  ok(c.items.length === 1 && c.items[0].endpoint.endsWith('/ana') && c.items[0].payload.title.indexOf('prueba') >= 0, 'la cola trae la prueba solo para el aparato de Ana');
+  ok(B.ctx.pushColaApp_('tokenPushPrueba').items.length === 0, 'lo que ya salió no se vuelve a mandar');
+  // Ana pasa a ser 2° responsable de S02 (de Beto): le llega "te asignaron"
+  const enS = B.ctx.filaIdx_(B.ctx.datosBase_(), 'S02') >= 0, d = enS ? B.ctx.datosBase_() : B.ctx.datosHoja_(B.ss, corre('GIRA.hoja')), i = B.ctx.filaIdx_(d, 'S02');
+  d.sh.getRange(corre('CFG.filaEncabezados') + 1 + i, d.enc.indexOf('2° responsable') + 1).setValue('Ana Prueba');
+  B.ctx.CacheService.getScriptCache().remove('avRev');
+  c = B.ctx.pushColaApp_('tokenPushPrueba');
+  const asig = c.items.find(x => x.endpoint.endsWith('/ana'));
+  ok(!!asig && /Te asignaron en S02/.test(asig.payload.title) && asig.payload.url === '/#show=S02', 'a Ana le llega que la asignaron en S02 (abre el show)');
+  ok(!c.items.some(x => x.endpoint.endsWith('/beto')), 'a Beto no (ya estaba)');
+  const h = B.ctx.pushHechoApp_('tokenPushPrueba', [{ id: asig.id, sub: asig.sub, status: 410 }]);
+  ok(h.bajas === 1 && !B.tabla('Avisos').some(x => /ana$/.test(x.Endpoint)), 'si el navegador dio de baja la suscripción (410), se borra');
+  ok(B.tabla('Avisos cola').some(x => x.Estado === 'Enviado' || x.Estado === 'Error'), 'el resultado queda anotado en la cola');
+});
+
 if (tiene('respaldoApp_')) intento('respaldo', () => {
   ok(B.ctx.respaldoApp_('clave-mala') === null, 'el respaldo rechaza una clave equivocada');
   B.ctx.PropertiesService.getScriptProperties().setProperty('respaldoToken', 'claveDePrueba123');

@@ -1,6 +1,6 @@
 // Service worker: guarda la app en el teléfono para que abra sin señal. Los datos viven en IndexedDB (app.js).
-const VERSION = 'corta-v23';
-const SHELL = ['/', '/index.html', '/hoja.js', '/gestion.js', '/app.js', '/tareas.js', '/cierre.js', '/altas.js', '/posteos.js', '/buscar.js', '/invitados.js', '/calendario.js', '/cobros.js', '/mapa.js', '/hdrpdf.js', '/hdrlogos.js', '/vendor/jspdf.umd.min.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
+const VERSION = 'corta-v24';
+const SHELL = ['/', '/index.html', '/hoja.js', '/gestion.js', '/app.js', '/tareas.js', '/cierre.js', '/altas.js', '/posteos.js', '/buscar.js', '/invitados.js', '/calendario.js', '/cobros.js', '/mapa.js', '/avisos.js', '/hdrpdf.js', '/hdrlogos.js', '/vendor/jspdf.umd.min.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -8,6 +8,21 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+
+// avisos push (avisos.js / push.js en el Worker)
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Corta', { body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag, data: { url: d.url || '/' }, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', lang: 'es-AR' }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || '/', m = /[#&]show=([A-Za-z0-9_-]+)/.exec(url);
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    const c = cs.find(x => new URL(x.url).origin === location.origin);
+    if (c) { if (m) c.postMessage({ abrir: decodeURIComponent(m[1]) }); return c.focus(); }
+    return self.clients.openWindow(url);
+  }));
 });
 
 self.addEventListener('fetch', e => {

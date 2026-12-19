@@ -9,4 +9,8 @@ routes = [
 directory = "./public"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = ["/cal/*"]
+run_worker_first = ["/cal/*", "/push/*"]
+
+# avisos push: cada 5 minutos se manda la cola de la Base (push.js)
+[triggers]
+crons = ["*/5 * * * *"]

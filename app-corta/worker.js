@@ -1,12 +1,26 @@
-/* Worker de la app: sirve los archivos de public/ y el calendario personal /cal/<clave>.ics.
- * El .ics lo arma el script de la Base (Ics.js, doGet ?cal=); acá solo se pasa por el dominio de la app
- * (los calendarios se suscriben mejor a una URL fija y sin redirecciones) y se guarda 30 minutos en caché. */
+/* Worker de la app: sirve los archivos de public/, el calendario personal /cal/<clave>.ics y los avisos push.
+ * - El .ics lo arma el script de la Base (Ics.js, doGet ?cal=); acá solo se pasa por el dominio de la app
+ *   (los calendarios se suscriben mejor a una URL fija y sin redirecciones) y se guarda 30 minutos en caché.
+ * - Avisos push (push.js): /push/clave da la clave pública; cada 5 minutos (cron) se manda la cola de la Base;
+ *   /push/ya adelanta ese envío (lo usa "Probar aviso"). Secretos en Cloudflare: VAPID_PUBLIC, VAPID_PRIVATE, VAPID_SUBJECT, PUSH_TOKEN. */
+import { procesarCola } from './push.js';
 const SCRIPT = 'https://script.google.com/macros/s/AKfycbzx_phBC_qa1C25HzTl1zuMjaJd1QEkRAUumwTnRG_wzz9I0IOalDH01AAdoLoeBvIx/exec';
 const CACHE_SEG = 1800;
+const json = (x, st) => new Response(JSON.stringify(x), { status: st || 200, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 
 export default {
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
+    if (u.pathname === '/push/clave') return env.VAPID_PUBLIC ? json({ key: env.VAPID_PUBLIC }) : json({ error: 'sin claves' }, 503);
+    if (u.pathname === '/push/ya') {
+      if (req.method !== 'POST') return new Response('Método no permitido', { status: 405 });
+      // como mucho una vez cada 20 segundos (no hace falta clave: solo adelanta lo que el cron haría igual)
+      const marca = new Request('https://cache.corta/push/ya'), cache = caches.default;
+      if (await cache.match(marca)) return json({ ok: true, espera: true });
+      ctx.waitUntil(cache.put(marca, new Response('1', { headers: { 'Cache-Control': 'max-age=20' } })));
+      ctx.waitUntil(procesarCola(env, SCRIPT).catch(() => {}));
+      return json({ ok: true });
+    }
     const m = /^\/cal\/([a-f0-9]{24,64})\.ics$/i.exec(u.pathname);
     if (!m) return env.ASSETS.fetch(req);
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Método no permitido', { status: 405 });
@@ -23,5 +37,6 @@ export default {
     const resp = new Response(txt, { headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'public, max-age=' + CACHE_SEG, 'Content-Disposition': 'inline; filename="corta.ics"' } });
     ctx.waitUntil(cache.put(clave, resp.clone()));
     return resp;
-  }
+  },
+  async scheduled(ev, env, ctx) { ctx.waitUntil(procesarCola(env, SCRIPT)); }
 };

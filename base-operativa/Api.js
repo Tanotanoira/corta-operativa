@@ -35,6 +35,10 @@ function doPost(e) {
       const r = respaldoApp_(req.token);
       return jsonOut_(r ? { ok: true, respaldo: r } : { ok: false, error: 'auth' });
     }
+    if (req.op === 'pushCola' || req.op === 'pushHecho') { // Worker de Cloudflare, con PUSH_TOKEN (Avisos.js)
+      const r = req.op === 'pushCola' ? pushColaApp_(req.token) : pushHechoApp_(req.token, req.res);
+      return jsonOut_(r ? Object.assign({ ok: true }, r) : { ok: false, error: 'auth' });
+    }
     const yo = quienApp_(req.k);
     if (!yo) return jsonOut_({ ok: false, error: 'auth', msg: 'Este link no es válido. Pedile a Tano el tuyo.' });
     if (req.op === 'datos') {
@@ -42,6 +46,8 @@ function doPost(e) {
       const datos = datosApp_(yo);
       return jsonOut_(PERF_ ? { ok: true, datos: datos, perf: PERF_.l } : { ok: true, datos: datos });
     }
+    if (req.op === 'pushSub') return jsonOut_(opPushSub_(yo, req));
+    if (req.op === 'pushProbar') return jsonOut_(pushProbar_(yo));
     if (req.op === 'sync') return jsonOut_({ ok: true, res: syncApp_(yo, req.ops || []) });
     if (req.op === 'conta') return jsonOut_({ ok: true, conta: contaApp_(yo, !!req.actualizar) });
     if (req.op === 'calLink') return jsonOut_(calLinkApp_(yo, !!req.renovar));
