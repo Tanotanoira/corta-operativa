@@ -155,7 +155,10 @@ function datosApp_(yo) {
       contactos: (cont[id] || []).concat(gid ? (cont[gid] || []) : []).map(c => ({ rol: c.Rol, nombre: c.Nombre, empresa: c.Empresa, tel: c['Teléfono'], mail: c.Mail, notas: c.Notas })),
       staff: []
     };
-    if (yo.esTano) { o.arreglo = g('Arreglo') || ''; o.tipo = g('Tipo'); o.conta = d.urls[i]['Contabilidad'] || ''; }
+    o.tipo = esGira ? 'Gira' : g('Tipo');
+    // categoría para la app: eventos de la productora aparte de los artistas de management
+    o.cat = ['Producción', 'Booking'].indexOf(o.tipo) >= 0 ? 'Corta Producciones' : (g('Artista') || 'Sin artista');
+    if (yo.esTano) { o.arreglo = g('Arreglo') || ''; o.conta = d.urls[i]['Contabilidad'] || ''; }
     const sf = fidDe_(o.staffUrl);
     if (sf) { try { o.staff = staffApp_(sf); } catch (e) { console.error('staff ' + id + ': ' + e); } }
     if (hdrId && !hojas[hdrId]) hojas[hdrId] = hojaRutaApp_(hdrId);
