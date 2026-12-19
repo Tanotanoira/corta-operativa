@@ -232,6 +232,16 @@ if (tiene('opLiq_')) intento('liquidación en la app y pago a todos', () => {
   ok(op(B.links.tano, { accion: 'borrar', id: 'L-tttt0004' }).estado === 'ok' && !B.tabla('Liquidación (app)').some(x => x.ID === 'L-tttt0004'), 'sacar una línea');
 });
 
+if (tiene('planillaHosp_')) intento('hospitality', () => {
+  const c = require('vm').runInContext("cuentaHosp_([{ nombre: 'Uno', puesto: 'Sonidista' }, { nombre: 'Dos', puesto: 'Luces' }, { nombre: 'Tres', puesto: 'Stage' }, { nombre: 'Cuatro', puesto: 'Stage' }], { uno: { r: 'Celíaco', d: '' }, dos: { r: '', d: '' }, tres: { r: 'Otro', d: 'sin lactosa' } })", B.ctx);
+  ok(c.total === 4 && c.comunes === 1 && c.grupos.find(g => g.r === 'Celíaco').n === 1 && c.grupos.find(g => g.r === 'Otro').detalle[0] === 'sin lactosa', 'cuenta: comunes, sin TACC y otra con detalle');
+  ok(c.sinCargar.join() === 'Cuatro' && c.filas.some(r => r[0] === 'Cuatro' && r[2] === '[A COMPLETAR]') && !c.filas.some(r => r[0] === 'Dos'), 'sin cargar va [A COMPLETAR]; los comunes no figuran por nombre');
+  const x = B.api(B.links.tano, { op: 'hospSheet', show: 'S02' });
+  ok(x.ok ? /docs\.google\.com/.test(x.url) : /planilla de staff/.test(x.msg), 'exportar a Sheets: ' + (x.ok ? 'planilla' : x.msg));
+  ok(!B.api(B.links.ana, { op: 'hospSheet', show: 'S02' }).ok, 'quien no tiene el show no exporta');
+  ok(/No encuentro/.test(B.api(B.links.tano, { op: 'hospSheet', show: 'S999' }).msg), 'show que no existe');
+});
+
 if (tiene('opResp_')) intento('responsables y reemplazo', () => {
   const op = (k, x, uid) => r0(B.sync(k, Object.assign({ uid: uid, tipo: 'resp' }, x)));
   const ve = (k, id) => (B.api(k, { op: 'datos' }).datos.fechas || []).some(f => f.id === id);
