@@ -39,7 +39,17 @@ const fechas = [
 ];
 const datos = { yo: { nombre: 'Persona Demo', esTano: true }, fechas, giras: { G1: { gid: 'G1', nombre: 'Gira de Ejemplo', artista: 'Los Ejemplos', fechas: '', hdr: '' } }, hojas: { h1: HOJA },
   staffDir: dir.map(x => ({ n: x[0], rol: x[1], tel: x[2] })), puestos: PUESTOS, conf: ['Pendiente', 'Sí', 'No', 'No va'],
-  gastos: [{ art: 'Los Ejemplos', rm: 'Persona Demo', opciones: fechas.filter(f => f.artista === 'Los Ejemplos').map(f => f.id + ' · ' + f.venue), lista: [{ show: 'S101 · Teatro Demo', concepto: 'Peajes', monto: '$ 12.000', pagado: 'Persona Demo', fecha: '1/12/2026', foto: '' }] }], adj: {}, alim: { 'juana prueba': { r: 'Vegetariano', d: '' } } };
+  gastos: [{ art: 'Los Ejemplos', rm: 'Persona Demo', opciones: fechas.filter(f => f.artista === 'Los Ejemplos').map(f => f.id + ' · ' + f.venue), lista: [{ show: 'S101 · Teatro Demo', concepto: 'Peajes', monto: '$ 12.000', pagado: 'Persona Demo', fecha: '1/12/2026', foto: '' }] }], adj: {}, alim: { 'juana prueba': { r: 'Vegetariano', d: '' } },
+  fin: { giras: { G0: { nombre: 'Gira Pasada de Ejemplo', fin: dia(-18) } }, shows: [
+    { id: 'S090', fecha: dia(-4), artista: 'Los Ejemplos', venue: 'Club Viejo', ciudad: 'CABA', tipo: 'Management', cat: 'Los Ejemplos', cobro: 'Sin cobrar', notas: '', pago: 'Pendiente', conta: 'https://example.com/liq' },
+    { id: 'S089', fecha: dia(-11), artista: 'Fiesta Inventada', venue: 'Galpón Pasado', ciudad: 'CABA', tipo: 'Producción', cat: 'Corta Producciones', cobro: 'Parcial', notas: 'Cobramos la seña; falta el saldo de la ticketera.', pago: 'Pendiente', conta: 'https://example.com/liq' },
+    { id: 'S085', gira: 'G0', fecha: dia(-20), artista: 'Luna Ficticia', venue: 'Teatro del Sur', ciudad: 'Bahía Blanca', tipo: 'Gira', cat: 'Luna Ficticia', cobro: 'Cobrado', notas: '', pago: 'Pagado', conta: '' },
+    { id: 'S084', gira: 'G0', fecha: dia(-21), artista: 'Luna Ficticia', venue: 'Sala Costa', ciudad: 'Mar del Plata', tipo: 'Gira', cat: 'Luna Ficticia', cobro: 'Sin cobrar', notas: '', pago: 'Pendiente', conta: '' }] } };
+const CONTA = { ts: '19/12 07:00', url: 'https://example.com/resumen', filas: [
+  { fecha: dia(-4), id: 'S090', artista: 'Los Ejemplos', evento: 'Club Viejo', tipo: 'Management', total: 450000, corta: 67500, pago: 'Pendiente', url: 'https://example.com/liq', cobro: 'Sin cobrar', notas: '' },
+  { fecha: dia(-11), id: 'S089', artista: 'Fiesta Inventada', evento: 'Galpón Pasado', tipo: 'Producción', total: 2300000, corta: 690000, pago: 'Pendiente', url: 'https://example.com/liq', cobro: 'Parcial', notas: '' },
+  { fecha: dia(-20), id: 'S085', artista: 'Luna Ficticia', evento: 'Teatro del Sur', tipo: 'Management', total: 800000, corta: 120000, pago: 'Pagado', url: '', cobro: 'Cobrado', notas: '' },
+  { fecha: dia(-21), id: 'S084', artista: 'Luna Ficticia', evento: 'Sala Costa', tipo: 'Management', total: 600000, corta: 90000, pago: 'Pendiente', url: '', cobro: 'Sin cobrar', notas: '' }] };
 /* HojaRuta.js de verdad, con una planilla en memoria. Con k=otra… entra otra persona; con k=ajena… una sin shows asignados. */
 const nuevaHoja = () => { const filas = []; return { getLastRow: () => filas.length, getMaxRows: () => 1000, setFrozenRows() {}, hideSheet() {}, getRange: (f, c, n) => { const r = { setValues: v => { v.forEach((x, i) => { filas[f - 1 + i] = x; }); return r; }, getValues: () => filas.slice(f - 1, f - 1 + n), setNumberFormat: () => r, setFontWeight: () => r, setBackground: () => r, setFontColor: () => r }; return r; } }; };
 const hojas = {}, ssFalsa = { getSheetByName: n => hojas[n] || null, insertSheet: n => hojas[n] = nuevaHoja() };
@@ -76,6 +86,7 @@ HR.opLugar_(demoYo, { uid: 'lugar1', show: 'S105', clave: 'salados|cordoba', bas
 const uidsHechos = {};
 function sync(op, yo) {
   if (OPS[op.tipo]) { if (uidsHechos[op.uid]) return { uid: op.uid, estado: 'ok', repetido: true }; const r = HR[OPS[op.tipo]](yo, op); delete r.tocado; delete r.contacto; if (r.estado === 'ok') uidsHechos[op.uid] = 1; return Object.assign(r, { uid: op.uid }); }
+  if (op.tipo === 'cobro') { const y = datos.fin.shows.find(z => z.id === op.show); if (y) Object.assign(y, op.cambios.v ? { cobro: op.cambios.v } : {}, 'notas' in op.cambios ? { notas: op.cambios.notas } : {}); return { uid: op.uid, estado: 'ok' }; }
   if (op.tipo === 'alim') { datos.alim[op.nombre.toLowerCase()] = { r: op.r, d: op.d }; return { uid: op.uid, estado: 'ok' }; }
   if (op.tipo === 'adjunto') { // en la demo el archivo no se guarda: queda un link falso
     const s = datos.adj[op.show] = datos.adj[op.show] || {}, l = s[op.i] = (s[op.i] || []).filter(a => a.k !== op.k);
@@ -95,7 +106,7 @@ http.createServer((q, r) => {
   if (u === '/api-demo') {
     let b = ''; q.on('data', c => b += c).on('end', () => {
       const p = JSON.parse(b), yo = quien(p.k);
-      const x = p.op === 'seguro' ? { ok: true, seguro: { url: 'https://example.com/seguro-demo', n: 5, faltan: ['Beto Ejemplo'], ts: new Date().toISOString() } } : p.op === 'datos' ? { ok: true, datos: Object.assign({}, datos, { fechas: fechas.map(f => { const o = Object.assign({}, f, { contactos: contactosDe(f) }); if (!yo.esTano) { delete o.arreglo; delete o.pago; delete o.conta; } return o; }), roles: require('vm').runInContext('CONT.roles', HR), yo: { nombre: yo.nombre, esTano: !!yo.esTano }, hdrs: HR.hdrsApp_(ssFalsa, fechas, datos.giras), pendCfg: HR.pendCfg_(yo), pend: HR.pendApp_(ssFalsa, yo, fechas), lugares: HR.lugaresApp_(ssFalsa, fechas) }) } : p.op === 'sync' ? { ok: true, res: p.ops.map(o => sync(o, yo)) } : { ok: true, equipo: [{ nombre: 'Persona Demo', mail: '', tel: '', link: 'https://example.com/#k=demo' }] };
+      const x = p.op === 'conta' ? { ok: true, conta: CONTA } : p.op === 'seguro' ? { ok: true, seguro: { url: 'https://example.com/seguro-demo', n: 5, faltan: ['Beto Ejemplo'], ts: new Date().toISOString() } } : p.op === 'datos' ? { ok: true, datos: Object.assign({}, datos, { fechas: fechas.map(f => { const o = Object.assign({}, f, { contactos: contactosDe(f) }); if (!yo.esTano) { delete o.arreglo; delete o.pago; delete o.conta; } return o; }), roles: require('vm').runInContext('CONT.roles', HR), yo: { nombre: yo.nombre, esTano: !!yo.esTano }, hdrs: HR.hdrsApp_(ssFalsa, fechas, datos.giras), pendCfg: HR.pendCfg_(yo), pend: HR.pendApp_(ssFalsa, yo, fechas), lugares: HR.lugaresApp_(ssFalsa, fechas) }) } : p.op === 'sync' ? { ok: true, res: p.ops.map(o => sync(o, yo)) } : { ok: true, equipo: [{ nombre: 'Persona Demo', mail: '', tel: '', link: 'https://example.com/#k=demo' }] };
       setTimeout(() => { r.setHeader('Content-Type', 'application/json'); r.end(JSON.stringify(x)); }, 300);
     }); return;
   }

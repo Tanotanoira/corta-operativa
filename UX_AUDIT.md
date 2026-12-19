@@ -22,7 +22,7 @@
 ## Hallazgos críticos (rompen o confunden)
 
 1. **Botones naranjas con texto blanco: contraste 3,1:1 (mínimo 4,5:1).** En todas las pantallas: "Hoja de ruta", "Cómo llegar", "Guardar gasto", "Copiar mi link", número de vencidos en la barra. De día, al sol y en la ruta, es lo primero que deja de leerse. *Componentes: `.btn.p`, `.accesos .pri`, `.badge`, `.diah`.*
-2. **Formulario de Gastos.** Show, Pagó y Fecha no tienen etiqueta asociada (axe: crítico). Si se manda vacío, solo aparece "Completá concepto y monto." abajo y **queda pegado en todas las pantallas siguientes** (se vio en 3 capturas seguidas); el campo que falta no se marca. El botón de foto es el nativo del navegador ("Choose File / No file chosen", en inglés en PC). El monto muestra "0" como si fuera un valor. *Pantalla: Gastos.*
+2. **Formulario de Gastos.** Show, Pagó y Fecha no tienen etiqueta asociada (axe: crítico). Si se manda vacío, solo aparece "Completá concepto y monto." en un aviso abajo durante 4 segundos (corrección: en la primera versión de este informe decía que quedaba pegado; no, se va solo) y el campo que falta no se marca. El botón de foto es el nativo del navegador ("Choose File / No file chosen", en inglés en PC). El monto muestra "0" como si fuera un valor. *Pantalla: Gastos.*
 3. **Botones chicos en acciones frecuentes (menos de 44 px).** "+ Agregar", "Convocar", "Copiar", "Renovar", botones de Choques de agenda y "Sin responsable" (29 px de alto); el selector de tema (36 px); la pastilla de estado (30 px), que ahora es **la única entrada a "Por subir"**. Con el pulgar, en un micro, se erra. *Componentes: `.btn.s`, `#estado`, `#tema`, `.volver`.*
 4. **Banner de iPhone ocupa ~20% de cada pantalla.** Antes de instalar la app en Safari aparece arriba de todo en Hoy, Pendientes, Fechas, Gastos y el show. Es la primera impresión de cada persona del equipo nueva. *Pantallas: todas, solo iPhone sin instalar.*
 5. **Modo claro con textos que casi no se leen.** "HOY" de la tira de días (2:1), el naranja sobre fondo durazno del banner y de la tarjeta del próximo show (2,5:1). *Pantalla: Hoy en modo claro.*
@@ -73,4 +73,30 @@
 6. **Hoy en PC:** reacomodar en 2–3 columnas para no dejar media pantalla vacía.
 7. **Pestañas del show:** reemplazar el número por un indicador que se entienda ("2 faltan" o punto rojo).
 
-**Siguiente paso:** decime qué aprobás (y la decisión del naranja del punto 1) y lo implemento; después vuelvo a correr esta misma auditoría para comparar.
+---
+
+## Resultado después de los cambios (19/12, aprobados por Tano: todo, con naranja más oscuro)
+
+Misma auditoría, mismas pantallas (46 capturas, ahora con Finalizados, Contabilidad y el menú Más).
+
+| | Antes | Después |
+|---|---|---|
+| Problemas de accesibilidad (axe) | 72 de contraste + etiquetas faltantes + orden de encabezados | 0 (el último, un chip amarillo en modo claro, corregido después de la corrida) |
+| Botones de menos de 44 px | ~40 distintos | 0 (quedan solo los círculos de tildar, que miden 26 px pero responden en 46 px) |
+| Scroll horizontal | no | no |
+
+Hecho:
+- Naranja de botones `#CC4410` (4,8:1 con blanco); el naranja de marca `#FF5A1F` queda para logo, bordes y detalles. Avatares con los mismos tonos más oscuros. Modo claro: naranja de texto `#A8360A`, gris, verde y amarillo más oscuros.
+- Todo lo tocable mide 44 px o más.
+- Gastos: etiquetas asociadas, botón propio "Sacar o elegir foto", monto con ejemplo; el error marca el campo en rojo, dice qué falta y lleva el foco.
+- Mismo aviso de error en staff ("Poné el nombre") y contactos.
+- Título de cada pantalla arriba (Hoy, Pendientes, Fechas…) y encabezados en orden (h1 → h2 → h3).
+- Aviso de iPhone: corto, solo en Hoy y con "Ahora no" (vuelve en 7 días).
+- Staff en el celu en dos líneas (persona arriba, acciones abajo).
+- Pendientes: detalle en gris, rojo solo en el chip; "+" para elegir persona.
+- Pestañas del show con número en globo rojo y texto para lectores ("2 por resolver").
+- Sin señal: la pastilla lo dice y aparece una línea "lo que cargues queda guardado en el celu".
+- Carga inicial con esqueleto de tarjetas.
+- PC: Hoy suma "Para resolver" en la columna derecha.
+
+Pendiente (menor): la fecha del gasto se ve mm/dd en Chrome de PC con Windows en inglés (lo decide el navegador; en el celu sale bien).

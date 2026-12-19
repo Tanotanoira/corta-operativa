@@ -26,6 +26,7 @@ function doPost(e) {
     if (!yo) return jsonOut_({ ok: false, error: 'auth', msg: 'Este link no es válido. Pedile a Tano el tuyo.' });
     if (req.op === 'datos') return jsonOut_({ ok: true, datos: datosApp_(yo) });
     if (req.op === 'sync') return jsonOut_({ ok: true, res: syncApp_(yo, req.ops || []) });
+    if (req.op === 'conta') return jsonOut_({ ok: true, conta: contaApp_(yo, !!req.actualizar) });
     if (req.op === 'seguro') return jsonOut_({ ok: true, seguro: planillaSeguro_(yo, String(req.show || '')) });
     if (req.op === 'links' || req.op === 'renovar') {
       if (!yo.esTano) return jsonOut_({ ok: false, error: 'permiso', msg: 'Solo Tano.' });
@@ -180,7 +181,7 @@ function datosApp_(yo) {
     const x = rms[k]; if (!yo.esTano && x.rm.toLowerCase() !== nom) return;
     gastos.push({ art: x.art, rm: x.rm, opciones: opcionesGastos_(ss, x.art), lista: listaGastosApp_(ss, x) });
   });
-  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrsApp_(ss, fechas, giras), pendCfg: pendCfg_(yo), pend: pendApp_(ss, yo, fechas), lugares: lugaresApp_(ss, fechas), staffDir: staffDir, gastos: gastos, adj: adjApp_(ss, fechas), alim: alimApp_(ss),
+  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrsApp_(ss, fechas, giras), pendCfg: pendCfg_(yo), pend: pendApp_(ss, yo, fechas), lugares: lugaresApp_(ss, fechas), staffDir: staffDir, gastos: gastos, adj: adjApp_(ss, fechas), alim: alimApp_(ss), fin: finalizadosApp_(ss, yo),
     puestos: STF.puestos, conf: STF.conf, roles: CONT.roles, ts: new Date().toISOString() };
 }
 
@@ -227,6 +228,7 @@ function syncApp_(yo, ops) {
         else if (op.tipo === 'contacto') r = opContacto_(yo, op);
         else if (op.tipo === 'adjunto') r = opAdjunto_(yo, op);
         else if (op.tipo === 'alim') r = opAlim_(yo, op);
+        else if (op.tipo === 'cobro') r = opCobro_(yo, op);
         else r = { estado: 'error', msg: 'Tipo de cambio desconocido' };
       } catch (e) { console.error(e); r = { estado: 'error', msg: String((e && e.message) || e) }; }
       r.uid = op.uid;

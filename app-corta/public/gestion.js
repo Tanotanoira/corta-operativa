@@ -44,7 +44,7 @@ function textoLimite(x) {
 function cardPendientes(f) {
   const xs = pendientes(f), edita = hayPend(), falta = faltantes(f).length, tareas = xs.filter(x => !x.ok).length - falta;
   const grupos = [...new Set((S.datos.pendCfg || []).map(c => c.g).concat(xs.map(x => x.g)))];
-  return '<h3>Pendientes · ' + (falta ? (falta === 1 ? 'falta 1' : 'faltan ' + falta) : tareas ? 'lo principal está listo' : 'todo listo') + (tareas ? ' · ' + tareas + (tareas === 1 ? ' tarea más' : ' tareas más') : '') + '</h3>' + grupos.map(g => {
+  return '<h2 class="sec">Pendientes · ' + (falta ? (falta === 1 ? 'falta 1' : 'faltan ' + falta) : tareas ? 'lo principal está listo' : 'todo listo') + (tareas ? ' · ' + tareas + (tareas === 1 ? ' tarea más' : ' tareas más') : '') + '</h2>' + grupos.map(g => {
     const ys = xs.filter(x => x.g === g).sort((a, b) => a.ok - b.ok || (a.limite || '9999').localeCompare(b.limite || '9999')); if (!ys.length) return '';
     return '<div class="card"><div class="fila" style="justify-content:space-between"><div class="t1">' + esc(g) + '</div><div class="t2">' + ys.filter(x => x.ok).length + ' de ' + ys.length + '</div></div>' + ys.map(x => filaPend(f, x, edita)).join('') + '</div>';
   }).join('');
@@ -105,7 +105,7 @@ const verLugar = d => (d.dir ? ficha('lugar', 'Dirección', '<b>' + esc(d.dir) +
   (d.notas ? ficha('hora', 'De la última vez', '<div class="pre">' + esc(d.notas) + '</div>') : '');
 function cardLugar(f) {
   const l = lugarVista(f); if (!l) return '';
-  let h = '<h3>Lugar</h3><div class="card">';
+  let h = '<h2 class="sec">Lugar</h2><div class="card">';
   if (S.lugEd === f.id) {
     // ficha nueva: arranca con lo que ya esté en la hoja de ruta de ese día
     const hd = !l.d && S.datos.hdrs && (hojaVista(claveHoja(f))[f.id] || {}).d, d = l.d || { dir: (hd && hd.dir) || '', acceso: (hd && hd.acceso) || '' };
@@ -202,7 +202,7 @@ function cardImportante(f) {
   const c = contactosVista(f)[0], notas = dato(f.notas) && !notaAuto(f.notas) ? f.notas : '';
   const h = (notas ? '<div class="pre nota">' + esc(notas) + '</div>' : '') + (f.arreglo !== undefined ? kv('Arreglo (solo Tano)', f.arreglo || f.tipo || '[A COMPLETAR]') + kv('Pago (solo Tano)', f.pago) : '') +
     (c ? contactoHtml(f, c) : dato(f.clave) ? kv('Contacto', f.clave) : '');
-  return h ? '<h3>Lo importante</h3><div class="card">' + h + '</div>' : '';
+  return h ? '<h2 class="sec">Lo importante</h2><div class="card">' + h + '</div>' : '';
 }
 
 /** Redibuja sin perder la posición del panel derecho en la compu. */
@@ -249,7 +249,7 @@ document.addEventListener('click', async ev => {
   if (a === 'contCerrar') { S.contEd = ''; renderQuieto(); return; }
   if (a === 'contGuardar') {
     const c = contactosVista(f).find(y => y.k === S.contEd), d = { rol: val('#cRol'), nombre: val('#cNom'), empresa: val('#cEmp'), tel: val('#cTel'), mail: val('#cMail'), notas: val('#cNot') };
-    if (!d.nombre && !d.empresa) { toast('Poné el nombre o la empresa.'); return; }
+    if (!d.nombre && !d.empresa) { marcarFalta(['#cNom', '#cEmp'], 'Poné el nombre o la empresa.'); return; }
     const base = {}, cambios = {}; CAMPOS_CONT.forEach(k => { base[k] = c ? dato(c[k]) : ''; if (d[k] !== base[k]) cambios[k] = d[k]; });
     const op = { uid: uid(), tipo: 'contacto', show: f.id, k: c ? c.k : 'C' + uid().replace(/[^0-9a-z]/gi, '').slice(-12), nuevo: !c, para: c ? c.id : $('#cGira') && $('#cGira').checked ? f.gira : f.id, base: base, cambios: cambios };
     S.contEd = ''; renderQuieto(); if (Object.keys(cambios).length) await encolar(op, (f.venue || f.id) + ' · contacto ' + (d.nombre || d.empresa)); return;

@@ -68,15 +68,15 @@ function cuerpoDia(d) {
     (ho.nombre || ho.dir ? ficha('hotel', 'Hotel', '<b>' + esc(ho.nombre || ho.dir) + '</b>' + (ho.nombre && ho.dir ? '<div class="t2">' + esc(ho.dir) + '</div>' : '') + (ho.notas ? '<div class="t2 pre">' + esc(ho.notas) + '</div>' : '') +
       (ho.tel ? '<div class="mapas"><a href="tel:' + esc(ho.tel.replace(/[^\d+]/g, '')) + '">' + esc(ho.tel) + '</a></div>' : '') + mapas(ho.dir || ho.nombre)) : '') +
     (d.traslados ? ficha('viaje', 'Traslados', '<div class="pre">' + esc(d.traslados) + '</div>') : '') +
-    d.bloques.map(b => (b.titulo ? '<h4>' + esc(b.titulo) + '</h4>' : '') + '<div class="linea">' + b.filas.map(r => filaHoja(r)).join('') + '</div>').join('') +
-    (d.notas ? '<h4>Notas</h4><div class="hdr">' + esc(d.notas) + '</div>' : '');
+    d.bloques.map(b => (b.titulo ? '<h3 class="sub">' + esc(b.titulo) + '</h3>' : '') + '<div class="linea">' + b.filas.map(r => filaHoja(r)).join('') + '</div>').join('') +
+    (d.notas ? '<h3 class="sub">Notas</h3><div class="hdr">' + esc(d.notas) + '</div>' : '');
 }
 function cuerpoGeneral(g) {
-  return (g.checklist.length ? '<h4>Checklist de equipo</h4>' + g.checklist.map(c => c.imp ? '<div class="imp">Imprescindible: ' + esc(c.t) + '</div>' : '<div class="req">' + esc(c.t) + '</div>').join('') : '') +
-    (g.viajan ? '<h4>Equipo que viaja</h4><div class="hdr">' + esc(g.viajan) + '</div>' : '') +
-    (g.contactos.length ? '<h4>Contactos de producción</h4>' + g.contactos.map(c => '<div class="req"><div>' + (c.rol ? '<div class="det">' + esc(c.rol) + '</div>' : '') + esc(c.nombre) + '</div>' +
+  return (g.checklist.length ? '<h3 class="sub">Checklist de equipo</h3>' + g.checklist.map(c => c.imp ? '<div class="imp">Imprescindible: ' + esc(c.t) + '</div>' : '<div class="req">' + esc(c.t) + '</div>').join('') : '') +
+    (g.viajan ? '<h3 class="sub">Equipo que viaja</h3><div class="hdr">' + esc(g.viajan) + '</div>' : '') +
+    (g.contactos.length ? '<h3 class="sub">Contactos de producción</h3>' + g.contactos.map(c => '<div class="req"><div>' + (c.rol ? '<div class="det">' + esc(c.rol) + '</div>' : '') + esc(c.nombre) + '</div>' +
       (c.tel ? '<a href="tel:' + esc(c.tel.replace(/[^\d+]/g, '')) + '">' + esc(c.tel) + '</a>' : '') + '</div>').join('') : '') +
-    (g.notas ? '<h4>Notas de producción</h4><div class="hdr">' + esc(g.notas) + '</div>' : '');
+    (g.notas ? '<h3 class="sub">Notas de producción</h3><div class="hdr">' + esc(g.notas) + '</div>' : '');
 }
 const marcaPend = x => x.pend ? '<span class="chip n">⏳ sin subir</span>' : x.quien ? '<span class="t2">Última edición: ' + esc(x.quien) + '</span>' : '';
 
@@ -111,7 +111,7 @@ function tabHoja(f) {
         ((gd && cuerpoGeneral(gd)) || '<div class="t2">Checklist, equipo que viaja, contactos y notas: todavía no hay nada cargado.</div>') + '<div class="pie">' + (g ? marcaPend(g) : '') + '</div></div>';
     }
   } else if (edita) h += '<div class="card vacio"><div class="t1" style="color:var(--tx)">Este show todavía no tiene hoja en la app</div><div style="margin:6px 0 14px">Se arma un día por show con los horarios de siempre, para completar.</div><button class="btn p" data-h="armar">Armar la hoja de ruta</button></div>';
-  if (txt) h += hay ? '<details class="card"><summary>Texto del documento de Drive</summary><div class="hdr" style="margin-top:10px">' + esc(txt) + '</div></details>' : '<h3>Documento de Drive</h3><div class="card hdr">' + esc(txt) + '</div>';
+  if (txt) h += hay ? '<details class="card"><summary>Texto del documento de Drive</summary><div class="hdr" style="margin-top:10px">' + esc(txt) + '</div></details>' : '<h2 class="sec">Documento de Drive</h2><div class="card hdr">' + esc(txt) + '</div>';
   else if (!hay && !edita) h += '<div class="vacio">Este show todavía no tiene hoja de ruta.</div>';
   return h + (f.hdr ? '<div class="links"><a href="' + esc(f.hdr) + '" target="_blank" rel="noopener">Abrir en Drive</a></div>' : '');
 }
@@ -126,7 +126,7 @@ function horariosHoy(prox) {
     const filas = x.d.bloques.flatMap(b => b.filas).filter(r => r.h); if (!filas.length) return '';
     const f = S.datos.fechas.find(y => claveHoja(y) === x.c && y.fecha === x.d.fecha) || S.datos.fechas.find(y => claveHoja(y) === x.c);
     const sig = x.d.fecha === hoy ? filas.findIndex(r => (minutos(r.h) === null ? -1 : minutos(r.h)) >= ya) : -1;
-    return '<h3>Horarios · ' + esc(x.d.fecha === hoy ? 'hoy' : fechaLarga(x.d.fecha)) + '</h3><div class="card hoja"><div class="t1" style="margin-bottom:8px">' + esc(x.d.titulo) + '</div><div class="linea">' + filas.map((r, i) => filaHoja(r, i === sig ? ' sig' : '')).join('') + '</div>' +
+    return '<h2 class="sec">Horarios · ' + esc(x.d.fecha === hoy ? 'hoy' : fechaLarga(x.d.fecha)) + '</h2><div class="card hoja"><div class="t1" style="margin-bottom:8px">' + esc(x.d.titulo) + '</div><div class="linea">' + filas.map((r, i) => filaHoja(r, i === sig ? ' sig' : '')).join('') + '</div>' +
       '<div class="links" style="margin-bottom:0"><button class="btn s" data-show="' + esc(f.id) + '" data-tab="hoja">Ver hoja completa</button></div></div>';
   }).join('');
 }
@@ -172,10 +172,10 @@ function editorHoja(f) {
   const ac = (lista, i) => '<div class="ac">' + (i ? btn('subir', lista, i, '↑', '', 'Subir renglón') : '') + btn('sacar', lista, i, '✕', ' peligro', 'Sacar renglón') + '</div>';
   let h = '<button class="volver" data-h="cerrar">‹ Hoja de ruta</button><h2>' + (e.parte === 'general' ? 'Datos generales' : e.existe ? 'Editar día' : 'Día nuevo') + '</h2><div class="t2" style="margin:0 2px 12px">' + esc(tituloHoja(f)) + '</div><div class="ed">';
   if (e.parte === 'general') {
-    h += '<div class="card"><h4>Checklist de equipo</h4>' + d.checklist.map((c, i) => '<div class="renglon">' + inp('checklist.' + i + '.t', c.t, 'Ej.: guitarra de backup') +
+    h += '<div class="card"><h3 class="sub">Checklist de equipo</h3>' + d.checklist.map((c, i) => '<div class="renglon">' + inp('checklist.' + i + '.t', c.t, 'Ej.: guitarra de backup') +
         '<label class="tilde"><input type="checkbox" data-ed="checklist.' + i + '.imp"' + (c.imp ? ' checked' : '') + '>Imprescindible</label>' + ac('checklist', i) + '</div>').join('') + btn('sumar', 'checklist', 0, '+ Agregar') + '</div>' +
       '<div class="card"><label>Equipo que viaja</label>' + area('viajan', d.viajan, 'Músicos y staff') + '</div>' +
-      '<div class="card"><h4>Contactos de producción</h4>' + d.contactos.map((c, i) => '<div class="renglon">' + inp('contactos.' + i + '.rol', c.rol, 'Rol') + inp('contactos.' + i + '.nombre', c.nombre, 'Nombre') + inp('contactos.' + i + '.tel', c.tel, 'Teléfono', 'type="tel"') + ac('contactos', i) + '</div>').join('') +
+      '<div class="card"><h3 class="sub">Contactos de producción</h3>' + d.contactos.map((c, i) => '<div class="renglon">' + inp('contactos.' + i + '.rol', c.rol, 'Rol') + inp('contactos.' + i + '.nombre', c.nombre, 'Nombre') + inp('contactos.' + i + '.tel', c.tel, 'Teléfono', 'type="tel"') + ac('contactos', i) + '</div>').join('') +
         btn('sumar', 'contactos', 0, '+ Agregar') + '</div>' +
       '<div class="card"><label>Notas de producción</label>' + area('notas', d.notas, 'Notas') + '</div>';
   } else {

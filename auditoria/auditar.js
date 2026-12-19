@@ -67,8 +67,10 @@ async function recorrido(nombre, viewport, opts) {
   for (const tab of ['staff', 'hoja', 'contactos']) { const b = page.locator('[data-tab=' + tab + ']').first(); if (await b.count()) { await b.click(); await espera(500); await foto('show-' + tab, 'Pestaña ' + tab, true); } }
   await axe('Show pestañas');
   // gastos: mandar vacío para ver el error
-  if (await page.locator('nav button[data-v=gastos]').count()) {
-    await clic('nav button[data-v=gastos]'); await foto('gastos', 'Gastos', true); await axe('Gastos');
+  for (const v of ['fin', 'conta']) if (await page.locator('nav button[data-v=' + v + ']').count()) { await clic('nav button[data-v=' + v + ']'); await espera(800); await foto(v, v === 'fin' ? 'Finalizados' : 'Contabilidad', true); await axe(v); }
+  if (await page.locator('nav button[data-v=gastos]').count() || await page.locator('#masB:not([hidden])').count()) {
+    if (!(await page.locator('nav button[data-v=gastos]').count())) { await clic('#masB'); await foto('mas', 'Menú Más'); await axe('Más'); }
+    await clic('[data-v=gastos]'); await foto('gastos', 'Gastos', true); await axe('Gastos');
     const g = page.locator('[data-a=gasto], button:has-text("Guardar gasto"), button:has-text("Guardar")').first();
     if (await g.count()) { await g.click(); await espera(600); await foto('gastos-error', 'Guardar sin completar (error)'); }
   }
@@ -77,7 +79,7 @@ async function recorrido(nombre, viewport, opts) {
   await foto('sin-senal', 'Sin señal');
   await ctx.setOffline(false); await page.evaluate(() => window.dispatchEvent(new Event('online'))); await espera(1500);
   await clic('#estado'); await foto('por-subir', 'Pastilla de arriba → Por subir');
-  if (await page.locator('nav button[data-v=equipo]').count()) { await clic('nav button[data-v=equipo]'); await espera(800); await foto('equipo', 'Equipo'); }
+  if (await page.locator('#masB:not([hidden])').count()) { await clic('#masB'); await clic('[data-v=equipo]'); await espera(800); await foto('equipo', 'Equipo'); }
   // tema claro
   await clic('nav button[data-v=hoy]'); await clic('#tema'); await foto('hoy-claro', 'Modo claro'); await axe('Hoy claro'); await clic('#tema');
   // teclado: foco visible

@@ -143,7 +143,7 @@ function instalada() { return window.matchMedia('(display-mode: standalone)').ma
  * suave = redibujo automático (sincronización): si alguien está escribiendo, no se le toca la pantalla. */
 let claveAntes = '';
 function pintar(m, h, suave) {
-  const clave = [S.vista, S.show, S.tab, S.artGasto, S.agregando, S.formN, S.ed ? S.ed.clave + S.ed.parte : '', S.pen, S.lugEd, S.contEd, S.hoyDia, S.tF, S.adjLink].join('|'), misma = clave === claveAntes, act = document.activeElement;
+  const clave = [S.vista, S.show, S.tab, S.artGasto, S.agregando, S.formN, S.ed ? S.ed.clave + S.ed.parte : '', S.pen, S.lugEd, S.contEd, S.hoyDia, S.tF, S.adjLink, S.finEd, S.finV, S.fF, S.anio].join('|'), misma = clave === claveAntes, act = document.activeElement;
   if (suave && misma && act && m.contains(act) && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName)) return;
   const campos = misma ? [...m.querySelectorAll('input[id],select[id],textarea[id],#gPrev')] : [];
   const det = m.querySelector('.det'), y = misma && det ? det.scrollTop : 0;
@@ -160,17 +160,18 @@ function render(suave) {
   if (S.sync) pill('sync', 'Sincronizando');
   else if (!S.online) pill('off', 'Sin señal' + (nPend ? ' · ' + nPend + ' por subir' : ''));
   else if (nPend) pill('pend', nPend + ' por subir');
-  else pill('ok', S.ult ? 'Al día ' + hora(S.ult) : 'Al día');
-  $('#titulo').innerHTML = 'Corta' + (S.datos ? '<small>' + esc(S.datos.yo.nombre) + '</small>' : '');
+  else pill('ok', S.ult ? 'Al día ' + String(S.ult.getHours()).padStart(2, '0') + ':' + String(S.ult.getMinutes()).padStart(2, '0') : 'Al día');
+  const vt = S.vista === 'show' ? S.volverA : S.vista; $('#titulo').innerHTML = S.datos ? esc(TITULOS[vt] || 'Corta') + '<small>Corta · ' + esc(S.datos.yo.nombre) + '</small>' : 'Corta';
   $('#tema').textContent = document.documentElement.dataset.tema === 'claro' ? '☾' : '☀';
 
   const nav = $('#nav'), problemas = S.conflictos.length + S.errores.length;
   if (!S.k || !S.datos) nav.innerHTML = '';
   else {
-    const tabs = [['hoy', 'Hoy', ICO.hoy], ['fechas', 'Fechas', ICO.cal]];
-    if ((S.datos.gastos || []).length) tabs.push(['gastos', 'Gastos', ICO.plata]);
-    const nV = nVencidos(); tabs.splice(1, 0, ['tareas', 'Pendientes' + (nV ? '<span class="badge">' + nV + '</span>' : ''), ICO.tarea]); // "Por subir" se abre desde la pastilla de arriba
-    if (S.datos.yo.esTano) tabs.push(['equipo', 'Equipo', ICO.gente]);
+    const nV = nVencidos(), tabs = [['hoy', 'Hoy', ICO.hoy], ['tareas', 'Pendientes' + (nV ? '<span class="badge">' + nV + '</span>' : ''), ICO.tarea], ['fechas', 'Fechas', ICO.cal], ['fin', 'Finalizados', ICO.fin]], extra = [];
+    if (S.datos.yo.esTano) tabs.push(['conta', 'Contabilidad', ICO.conta]);
+    if ((S.datos.gastos || []).length) (tabs.length < 5 ? tabs : extra).push(['gastos', 'Gastos', ICO.plata]);
+    if (S.datos.yo.esTano) extra.push(['equipo', 'Equipo', ICO.gente]);
+    S.extra = extra; $('#masB').hidden = !extra.length; // lo que no entra en la barra va al botón ⋯ de arriba
     nav.innerHTML = tabs.map(t => '<button data-v="' + t[0] + '" class="' + (S.vista === t[0] || (S.vista === 'show' && t[0] === S.volverA) ? 'on' : '') + '">' + t[2] + '<span>' + t[1] + '</span></button>').join('');
   }
 
@@ -182,10 +183,11 @@ function render(suave) {
       '<input id="linkIn" placeholder="https://app.cortaproducciones.ar/#k=…" autocomplete="off" autocapitalize="off"><button class="btn p" data-a="entrar" style="width:100%;margin-top:10px">Entrar</button></div>', suave);
     return;
   }
-  if (esIOS() && !instalada()) h += '<div class="banner"><b>Importante en iPhone:</b> instalá la app para que no se borre lo que guardás sin señal.<br>1) Tocá <button class="btn s p" data-a="copiarLink">Copiar mi link</button><br>2) <b>Compartir</b> (el cuadrado con la flecha) → <b>Agregar a inicio</b>.<br>3) Abrila desde el ícono y pegá el link (una sola vez).</div>';
+  if (esIOS() && !instalada() && S.vista === 'hoy' && !(() => { try { return Number(localStorage.getItem('iosHasta') || 0) > Date.now(); } catch (e) { return false; } })()) h += '<div class="banner ios"><b>En iPhone, instalá la app</b> para no perder lo que guardás sin señal: <button class="btn s p" data-a="copiarLink">Copiar mi link</button> → Compartir → Agregar a inicio → abrila y pegá el link. <button class="enl" data-a="ocultarIos">Ahora no</button></div>';
   else if (!instalada() && S.instalar) h += '<div class="banner info">Instalá la app en este dispositivo: queda con su ícono y funciona sin señal. <button class="btn s p" data-a="instalar">Instalar</button></div>';
+  if (S.datos && !S.online && S.vista !== 'pend') h += '<div class="banner info">Sin señal: lo que cargues queda guardado en el celu y se sube solo cuando vuelva.</div>';
   if (problemas && S.vista !== 'pend') h += '<div class="banner">Hay <b>' + problemas + '</b> cambio' + (problemas > 1 ? 's' : '') + ' para revisar. <button class="btn s" data-v="pend">Ver</button></div>';
-  if (!S.datos) { pintar(m, h + '<div class="vacio">' + (S.online ? 'Bajando tus fechas…' : 'Sin señal y todavía no hay nada guardado. Abrila una vez con internet.') + '</div>', suave); return; }
+  if (!S.datos) { pintar(m, h + '<div class="vacio">' + (S.online ? '<div class="esq" aria-hidden="true"><i></i><i></i><i></i></div>Bajando tus fechas… la primera vez tarda unos segundos.' : 'Sin señal y todavía no hay nada guardado. Abrila una vez con internet.') + '</div>', suave); return; }
 
   if (ancho() && (S.vista === 'show' || S.vista === 'fechas')) {
     if (!S.show || !S.datos.fechas.some(x => x.id === S.show)) S.show = (proximo() || S.datos.fechas[0] || {}).id;
@@ -197,6 +199,9 @@ function render(suave) {
   else if (S.vista === 'equipo') h += vistaEquipo();
   else if (S.vista === 'hoy') h += vistaHoy();
   else if (S.vista === 'tareas') h += vistaTareas();
+  else if (S.vista === 'fin') h += vistaFinalizados();
+  else if (S.vista === 'conta') h += vistaConta();
+  else if (S.vista === 'mas') h += vistaMas();
   else h += vistaFechas();
   pintar(m, h, suave);
 }
@@ -210,15 +215,15 @@ const ICO = {
   nube: svg('<path d="M7 18a4.5 4.5 0 1 1 .9-8.9A6 6 0 0 1 19.5 11 3.5 3.5 0 0 1 18 18z"/><path d="M12 11v5m0-5-2 2m2-2 2 2"/>'),
   gente: svg('<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14c2.3.2 4 1.6 4.5 4.5"/>')
 };
-const PALETA = ['#7c5cff', '#2bb3a3', '#e0475b', '#3b82f6', '#0ea5a4', '#a855f7', '#10b981', '#ec4899']; // sin naranjas: el naranja es Corta
+const PALETA = ['#6a48f0', '#18796f', '#c7354a', '#2563eb', '#0b7e7d', '#8b3fd9', '#087a57', '#c42f7c']; // mismos tonos, más oscuros: iniciales blancas legibles (4,5:1) // sin naranjas: el naranja es Corta
 function colorCat(cat) { if (cat === 'Corta Producciones') return '#FF5A1F'; let n = 0; for (const c of String(cat)) n = (n * 31 + c.charCodeAt(0)) >>> 0; return PALETA[n % PALETA.length]; }
 function avatar(cat, tam) {
   tam = tam || 40;
   const st = 'width:' + tam + 'px;height:' + tam + 'px;font-size:' + Math.round(tam * 0.38) + 'px;';
-  if (cat === 'Corta Producciones') return '<div class="av" style="' + st + 'background:#FF5A1F;border-radius:' + Math.round(tam * 0.3) + 'px">C</div>';
+  if (cat === 'Corta Producciones') return '<div class="av" aria-hidden="true" style="' + st + 'background:#CC4410;border-radius:' + Math.round(tam * 0.3) + 'px">C</div>';
   const foto = S.datos && S.datos.fotos && S.datos.fotos[cat];
   const ini = String(cat).split(/\s+/).filter(w => w.length > 2 || /^[A-Z]/.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase() || String(cat).slice(0, 2).toUpperCase();
-  return '<div class="av" style="' + st + 'background:' + (foto ? 'url(' + esc(foto) + ')' : colorCat(cat)) + '">' + (foto ? '' : esc(ini)) + '</div>';
+  return '<div class="av" aria-hidden="true" style="' + st + 'background:' + (foto ? 'url(' + esc(foto) + ')' : colorCat(cat)) + '">' + (foto ? '' : esc(ini)) + '</div>';
 }
 const ancho = () => window.matchMedia('(min-width: 900px)').matches;
 function diasA(f) { const d = fechaDe(f.fecha); if (!d) return null; const h = fechaDe(hoyISO()); return Math.round((d - h) / 86400000); }
@@ -329,12 +334,12 @@ function vistaShow() {
   h += '<div class="accesos">' + (lugar(f) ? '<a href="' + esc(mapa(f)) + '" target="_blank" rel="noopener">Cómo llegar</a>' : '') + '<button data-a="compartir">Compartir</button></div>';
   const nF = faltantes(f).length, lisV = staffVista(f), sinConf = lisV.filter(x => x.nombre && x.conf === 'Pendiente').length;
   const tabs = [['resumen', 'Resumen', nF], ['staff', 'Staff', sinConf], ['hoja', 'Hoja', 0], ['contactos', 'Contactos', 0]];
-  h += '<div class="seg">' + tabs.map(t => '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '">' + t[1] + (t[2] ? ' <b>' + t[2] + '</b>' : '') + '</button>').join('') + '</div>';
+  h += '<div class="seg">' + tabs.map(t => '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '">' + t[1] + (t[2] ? ' <span class="nb" aria-label="' + t[2] + (t[0] === 'staff' ? ' sin confirmar' : ' por resolver') + '">' + t[2] + '</span>' : '') + '</button>').join('') + '</div>';
   if (S.tab === 'staff') return h + tabStaff(f);
   if (S.tab === 'hoja') return S.ed ? editorHoja(f) : h + tabHoja(f);
   if (S.tab === 'contactos') return h + tabContactos(f);
   h += cardImportante(f) + cardPendientes(f) + cardLugar(f);
-  h += '<h3>Datos</h3><div class="card">' +
+  h += '<h2 class="sec">Datos</h2><div class="card">' +
     kv('Fecha', d ? DIAS[d.getDay()] + ' ' + d.toLocaleDateString('es-AR') : f.fechaTxt || 'A confirmar') + kv('Ciudad', f.ciudad) + kv('ID', f.id + (g ? ' · ' + f.gira + ' ' + (g.nombre || '') : '')) +
     kv('Estado', f.estado) + kv('Formato', f.formato) + kv('Responsables', f.resp.join(' y ')) + '</div>';
   h += '<div class="links">' + (f.hdr ? '<a href="' + esc(f.hdr) + '" target="_blank">Hoja de ruta (Drive)</a>' : '') + (f.staffUrl ? '<a href="' + esc(f.staffUrl) + '" target="_blank">Planilla de staff</a>' : '') +
@@ -391,18 +396,18 @@ function vistaGastos() {
   const gs = S.datos.gastos; if (!gs.length) return '<div class="vacio">No cargás gastos.</div>';
   const g = gs.find(x => x.art === S.artGasto) || gs[0]; S.artGasto = g.art;
   let h = '';
-  if (gs.length > 1) h += '<select id="artG">' + gs.map(x => '<option' + (x.art === g.art ? ' selected' : '') + '>' + esc(x.art) + '</option>').join('') + '</select>';
-  h += '<h3>Nuevo gasto · ' + esc(g.art) + '</h3><div class="card">' +
-    '<label>Show</label><select id="gShow">' + g.opciones.map(o => '<option value="' + esc(o.split(' ')[0]) + '">' + esc(o) + '</option>').join('') + '</select>' +
-    '<label>Concepto</label><input id="gConc" placeholder="Nafta, peajes, comida, hotel…">' +
-    '<label>Monto ($)</label><input id="gMonto" inputmode="decimal" placeholder="0">' +
-    '<label>Pagó</label><input id="gPago" value="' + esc(S.datos.yo.nombre) + '">' +
-    '<label>Fecha del gasto</label><input id="gFecha" type="date" value="' + hoyISO() + '">' +
-    '<label>Foto del ticket</label><input id="gFoto" type="file" accept="image/*" capture="environment">' +
+  if (gs.length > 1) h += '<select id="artG" aria-label="Artista">' + gs.map(x => '<option' + (x.art === g.art ? ' selected' : '') + '>' + esc(x.art) + '</option>').join('') + '</select>';
+  h += '<h2 class="sec">Nuevo gasto · ' + esc(g.art) + '</h2><div class="card">' +
+    '<label for="gShow">Show</label><select id="gShow">' + g.opciones.map(o => '<option value="' + esc(o.split(' ')[0]) + '">' + esc(o) + '</option>').join('') + '</select>' +
+    '<label for="gConc">Concepto</label><input id="gConc" placeholder="Nafta, peajes, comida, hotel…">' +
+    '<label for="gMonto">Monto ($)</label><input id="gMonto" inputmode="decimal" placeholder="Ej.: 12500">' +
+    '<label for="gPago">Pagó</label><input id="gPago" value="' + esc(S.datos.yo.nombre) + '">' +
+    '<label for="gFecha">Fecha del gasto</label><input id="gFecha" type="date" value="' + hoyISO() + '">' +
+    '<label>Foto del ticket</label><div class="accesos" style="margin-top:0"><label class="subir">Sacar o elegir foto<input id="gFoto" type="file" accept="image/*" capture="environment" aria-label="Foto del ticket"></label></div>' +
     '<div id="gPrev"></div><button class="btn p" data-a="guardarGasto" style="margin-top:12px;width:100%">Guardar gasto</button>' +
     '<div class="t2" style="margin-top:8px">Si no hay señal queda guardado en el teléfono y se sube solo.</div></div>';
   const pend = S.cola.filter(o => o.op.tipo === 'gasto' && o.op.art === g.art);
-  h += '<h3>Últimos gastos</h3>';
+  h += '<h2 class="sec">Últimos gastos</h2>';
   if (!pend.length && !g.lista.length) h += '<div class="vacio">Todavía no hay gastos.</div>';
   pend.slice().reverse().forEach(o => { h += '<div class="card"><div class="t1">' + esc(o.op.concepto) + ' · ' + plata(o.op.monto) + '</div><div class="t2">' + esc(o.op.show) + ' · pagó ' + esc(o.op.pagado) + '</div><span class="chip n">⏳ por subir</span>' + (o.op.foto ? '<span class="chip">con foto</span>' : '') + '</div>'; });
   g.lista.forEach(x => { h += '<div class="card"><div class="t1">' + esc(x.concepto) + ' · ' + esc(x.monto) + '</div><div class="t2">' + esc(x.show) + ' · pagó ' + esc(x.pagado) + ' · ' + esc(x.fecha) + '</div>' + (x.foto ? '<a class="chip ok" href="' + esc(x.foto) + '" target="_blank">ver foto</a>' : '') + '<span class="chip ok">subido</span></div>'; });
@@ -412,17 +417,17 @@ function vistaGastos() {
 function vistaPend() {
   let h = '';
   if (S.conflictos.length) {
-    h += '<h3>Conflictos: decidí cuál queda</h3>';
+    h += '<h2 class="sec">Conflictos: decidí cuál queda</h2>';
     S.conflictos.forEach(c => {
       h += '<div class="card"><div class="t1">' + esc(c.desc) + '</div><div class="t2">' + esc(c.msg) + '</div>' +
         (c.op.tipo === 'hoja' ? compararHoja(c) : c.op.tipo === 'lugar' ? '<details><summary>Ver lo mío</summary>' + verLugar(c.op.datos) + '</details><details><summary>Ver lo que está</summary>' + (c.actual && c.actual.d ? verLugar(c.actual.d) : '') + '</details>' : '') + '<button class="btn p s" data-c-mio="' + c.uid + '">Dejar lo mío</button><button class="btn s" data-c-suyo="' + c.uid + '">Dejar lo que está</button></div>';
     });
   }
   if (S.errores.length) {
-    h += '<h3>No se pudieron subir</h3>';
+    h += '<h2 class="sec">No se pudieron subir</h2>';
     S.errores.forEach(c => { h += '<div class="card"><div class="t1">' + esc(c.desc) + '</div><div class="t2">' + esc(c.msg) + '</div><button class="btn s" data-e-re="' + c.uid + '">Reintentar</button><button class="btn s peligro" data-e-x="' + c.uid + '">Descartar</button></div>'; });
   }
-  h += '<h3>Por subir</h3>';
+  h += '<h2 class="sec">Por subir</h2>';
   if (!S.cola.length) h += '<div class="vacio">Nada pendiente. Todo lo que cargaste ya está en la Base.</div>';
   S.cola.forEach(o => { h += '<div class="card"><div class="t1">' + esc(o.desc) + '</div><div class="t2">Cargado ' + new Date(o.ts).toLocaleString('es-AR') + '</div></div>'; });
   if (S.cola.length) h += '<button class="btn p" data-a="sync" style="width:100%">Subir ahora</button>';
@@ -431,7 +436,7 @@ function vistaPend() {
 }
 
 function vistaEquipo() {
-  let h = '<h3>Links del equipo (solo vos)</h3>';
+  let h = '<h2 class="sec">Links del equipo (solo vos)</h2>';
   if (!S.equipo) { if (!S.cargandoEq) cargarEquipo(); return h + '<div class="vacio">' + (navigator.onLine ? 'Cargando…' : 'Necesitás señal para ver y renovar links.') + '</div>'; }
   h += '<div class="t2" style="margin:0 4px 10px">Cada link es personal y funciona como contraseña. Si alguien pierde el celu o lo compartió, tocá <b>Renovar</b>: el viejo deja de andar y le mandás el nuevo.</div>';
   S.equipo.forEach(p => {
@@ -512,7 +517,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.agregar) { S.agregando = t.dataset.agregar; render(); const i = $('#nuevoNom'); if (i) i.focus(); return; }
   if (t.dataset.nova) { e.preventDefault(); if (confirm('¿Este show no lleva ' + t.dataset.nova + '?')) await opStaff(f, 'agregar', t.dataset.nova, '', 'No va'); return; }
   if (t.dataset.guardarStaff) {
-    const nom = ($('#nuevoNom').value || '').trim(), conf = $('#nuevoConf').value, gira = $('#nuevoGira') && $('#nuevoGira').checked; if (!nom) { toast('Poné el nombre.'); return; }
+    const nom = ($('#nuevoNom').value || '').trim(), conf = $('#nuevoConf').value, gira = $('#nuevoGira') && $('#nuevoGira').checked; if (!nom) { marcarFalta(['#nuevoNom'], 'Poné el nombre.'); return; }
     S.agregando = '';
     await opStaff(f, 'agregar', t.dataset.guardarStaff, nom, conf);
     if (gira && conf !== 'No') await staffGira(f, t.dataset.guardarStaff, nom, conf);
@@ -526,7 +531,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.cMio) {
     const c = S.conflictos.find(x => x.uid === t.dataset.cMio); if (!c) return;
     S.conflictos = S.conflictos.filter(x => x !== c); await DB.set('conflictos', S.conflictos);
-    if (c.op.tipo === 'pendiente') { await encolar(Object.assign({}, c.op, { uid: uid(), base: c.actual }), c.desc); return; }
+    if (c.op.tipo === 'pendiente' || c.op.tipo === 'cobro') { await encolar(Object.assign({}, c.op, { uid: uid(), base: c.actual }), c.desc); return; }
     if (c.op.tipo === 'contacto') { // si lo borraron, se vuelve a crear entero
       await encolar(Object.assign({}, c.op, { uid: uid() }, c.actual ? { base: c.actual } : { nuevo: true, cambios: Object.assign({}, c.op.base, c.op.cambios), base: {} }), c.desc); return;
     }
@@ -552,6 +557,7 @@ document.addEventListener('click', async e => {
     S.k = m[1]; S.authMal = ''; S.datos = null; await DB.set('k', S.k); await DB.set('datos', null); render(); sincronizar(); return;
   }
   if (a === 'copiarLink') { const l = location.origin + '/#k=' + S.k; try { await navigator.clipboard.writeText(l); toast('Link copiado. Ahora: Compartir → Agregar a inicio.'); } catch (err) { prompt('Copiá tu link:', l); } return; }
+  if (a === 'ocultarIos') { try { localStorage.setItem('iosHasta', String(Date.now() + 7 * 864e5)); } catch (err) {} render(); return; }
   if (a === 'volver') { history.back(); return; }
   if (a === 'compartir') {
     const txt = resumenShow(f);
@@ -565,7 +571,7 @@ document.addEventListener('click', async e => {
   else if (a === 'guardarGasto') {
     const g = S.datos.gastos.find(x => x.art === S.artGasto);
     const monto = Number(String($('#gMonto').value).replace(/\./g, '').replace(',', '.')), conc = $('#gConc').value.trim();
-    if (!conc || !monto) { toast('Completá concepto y monto.'); return; }
+    if (!conc || !monto) { marcarFalta([!conc && '#gConc', !monto && '#gMonto'].filter(Boolean), 'Completá concepto y monto.'); return; }
     if (S.guardando) return;
     S.guardando = true; t.disabled = true;
     try {

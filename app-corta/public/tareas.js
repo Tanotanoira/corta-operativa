@@ -80,8 +80,9 @@ function vistaHoy() {
     } else if (!izq) izq += '<div class="vacio">No tenés fechas próximas.</div>';
     der += avisoVenc(prox.filter(f => diasA(f) <= DIAS_RESOLVER));
   }
+  if (ancho() && hayPend()) { const gs = TAREAS = gruposTareas(); if (gs.length) der += '<h2 class="sec">Para resolver</h2><div class="card">' + gs.slice(0, 6).map((g, i) => filaTarea(g, i)).join('') + (gs.length > 6 ? '<button class="btn s" data-v="tareas" style="margin-top:8px">Ver los ' + gs.length + '</button>' : '') + '</div>'; }
   const ch = choques();
-  if (ch.length) der += '<h3>Choques de agenda</h3>' + ch.map(c => '<div class="card alerta"><div class="t1">' + esc(c.nombre) + ' está en ' + c.shows.length + ' shows el ' + esc(fechaCorta(c.shows[0])) + '</div><div class="links">' + c.shows.map(f => '<button class="btn s" data-show="' + esc(f.id) + '" data-tab="staff">' + esc(f.venue || f.artista) + '</button>').join('') + '</div></div>').join('');
+  if (ch.length) der += '<h2 class="sec">Choques de agenda</h2>' + ch.map(c => '<div class="card alerta"><div class="t1">' + esc(c.nombre) + ' está en ' + c.shows.length + ' shows el ' + esc(fechaCorta(c.shows[0])) + '</div><div class="links">' + c.shows.map(f => '<button class="btn s" data-show="' + esc(f.id) + '" data-tab="staff">' + esc(f.venue || f.artista) + '</button>').join('') + '</div></div>').join('');
   return h + '<div class="hoy"><div>' + izq + '</div><div>' + der + '</div></div>';
 }
 
@@ -112,8 +113,8 @@ function filaTarea(g, i) {
   const det = [g.xs.map(y => (y.f.venue || y.f.ciudad || y.f.id) + ' ' + dm(y.f)).join(' · '), g.staff ? '' : p.x.resp, textoLimite(p.x)].filter(Boolean).join(' · ');
   const chip = g.xs.length > 1 ? '<span class="chip ' + (g.venc ? 'bad' : g.staff ? 'warn' : '') + '">' + g.xs.length + ' fechas</span>' : g.venc ? '<span class="chip bad">Vencido</span>' : g.staff ? '<span class="chip warn">Asignar</span>' : '';
   const abrir = ' data-show="' + esc(p.f.id) + '" data-pen="' + esc(g.r) + '"', pend = g.xs.some(y => y.x.pend) ? ' <span class="pend">⏳</span>' : '';
-  return '<div class="tarea">' + (g.staff ? '<button class="q2"' + abrir + ' aria-label="Elegir ' + esc(g.r) + '">?</button>' : '<button class="tic" data-t="tic" data-x="' + i + '" aria-label="Marcar resuelto: ' + esc(g.r) + '"></button>') +
-    '<button class="cu"' + abrir + '><b>' + esc(g.r) + pend + '</b><span class="' + (g.venc ? 'bad' : '') + '">' + esc((arts ? arts + ' · ' : '') + det) + '</span></button>' + chip + '</div>';
+  return '<div class="tarea">' + (g.staff ? '<button class="q2"' + abrir + ' aria-label="Elegir persona para ' + esc(g.r) + '">+</button>' : '<button class="tic" data-t="tic" data-x="' + i + '" aria-label="Marcar resuelto: ' + esc(g.r) + '"></button>') +
+    '<button class="cu"' + abrir + '><b>' + esc(g.r) + pend + '</b><span>' + esc((arts ? arts + ' · ' : '') + det) + '</span></button>' + chip + '</div>';
 }
 function vistaTareas() {
   if (!hayPend()) return '<div class="vacio">Abrí la app con señal para bajar los pendientes.</div>';
@@ -123,10 +124,10 @@ function vistaTareas() {
   if (S.datos.fechas.some(f => (f.equipo || f.resp).length > 1)) h += '<div class="seg" style="margin-top:0"><button data-p="mio" data-x="" class="' + (S.mio ? '' : 'on') + '">Todo</button><button data-p="mio" data-x="1" class="' + (S.mio ? 'on' : '') + '">A mi cargo</button></div>';
   if (sinResp.length) h += '<div class="card alerta"><div class="t1">Sin responsable</div><div class="links">' + sinResp.map(f => '<button class="btn s" data-show="' + esc(f.id) + '">' + esc((f.venue || f.id) + ' ' + dm(f)) + '</button>').join('') + '</div></div>';
   if (!gs.length) return h + '<div class="card"><div class="t1">' + (S.mio ? 'No tenés nada a cargo sin resolver' : 'Está todo resuelto') + '</div><div class="t2">No falta nada en los shows de los próximos ' + DIAS_RESOLVER + ' días.</div></div>';
-  [['v', 'Vencido', 'bad', 'tocá ○ cuando esté'], ['s', 'Staff sin cubrir', 'warn', 'tocá ? para elegir'], ['p', 'Más adelante', '', '']].forEach(x => {
+  [['v', 'Vencido', 'bad', 'tocá ○ cuando esté'], ['s', 'Staff sin cubrir', 'warn', 'tocá + para elegir'], ['p', 'Más adelante', '', '']].forEach(x => {
     if (S.tF && S.tF !== x[0]) return;
     const ys = gs.filter(g => g.cat === x[0]); if (!ys.length) return;
-    h += '<div class="grupo"><h3 class="' + x[2] + '">' + x[1] + '</h3><span>' + x[3] + '</span></div><div class="card">' + ys.map(g => filaTarea(g, gs.indexOf(g))).join('') + '</div>';
+    h += '<div class="grupo"><h2 class="sec ' + x[2] + '">' + x[1] + '</h2><span>' + x[3] + '</span></div><div class="card">' + ys.map(g => filaTarea(g, gs.indexOf(g))).join('') + '</div>';
   });
   if (S.tF && !c(S.tF)) h += '<div class="vacio">Nada en este grupo. <button class="btn s" data-t="filtro" data-x="' + S.tF + '">Ver todo</button></div>';
   return h;
@@ -208,6 +209,7 @@ function alSubir(op, x) {
     const s = (S.datos.adj = S.datos.adj || {})[op.show] = (S.datos.adj[op.show] || {}), l = s[op.i] = (s[op.i] || []).filter(a => a.k !== op.k);
     if (op.accion === 'agregar' && x.adjunto) l.push({ k: x.adjunto.k, clase: x.adjunto.clase, n: x.adjunto.n, u: x.adjunto.u, quien: x.adjunto.quien });
   }
+  if (op.tipo === 'cobro' && S.datos.fin) { const y = S.datos.fin.shows.find(z => z.id === op.show); if (y) { if ('v' in op.cambios) y.cobro = op.cambios.v; if ('notas' in op.cambios) y.notas = op.cambios.notas; } }
   if (op.tipo === 'alim') (S.datos.alim = S.datos.alim || {})[op.nombre.toLowerCase()] = { r: op.r, d: op.d };
 }
 
