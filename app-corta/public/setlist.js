@@ -47,14 +47,14 @@ function editorSetlist(f) {
 const slDeTexto = t => String(t || '').split(/\r?\n/).map(l => l.replace(/^\s*(\d{1,2}[.)-]?\s+)/, '').trim()).filter(l => l && !/^[-–—_=*]{2,}$/.test(l))
   .reduce((a, l) => { if (/^bis:?$/i.test(l)) { a.bis = true; return a; } a.xs.push({ t: l, bis: a.bis }); return a; }, { xs: [], bis: false }).xs;
 
-/** Páginas del PDF: como mucho 9 canciones y el alto que entra (un título largo ocupa dos renglones). */
+/** Páginas del PDF: como mucho 9 renglones por hoja, como el ejemplo (un título largo ocupa dos). */
 function slPaginas(doc, cs) {
-  const pags = []; let p = [], alto = 0;
+  const pags = []; let p = [], renglones = 0;
   cs.forEach((c, k) => {
     doc.setFont('helvetica', 'bold'); doc.setFontSize(36);
-    const ls = doc.splitTextToSize(limpio(c.t).toUpperCase(), 470), h = 61 + (ls.length - 1) * 31 + (c.bis && (!k || !cs[k - 1].bis) ? 34 : 0);
-    if (p.length && (p.length >= 9 || alto + h > 600)) { pags.push(p); p = []; alto = 0; }
-    p.push({ k: k, ls: ls, raya: c.bis && (!k || !cs[k - 1].bis) }); alto += h;
+    const ls = doc.splitTextToSize(limpio(c.t).toUpperCase(), 470), raya = c.bis && (!k || !cs[k - 1].bis), n = ls.length;
+    if (p.length && renglones + n > 9) { pags.push(p); p = []; renglones = 0; }
+    p.push({ k: k, ls: ls, raya: raya }); renglones += n;
   });
   if (p.length) pags.push(p);
   return pags;
