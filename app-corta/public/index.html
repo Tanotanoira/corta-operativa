@@ -234,10 +234,16 @@ header h1{min-width:0}header h1 small{white-space:nowrap;overflow:hidden;text-ov
 .col-post{max-width:720px}.copy{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.5}
 .tiras{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}.tim{position:relative;display:inline-flex}.tim .btn{position:absolute;top:-8px;right:-8px;min-width:30px;min-height:30px;padding:0;justify-content:center;border-radius:50%;background:var(--card)}
 .alta textarea{min-height:140px;resize:vertical;line-height:1.45}.alta .subir{position:relative;display:flex;justify-content:center;min-height:44px;cursor:pointer}
+/* Deshacer en el aviso de abajo (en vez de "¿Seguro?" en lo que se puede revertir) */
+.toast .deshacer{margin-left:12px;background:none;border:0;color:var(--n2);font:inherit;font-weight:800;min-height:44px;padding:0 6px;cursor:pointer}
+.toast{display:flex;align-items:center;justify-content:space-between}.toast[hidden]{display:none}
+.seg4 button{font-size:13px;padding-left:4px;padding-right:4px}
+.res-busq{padding:2px 14px}.res-busq .stf{text-decoration:none;color:var(--tx)}.res-busq .cu2{flex:1;min-width:0;text-align:left}.res-busq b{display:block;font-weight:700}.res-busq .t2{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#qTodo{margin-bottom:6px}
 </style>
 </head>
 <body>
-<header><div class="marca">C</div><h1 id="titulo">Corta</h1><button id="estado" class="pill off"><i></i>…</button><button class="icono" id="tema" title="Modo claro / oscuro" aria-label="Modo claro / oscuro">☾</button><button class="icono" id="masB" data-v="mas" aria-label="Más opciones" hidden>⋯</button></header>
+<header><div class="marca">C</div><h1 id="titulo">Corta</h1><button id="estado" class="pill off"><i></i>…</button><button class="icono" id="buscarB" data-v="buscar" title="Buscar en todo (tecla /)" aria-label="Buscar en todo"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button><button class="icono" id="masB" data-v="mas" aria-label="Más opciones" hidden>⋯</button></header>
 <main id="main"><div class="vacio">Cargando…</div></main>
 <div id="toast" class="toast" role="status" hidden></div>
 <nav id="nav"></nav>
@@ -250,5 +256,6 @@ header h1{min-width:0}header h1 small{white-space:nowrap;overflow:hidden;text-ov
 <script src="/cierre.js"></script>
 <script src="/altas.js"></script>
 <script src="/posteos.js"></script>
+<script src="/buscar.js"></script>
 </body>
 </html>

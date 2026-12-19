@@ -27,7 +27,7 @@ function cronograma(filas, esHoy, titulo) {
     filas.map((r, i) => filaHoja(r, i === sig ? ' sig' : esHoy && (sig < 0 || i < sig) ? ' ya' : '')).join('') + '</div>';
 }
 function cardAhora(f, esHoy, filas) {
-  let k = enDias(diasA(f)) + ' · ' + fechaCorta(f), q = f.venue || 'A confirmar';
+  let k = enDias(diasA(f)) + ' · ' + fechaCorta(f), q = f.venue || SIN_LUGAR;
   if (esHoy && filas.length) {
     const ya = ahoraMin(), r = filas.find(x => minutos(x.h) !== null && minutos(x.h) >= ya);
     if (r) { k = 'Lo próximo · ' + enRato(minutos(r.h) - ya); q = r.q + ' ' + r.h; } else k = 'Hoy · cronograma terminado';
@@ -74,7 +74,7 @@ function vistaHoy() {
     hojaDe(sel).forEach(hj => { izq += '<div class="card hoja">' + cronograma(hj.filas, esHoy, hj.d.titulo) + '</div>'; });
     const nx = prox.find(f => f.fecha > sel);
     if (nx) {
-      izq += '<div class="card prox"><div class="tap" data-show="' + esc(nx.id) + '"><div class="cuenta">Próximo show · ' + esc(enDias(diasA(nx)).toLowerCase()) + '</div><div class="q">' + esc(nx.venue || 'A confirmar') + '</div>' +
+      izq += '<div class="card prox"><div class="tap" data-show="' + esc(nx.id) + '"><div class="cuenta">Próximo show · ' + esc(enDias(diasA(nx)).toLowerCase()) + '</div><div class="q">' + esc(nx.venue || SIN_LUGAR) + '</div>' +
         '<div class="fila" style="margin-top:6px">' + avatar(nx.cat || nx.artista, 30) + '<div class="t2">' + esc([nx.artista, nx.ciudad, fechaCorta(nx)].filter(Boolean).join(' · ')) + '</div></div></div>' + accesosShow(nx, 'hoja') + '</div>';
       der += cardStaff(nx, 'Staff del próximo show');
     } else if (!izq) izq += '<div class="vacio">No tenés fechas próximas.</div>';
@@ -228,10 +228,10 @@ document.addEventListener('click', async ev => {
   if (a === 'filtro') { S.tF = S.tF === t.dataset.x ? '' : t.dataset.x; render(); return; }
   if (a === 'tic') {
     const g = TAREAS[+t.dataset.x]; if (!g) return;
-    if (g.xs.length > 1 && !confirm('¿' + g.r + ' listo en las ' + g.xs.length + ' fechas? (' + g.xs.map(y => y.f.venue || y.f.id).join(', ') + ')')) return;
     t.disabled = true;
+    const antes = g.xs.map(y => ({ f: y.f, x: y.x, v: y.x.v || 'Falta' }));
     for (const y of g.xs) await cambiarPend(y.f, y.x, { v: 'Resuelto' });
-    toast(g.r + ' resuelto' + (g.xs.length > 1 ? ' en ' + g.xs.length + ' fechas' : '') + '. Si fue un error, abrilo y volvé a ponerlo en Falta.');
+    toast(g.r + ' resuelto' + (g.xs.length > 1 ? ' en ' + g.xs.length + ' fechas (' + g.xs.map(y => y.f.venue || y.f.id).join(', ') + ')' : '') + '.', async () => { for (const a of antes) await cambiarPend(a.f, a.x, { v: a.v }); });
     return;
   }
   const f = S.datos.fechas.find(x => x.id === S.show); if (!f) return;

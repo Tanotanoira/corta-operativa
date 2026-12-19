@@ -16,6 +16,7 @@ Antes de crear o editar cualquier componente visual o estilo de la app:
 
 ## Reglas de trabajo
 - La Base es la fuente de verdad. La app nunca pisa datos: cola con id único por cambio, conflictos para decidir, todo queda en "Historial app".
+- **El staff lo cargan solo Tano, el Responsable, el 2° responsable y el road manager** del show (en la app y en la Base). Nunca cada persona del staff por su cuenta (ni por link ni por formulario): los datos para el seguro y los accesos no pueden tener errores de tipeo, porque si fallan a esa persona le pueden prohibir el ingreso a trabajar. No proponer ni construir carga individual de staff.
 - No cambiar datos reales de la Base (shows, staff, gastos, liquidaciones) sin OK de Tano. Para probar escrituras, pedir permiso o usar un show de prueba.
 - Nunca mandar mails ni mensajes a terceros sin OK.
 - Lo que no esté en ninguna fuente va como `[A COMPLETAR]`; no inventar horarios, montos ni contactos.

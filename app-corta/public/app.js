@@ -43,7 +43,16 @@ const hoyISO = () => { const d = new Date(); return d.getFullYear() + '-' + Stri
 const fechaDe = iso => { if (!iso) return null; const [a, m, d] = iso.split('-').map(Number); return new Date(a, m - 1, d); };
 const hora = d => d ? d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : '';
 
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 4000); }
+/** Aviso abajo. Con deshacer: botón "Deshacer" por 6 s (en vez de preguntar "¿Seguro?" en lo que se puede revertir). */
+function toast(msg, deshacer, etiqueta) {
+  const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t);
+  if (deshacer) {
+    const b = document.createElement('button'); b.className = 'deshacer'; b.textContent = etiqueta || 'Deshacer';
+    b.onclick = async () => { t.hidden = true; clearTimeout(toast.t); await deshacer(); if (!etiqueta) toast('Listo, quedó como antes.'); };
+    t.appendChild(b);
+  }
+  toast.t = setTimeout(() => { t.hidden = true; }, deshacer ? 6000 : 4000);
+}
 
 /* ---------- Comunicación ---------- */
 async function api(cuerpo, ms) {
@@ -119,6 +128,7 @@ async function sincronizar() {
 
 async function encolar(op, desc, foto) {
   const o = { uid: op.uid, ts: Date.now(), op: op, desc: desc, foto: !!foto };
+  try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {} // Android: confirma el toque con la mano ocupada
   await DB.encolar(o); S.cola = await DB.cola(); render();
   sincronizar();
 }
@@ -146,7 +156,7 @@ function instalada() { return window.matchMedia('(display-mode: standalone)').ma
  * suave = redibujo automático (sincronización): si alguien está escribiendo, no se le toca la pantalla. */
 let claveAntes = '';
 function pintar(m, h, suave) {
-  const clave = [S.vista, S.alta ? S.alta.modo + S.alta.rev : '', S.post, S.ped ? 'ed' + S.ped.rev : '', S.pModo, S.pDia, S.pMes, S.show, S.tab, S.artGasto, S.agregando, S.formN, S.ed ? S.ed.clave + S.ed.parte : '', S.pen, S.lugEd, S.contEd, S.hoyDia, S.tF, S.adjLink, S.finEd, S.finV, S.fF, S.anio].join('|'), misma = clave === claveAntes, act = document.activeElement;
+  const clave = [S.vista, S.vista === 'buscar' ? 'b' : '', S.alta ? S.alta.modo + S.alta.rev : '', S.post, S.ped ? 'ed' + S.ped.rev : '', S.pModo, S.pDia, S.pMes, S.show, S.tab, S.artGasto, S.agregando, S.formN, S.ed ? S.ed.clave + S.ed.parte : '', S.pen, S.lugEd, S.contEd, S.hoyDia, S.tF, S.adjLink, S.finEd, S.finV, S.fF, S.anio].join('|'), misma = clave === claveAntes, act = document.activeElement;
   if (suave && misma && act && m.contains(act) && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName)) return;
   const campos = misma ? [...m.querySelectorAll('input[id],select[id],textarea[id],#gPrev')] : [];
   const det = m.querySelector('.det'), y = misma && det ? det.scrollTop : 0;
@@ -166,7 +176,7 @@ function render(suave) {
   else if (nPend) pill('pend', nPend + ' por subir');
   else pill('ok', S.ult ? 'Al día ' + String(S.ult.getHours()).padStart(2, '0') + ':' + String(S.ult.getMinutes()).padStart(2, '0') : 'Al día');
   const vt = S.vista === 'show' ? S.volverA : S.vista === 'alta' ? S.volverAlta || 'fechas' : S.vista; $('#titulo').innerHTML = S.datos ? esc((typeof TITULOS !== 'undefined' && TITULOS[vt]) || 'Corta') + '<small>Corta · ' + esc(S.datos.yo.nombre) + '</small>' : 'Corta';
-  $('#tema').textContent = document.documentElement.dataset.tema === 'claro' ? '☾' : '☀';
+  if ($('#tema')) $('#tema').textContent = document.documentElement.dataset.tema === 'claro' ? 'Pasar a modo oscuro' : 'Pasar a modo claro';
 
   const nav = $('#nav'), problemas = S.conflictos.length + S.errores.length;
   if (!S.k || !S.datos) nav.innerHTML = '';
@@ -174,10 +184,9 @@ function render(suave) {
     const nV = nVencidos(), nP = nPosteosHoy(), todas = [['hoy', 'Hoy', ICO.hoy], ['tareas', 'Pendientes' + (nV ? '<span class="badge">' + nV + '</span>' : ''), ICO.tarea], ['fechas', 'Fechas', ICO.cal], ['posteos', 'Posteos' + (nP ? '<span class="badge">' + nP + '</span>' : ''), ICO.posteo]];
     if (S.datos.yo.esTano || S.datos.yo.conta) todas.push(['conta', 'Contabilidad', ICO.conta]); // Tano, o responsable de alguna producción
     if ((S.datos.gastos || []).length) todas.push(['gastos', 'Gastos', ICO.plata]);
-    todas.push(['fin', 'Finalizados', ICO.fin]);
     const tabs = todas.slice(0, 5), extra = todas.slice(5); // lo que no entra en la barra va al botón ⋯
     if (S.datos.yo.esTano) extra.push(['equipo', 'Equipo', ICO.gente]);
-    S.extra = extra; $('#masB').hidden = !extra.length; // lo que no entra en la barra va al botón ⋯ de arriba
+    S.extra = extra; $('#masB').hidden = false; // ⋯ de arriba: lo que no entra en la barra, Por subir y el modo claro/oscuro
     nav.innerHTML = tabs.map(t => '<button data-v="' + t[0] + '" class="' + (S.vista === t[0] || (S.vista === 'show' && t[0] === S.volverA) || (S.vista === 'alta' && t[0] === S.volverAlta) ? 'on' : '') + '">' + t[2] + '<span>' + t[1] + '</span></button>').join('');
   }
 
@@ -194,7 +203,8 @@ function render(suave) {
   if (problemas && S.vista !== 'pend') h += '<div class="banner">Hay <b>' + problemas + '</b> cambio' + (problemas > 1 ? 's' : '') + ' para revisar. <button class="btn s" data-v="pend">Ver</button></div>';
   if (!S.datos) { pintar(m, h + '<div class="vacio">' + (S.online ? '<div class="esq" aria-hidden="true"><i></i><i></i><i></i></div>Bajando tus fechas… la primera vez tarda unos segundos.' : 'Sin señal y todavía no hay nada guardado. Abrila una vez con internet.') + '</div>', suave); return; }
 
-  if (ancho() && (S.vista === 'show' || S.vista === 'fechas')) {
+  if (S.vista === 'fin') { S.vista = 'fechas'; S.modo = 'fin'; } // el viejo acceso directo lleva a Fechas → Finalizados
+  if (ancho() && (S.vista === 'show' || (S.vista === 'fechas' && S.modo !== 'fin'))) {
     if (!S.show || !S.datos.fechas.some(x => x.id === S.show)) S.show = (proximo() || S.datos.fechas[0] || {}).id;
     h += '<div class="split"><div>' + vistaFechas() + '</div><div class="det">' + (S.show ? vistaShow() : '') + '</div></div>';
   }
@@ -209,6 +219,7 @@ function render(suave) {
   else if (S.vista === 'mas') h += vistaMas();
   else if (S.vista === 'alta' && S.alta) h += vistaAlta();
   else if (S.vista === 'posteos') h += vistaPosteos();
+  else if (S.vista === 'buscar') h += vistaBuscar();
   else h += vistaFechas();
   pintar(m, h, suave);
 }
@@ -296,13 +307,16 @@ function vistaGiras() {
   }).join('');
 }
 
+/** Dato que falta (no es lo mismo que "A confirmar", que es un Estado). */
+const SIN_LUGAR = 'Lugar [A COMPLETAR]';
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function vistaFechas() {
   const cats = [...new Set(S.datos.fechas.map(f => f.cat || f.artista))];
   const q = norm(S.buscar).trim();
   const fs = S.datos.fechas.filter(f => (!S.filtro || (f.cat || f.artista) === S.filtro) && (!q || norm([f.venue, f.ciudad, f.artista, f.id, f.gira].join(' ')).indexOf(q) >= 0));
   let h = '<div class="fila-buscar"><input id="buscar" type="search" placeholder="Buscar lugar, ciudad o artista" aria-label="Buscar" value="' + esc(S.buscar) + '"><button class="btn p" data-al="abrir" aria-label="Nueva fecha o gira">+ Nueva</button></div>';
-  h += '<div class="seg">' + [['', 'Lista'], ['cal', 'Calendario']].concat(Object.keys(S.datos.giras).length ? [['gira', 'Por gira']] : []).map(x => '<button data-modo="' + x[0] + '" class="' + (S.modo === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>';
+  h += '<div class="seg seg4">' + [['', 'Lista'], ['cal', 'Calendario']].concat(Object.keys(S.datos.giras).length ? [['gira', 'Por gira']] : [], [['fin', 'Finalizados']]).map(x => '<button data-modo="' + x[0] + '" class="' + (S.modo === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>';
+  if (S.modo === 'fin') return h + vistaFinalizados(); // Finalizados vive adentro de Fechas (deja lugar a Posteos en la barra)
   if (cats.length > 1) {
     h += '<div class="filtros"><button class="filtro todos' + (!S.filtro ? ' on' : '') + '" data-filtro="">Todos</button>' +
       cats.map(c => '<button class="filtro' + (S.filtro === c ? ' on' : '') + '" data-filtro="' + esc(c) + '">' + avatar(c, 24) + esc(c) + '</button>').join('') + '</div>';
@@ -324,7 +338,7 @@ function tarjeta(f) {
     return '<div class="card tap' + (ancho() && S.show === f.id ? ' sel' : '') + '" data-show="' + esc(f.id) + '"><div class="fila">' +
       '<div class="dia"><div class="d">' + (d ? d.getDate() : '–') + '</div><div class="s">' + (d ? DIAS[d.getDay()] : 'a conf.') + '</div></div>' +
       avatar(f.cat || f.artista, 38) + '<div style="flex:1;min-width:0">' +
-      '<div class="t1">' + esc(f.venue || 'A confirmar') + '</div>' +
+      '<div class="t1">' + esc(f.venue || SIN_LUGAR) + '</div>' +
       '<div class="t2">' + esc(f.cat === 'Corta Producciones' ? f.artista + ' · Corta' : f.artista) + (f.ciudad ? ' · ' + esc(f.ciudad) : '') + '</div>' +
       '<span class="chip ' + (f.estado === 'Confirmado' ? 'ok' : 'warn') + '">' + esc(f.estado || 'A confirmar') + '</span>' +
       (g ? '<span class="chip">' + esc(f.gira) + '</span>' : '') + (f.formato ? '<span class="chip">' + esc(f.formato) + '</span>' : '') +
@@ -338,7 +352,7 @@ function vistaShow() {
   const d = fechaDe(f.fecha), g = f.gira && S.datos.giras[f.gira];
   const nD = diasA(f);
   let h = (ancho() ? '' : '<button class="volver" data-a="volver">‹ ' + (S.volverA === 'hoy' ? 'Hoy' : S.volverA === 'tareas' ? 'Pendientes' : 'Fechas') + '</button>') +
-    '<div class="cab">' + avatar(f.cat || f.artista, 54) + '<div><h2>' + esc(f.venue || 'A confirmar') + '</h2><div class="t2">' + esc(f.artista) + (f.ciudad ? ' · ' + esc(f.ciudad) : '') +
+    '<div class="cab">' + avatar(f.cat || f.artista, 54) + '<div><h2>' + esc(f.venue || SIN_LUGAR) + '</h2><div class="t2">' + esc(f.artista) + (f.ciudad ? ' · ' + esc(f.ciudad) : '') +
     (nD !== null && nD >= 0 ? ' · ' + (nD === 0 ? 'hoy' : nD === 1 ? 'mañana' : 'en ' + nD + ' días') : '') + '</div></div></div>';
   h += '<div class="accesos">' + (lugar(f) ? '<a href="' + esc(mapa(f)) + '" target="_blank" rel="noopener">Cómo llegar</a>' : '') + '<button data-a="compartir">Compartir</button></div>';
   const nF = faltantes(f).length, lisV = staffVista(f), sinConf = lisV.filter(x => x.nombre && x.conf === 'Pendiente').length;
@@ -349,7 +363,7 @@ function vistaShow() {
   if (S.tab === 'contactos') return h + tabContactos(f);
   h += cardImportante(f) + cardPendientes(f) + cardLugar(f);
   h += '<h2 class="sec">Datos</h2><div class="card">' +
-    kv('Fecha', d ? DIAS[d.getDay()] + ' ' + d.toLocaleDateString('es-AR') : f.fechaTxt || 'A confirmar') + kv('Ciudad', f.ciudad) + kv('ID', f.id + (g ? ' · ' + f.gira + ' ' + (g.nombre || '') : '')) +
+    kv('Fecha', d ? DIAS[d.getDay()] + ' ' + d.toLocaleDateString('es-AR') : f.fechaTxt || (f.estado === 'A confirmar' ? 'A confirmar' : '[A COMPLETAR]')) + kv('Ciudad', f.ciudad) + kv('ID', f.id + (g ? ' · ' + f.gira + ' ' + (g.nombre || '') : '')) +
     kv('Estado', f.estado) + kv('Formato', f.formato) + kv('Responsables', f.resp.join(' y ')) + '</div>';
   h += '<div class="links">' + (f.hdr ? '<a href="' + esc(f.hdr) + '" target="_blank">Hoja de ruta (Drive)</a>' : '') + (f.staffUrl ? '<a href="' + esc(f.staffUrl) + '" target="_blank">Planilla de staff</a>' : '') +
     (f.conta ? '<a href="' + esc(f.conta) + '" target="_blank">Liquidación</a>' : '') + '</div>';
@@ -524,7 +538,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.tab) { S.tab = t.dataset.tab; S.agregando = ''; render(); return; }
   const f = S.datos && S.datos.fechas.find(x => x.id === S.show);
   if (t.dataset.agregar) { S.agregando = t.dataset.agregar; render(); const i = $('#nuevoNom'); if (i) i.focus(); return; }
-  if (t.dataset.nova) { e.preventDefault(); if (confirm('¿Este show no lleva ' + t.dataset.nova + '?')) await opStaff(f, 'agregar', t.dataset.nova, '', 'No va'); return; }
+  if (t.dataset.nova) { e.preventDefault(); const p = t.dataset.nova; await opStaff(f, 'agregar', p, '', 'No va'); toast('Marcado: este show no lleva ' + p + '.', () => opStaff(f, 'quitar', p, '', '', { nombre: '', conf: 'No va' })); return; }
   if (t.dataset.guardarStaff) {
     const nom = ($('#nuevoNom').value || '').trim(), conf = $('#nuevoConf').value, gira = $('#nuevoGira') && $('#nuevoGira').checked; if (!nom) { marcarFalta(['#nuevoNom'], 'Poné el nombre.'); return; }
     S.agregando = '';
@@ -534,8 +548,9 @@ document.addEventListener('click', async e => {
     return;
   }
   if (t.dataset.quitar) {
-    const [p, n, c] = t.dataset.quitar.split('|'); if (!confirm('¿Sacar a ' + n + ' de ' + p + '?')) return;
-    await opStaff(f, 'quitar', p, '', '', { nombre: n, conf: c }); return;
+    const [p, n, c] = t.dataset.quitar.split('|');
+    await opStaff(f, 'quitar', p, '', '', { nombre: n, conf: c });
+    toast('Sacaste a ' + n + ' de ' + p + '.', () => opStaff(f, 'agregar', p, n, c)); return;
   }
   if (t.dataset.cMio) {
     const c = S.conflictos.find(x => x.uid === t.dataset.cMio); if (!c) return;

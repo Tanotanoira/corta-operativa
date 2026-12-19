@@ -58,6 +58,10 @@ function cardPosteosDia(iso) {
 /* ---------- Sección Posteos ---------- */
 function vistaPosteos() {
   if (S.ped) return formPost();
+  if (ancho()) { // PC: lista a la izquierda, detalle a la derecha (como Fechas)
+    const ps = posteosVista(); if (!S.post || !ps.some(p => p.id === S.post)) { const p0 = ps.find(p => p.fecha >= hoyISO() && p.estado !== 'Cancelado') || ps[0]; S.post = p0 ? p0.id : null; }
+    return '<div class="split"><div>' + listaPosteos() + '</div><div class="det">' + (S.post ? detallePost() : '<div class="vacio">Elegí un posteo.</div>') + '</div></div>';
+  }
   return '<div class="col-post">' + (S.post ? detallePost() : listaPosteos()) + '</div>';
 }
 function listaPosteos() {
@@ -102,7 +106,7 @@ function detallePost() {
   const p = posteosVista().find(x => x.id === S.post);
   if (!p) { S.post = null; return vistaPosteos(); }
   const f = p.show && S.datos.fechas.find(x => x.id === p.show), m = miniSrc(p), ed = puedeEditarPost(p);
-  let h = '<button class="volver" data-po="cerrar">‹ Posteos</button>' +
+  let h = (ancho() ? '' : '<button class="volver" data-po="cerrar">‹ Posteos</button>') +
     '<div class="cab">' + avatar(p.cuenta || '?', 54) + '<div><h2>' + esc(p.cuenta || 'Sin cuenta') + '</h2><div class="t2">' + esc(diaLargo(p.fecha) + (p.hora ? ' · ' + p.hora : '') + ' · ' + (p.formato || 'Post')) + '</div></div></div>' +
     '<div class="chs">' + chipPost(p) + (p.nuevo || p.pend ? '<span class="chip n">⏳ sin subir</span>' : '') + '</div>';
   if (m || p.imgs.length) h += '<div class="card imgs">' + (m ? '<img class="grande" alt="Imagen del posteo" src="' + m + '">' : '') +
@@ -123,6 +127,11 @@ function abrirFormPost(p) {
   const d = p ? { fecha: p.fecha, hora: p.hora, cuenta: p.cuenta, formato: p.formato, copy: p.copy, colab: p.colab, resp: p.resp, show: p.show, material: p.material, notas: p.notas }
     : { fecha: S.pDia || hoyISO(), hora: '', cuenta: '', formato: 'Post', copy: '', colab: '', resp: S.datos.yo.nombre, show: '', material: '', notas: '' };
   S.ped = { id: p ? p.id : '', base: p ? p.rev : null, orig: Object.assign({}, d), v: d, nuevas: [], quitar: [], imgs: p ? p.imgs.slice() : [], rev: 1 };
+  const b = !p && borradorLeer('borradorPost');
+  if (b && Object.keys(b).some(k => k !== 'fecha' && k !== 'formato' && k !== 'resp' && String(b[k] || '').trim())) {
+    Object.assign(S.ped.v, b);
+    setTimeout(() => toast('Seguís con el posteo que habías empezado (sin las imágenes).', () => { borradorGuardar('borradorPost', null); S.ped.v = Object.assign({}, S.ped.orig); S.ped.rev++; render(); }, 'Empezar de cero'), 50);
+  }
   render(); window.scrollTo(0, 0);
 }
 function leerFormPost() {
@@ -186,6 +195,7 @@ async function guardarPost(btn) {
   }
   for (const u of e.quitar) await encolar({ uid: uid(), tipo: 'posteoImg', accion: 'quitar', post: ref, url: u, mini: '' }, 'Sacar imagen de ' + titulo);
   for (const x of e.nuevas) await encolar({ uid: uid(), tipo: 'posteoImg', accion: 'agregar', post: ref, b64: x.b64, mime: 'image/jpeg', mini: x.mini }, 'Imagen para ' + titulo, true);
+  if (!e.id) borradorGuardar('borradorPost', null);
   S.ped = null; S.post = ref;
   toast(navigator.onLine ? 'Posteo guardado. Subiendo…' : 'Posteo guardado en el teléfono. Se sube cuando haya señal.');
   render(); window.scrollTo(0, 0);
@@ -220,7 +230,7 @@ document.addEventListener('click', async ev => {
   else if (a === 'cerrar') history.back();
   else if (a === 'nuevo') { history.pushState({ post: 1 }, ''); abrirFormPost(null); }
   else if (a === 'editar' && p) abrirFormPost(p);
-  else if (a === 'cancelar') { if (!S.post) history.back(); else { S.ped = null; render(); } } // nuevo: Atrás lo cierra
+  else if (a === 'cancelar') { if (!S.post) { borradorGuardar('borradorPost', null); history.back(); } else { S.ped = null; render(); } } // nuevo: Atrás lo cierra
   else if (a === 'guardar') await guardarPost(t);
   else if (a === 'copiar' && p) { try { await navigator.clipboard.writeText(p.copy); toast('Copy copiado.'); } catch (e) { prompt('Copiá el copy:', p.copy); } }
   else if (a === 'copiarColab' && p) { try { await navigator.clipboard.writeText(p.colab); toast('Colaboradores copiados.'); } catch (e) { prompt('Copiá:', p.colab); } }
@@ -253,6 +263,7 @@ document.addEventListener('change', async ev => {
   for (const f of fs) { try { S.ped.nuevas.push({ b64: await imgB64(f, 2160, 0.9), mini: await imgB64(f, 240, 0.6) }); } catch (e) { toast('No pude leer ' + f.name); } }
   S.ped.rev++; render();
 });
+document.addEventListener('input', ev => { if (S.ped && !S.ped.id && ev.target.closest('.alta')) { leerFormPost(); borradorGuardar('borradorPost', S.ped.v); } });
 document.addEventListener('input', ev => { if (ev.target.id === 'pCo') { const c = $('#pCuenta'); if (c) c.textContent = ev.target.value.length + ' / ' + MAX_COPY; } });
 window.addEventListener('popstate', () => { if (S.vista === 'posteos' && (S.post || S.ped)) { S.ped = null; S.post = null; if (S.volverPost) { S.vista = S.volverPost; S.volverPost = ''; } render(); window.scrollTo(0, 0); } });
 /** Para el número de la barra: posteos de hoy sin publicar. */

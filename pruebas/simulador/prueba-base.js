@@ -13,6 +13,13 @@ const ids = nombre => B.tabla(nombre).map(f => f['ID']).filter(Boolean);
 
 const antes = B.tabla('Shows').filter(f => ['S01', 'S03'].includes(f.ID)).map(f => JSON.stringify(f));
 
+intento('staff: solo lo carga quien está a cargo', () => {
+  const r = r0(B.sync(B.links.beto, { tipo: 'staff', show: 'S01', accion: 'agregar', puesto: 'Sonidista', nombre: 'Persona Inventada', conf: 'Confirmado' }));
+  ok(r.estado === 'error', 'Beto (no está a cargo de S01) no puede cargar staff: ' + r.msg);
+  const r2 = r0(B.sync(B.links.ana, { tipo: 'staff', show: 'S01', accion: 'agregar', puesto: 'Sonidista', nombre: 'Persona Inventada', conf: 'Confirmado' }));
+  ok(r2.estado !== 'error' || !/No tenés asignado/.test(r2.msg), 'Ana (Responsable de S01) sí puede: ' + (r2.resumen || r2.msg));
+});
+
 intento('datos', () => {
   const d = B.api(B.links.tano, { op: 'datos' });
   ok(d.ok && d.datos.fechas.length === 5, 'datos de Tano: 5 fechas');

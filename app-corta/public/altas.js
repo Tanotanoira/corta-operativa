@@ -75,8 +75,18 @@ const puedeSumarAGira = g => S.datos.yo.esTano || g.nuevo || S.datos.fechas.some
 
 const ALTA_EST = ['A confirmar', 'Confirmado'], ALTA_TIPOS = ['Management', 'Producción', 'Booking'];
 
+/* Borrador: si te interrumpen a mitad de una alta, lo escrito queda guardado en el teléfono */
+const BORR_ALTA = 'borradorAlta';
+const borradorLeer = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+const borradorGuardar = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch (e) {} };
+
 function abrirAlta(gid) {
   S.alta = { modo: gid ? 'sumar' : 'fecha', gid: gid || '', n: 1, v: {}, rev: 1 };
+  const b = borradorLeer(BORR_ALTA);
+  if (b && (b.gid || '') === (gid || '') && Object.values(b.v || {}).some(x => String(x || '').trim())) {
+    S.alta = Object.assign(S.alta, { modo: b.modo, n: b.n || 1, v: b.v });
+    setTimeout(() => toast('Seguís con lo que habías empezado.', () => { borradorGuardar(BORR_ALTA, null); S.alta.v = {}; S.alta.n = 1; S.alta.rev++; render(); }, 'Empezar de cero'), 50);
+  }
   S.volverAlta = S.vista === 'show' ? S.volverA : S.vista;
   if (S.vista !== 'alta') history.pushState({ alta: 1 }, '');
   S.vista = 'alta'; render(); window.scrollTo(0, 0);
@@ -104,7 +114,7 @@ function vistaAlta() {
     if (!g) return h + '<div class="vacio">Esa gira ya no está.</div></div>';
     h += '<div class="card"><div class="fila">' + avatar(g.artista, 38) + '<div style="min-width:0"><div class="t1">' + esc(g.nombre || g.gid) + '</div><div class="t2">' + esc(g.artista) + ' · ' + cantF(S.datos.fechas.filter(f => f.gira === g.gid).length) + '</div></div></div></div>';
     const sueltas = S.datos.fechas.filter(f => puedePasar(f) && norm(f.artista) === norm(g.artista));
-    if (sueltas.length) h += '<h2 class="sec">Una fecha que ya cargaste</h2><div class="card sueltas">' + sueltas.map(f => '<button class="suelta" data-al="traer" data-id="' + esc(f.id) + '"><span class="cu2"><b>' + esc(f.venue || 'A confirmar') + '</b><span>' + esc([fechaCorta(f), f.ciudad, f.id].filter(Boolean).join(' · ')) + '</span></span><i aria-hidden="true">+</i></button>').join('') + '</div><h2 class="sec">O una fecha nueva</h2>';
+    if (sueltas.length) h += '<h2 class="sec">Una fecha que ya cargaste</h2><div class="card sueltas">' + sueltas.map(f => '<button class="suelta" data-al="traer" data-id="' + esc(f.id) + '"><span class="cu2"><b>' + esc(f.venue || SIN_LUGAR) + '</b><span>' + esc([fechaCorta(f), f.ciudad, f.id].filter(Boolean).join(' · ')) + '</span></span><i aria-hidden="true">+</i></button>').join('') + '</div><h2 class="sec">O una fecha nueva</h2>';
   } else h += '<div class="seg" role="tablist">' + [['fecha', 'Fecha suelta'], ['gira', 'Gira']].map(x => '<button role="tab" aria-selected="' + (a.modo === x[0]) + '" data-al-modo="' + x[0] + '" class="' + (a.modo === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>';
   h += '<div class="card">';
   if (a.modo !== 'sumar') {
@@ -148,6 +158,7 @@ async function guardarAlta(btn) {
     else { op.artista = v('aArt'); if (yo.esTano) op.tipoShow = v('aTipo') || 'Management'; desc = 'Fecha nueva · ' + op.artista + ' · ' + (x.venue || 'a confirmar') + ' · ' + fechaTxt(x); }
   }
   if (btn) btn.disabled = true;
+  borradorGuardar(BORR_ALTA, null);
   const destino = a.modo === 'gira' ? 'gira' : a.gid ? 'gira' : '';
   S.alta = null; S.vista = 'fechas'; if (destino) S.modo = 'gira';
   await encolar(op, desc);
@@ -231,7 +242,7 @@ async function pasarAGira(f, gid, nombre) {
 function vistaShowNuevo(f) {
   const d = fechaDe(f.fecha), g = f.gira && S.datos.giras[f.gira], subiendo = !opDeNuevo(f.id);
   return (ancho() ? '' : '<button class="volver" data-a="volver">‹ ' + esc(TITULOS[S.volverA] || 'Fechas') + '</button>') +
-    '<div class="cab">' + avatar(f.cat || f.artista, 54) + '<div><h2>' + esc(f.venue || 'A confirmar') + '</h2><div class="t2">' + esc(f.artista) + (f.ciudad ? ' · ' + esc(f.ciudad) : '') + '</div></div></div>' +
+    '<div class="cab">' + avatar(f.cat || f.artista, 54) + '<div><h2>' + esc(f.venue || SIN_LUGAR) + '</h2><div class="t2">' + esc(f.artista) + (f.ciudad ? ' · ' + esc(f.ciudad) : '') + '</div></div></div>' +
     '<div class="banner info">' + (f.subido ? 'Ya está en la Base como <b>' + esc(f.id) + '</b>. Actualizando…' : subiendo ? 'Subiendo a la Base…' : '<b>⏳ Sin subir.</b> Cuando se suba vas a poder cargar staff, pendientes y hoja de ruta.') + '</div>' +
     '<div class="card">' + kv('Fecha', d ? DIAS[d.getDay()] + ' ' + d.toLocaleDateString('es-AR') : 'A confirmar') + kv('Ciudad', f.ciudad) + kv('Gira', g ? g.nombre || g.gid : '') + kv('Estado', f.estado) + kv('Formato', f.formato) + kv('Responsable', f.respP) + '</div>' +
     (f.subido || subiendo ? '' : '<button class="btn peligro ancho" data-al="descartar" data-id="' + esc(f.id) + '">Descartar</button>');
@@ -264,7 +275,7 @@ document.addEventListener('click', async ev => {
   if (a === 'abrir') abrirAlta('');
   else if (a === 'sumar') abrirAlta(t.dataset.gid);
   else if (a === 'otra') { leerAlta(); S.alta.n++; S.alta.rev++; render(); const i = $('#aF' + (S.alta.n - 1)); if (i) i.scrollIntoView({ block: 'center' }); }
-  else if (a === 'cerrar') { S.alta = null; history.back(); }
+  else if (a === 'cerrar') { borradorGuardar(BORR_ALTA, null); S.alta = null; history.back(); }
   else if (a === 'guardar') await guardarAlta(t);
   else if (a === 'descartar') await descartarNuevo(t.dataset.id);
   else if (a === 'borrar') { const f = S.datos.fechas.find(x => x.id === S.show); if (f) await borrarFecha(f); }
@@ -281,6 +292,8 @@ document.addEventListener('click', async ev => {
 });
 
 document.addEventListener('change', e => { if (e.target.id === 'aGira' && S.alta && S.alta.agira) { S.alta.v.aGira = e.target.value; S.alta.rev++; render(); } });
+
+document.addEventListener('input', e => { if (S.alta && S.vista === 'alta' && e.target.closest('.alta')) { leerAlta(); borradorGuardar(BORR_ALTA, { modo: S.alta.modo, gid: S.alta.gid, n: S.alta.n, v: S.alta.v }); } });
 
 // Atrás del celular desde la pantalla de alta: vuelve a donde estaba
 window.addEventListener('popstate', () => { if (S.vista === 'alta') { S.alta = null; S.vista = S.volverAlta || 'fechas'; render(); window.scrollTo(0, 0); } });
