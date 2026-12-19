@@ -23,7 +23,7 @@ const log = [], errs = []; const ok = (c, m) => log.push((c ? 'OK   ' : 'FALLA '
   await p.click('[data-po="guardar"]'); ok(await p.evaluate(() => !!S.ped), 'sin cuenta no guarda');
   await p.fill('#pF', await p.evaluate(() => hoyISO())); await p.fill('#pH', '21:15'); await p.fill('#pC', 'Luna Ficticia');
   await p.selectOption('#pFo', 'Carrusel'); await p.fill('#pCo', 'Hoy 21 h en vivo 🌙\nLink en bio'); await p.fill('#pCl', '@clubmuestra');
-  await p.setInputFiles('#pImg', ['/tmp/flyer.jpg', '/tmp/flyer2.jpg']); await p.waitForFunction(() => S.ped && S.ped.nuevas.length === 2, null, { timeout: 10000 });
+  await p.setInputFiles('#pImg', [require('path').join(__dirname, 'imagenes', 'flyer.jpg'), require('path').join(__dirname, 'imagenes', 'flyer2.jpg')]); await p.waitForFunction(() => S.ped && S.ped.nuevas.length === 2, null, { timeout: 10000 });
   ok(await p.inputValue('#pCo') === 'Hoy 21 h en vivo 🌙\nLink en bio', 'el copy se conserva al agregar imágenes');
   await p.screenshot({ path: (process.env.CAPTURAS || '/tmp') + '/' + DISP + '-p3-form.png', fullPage: true });
   const tam = await p.evaluate(() => S.ped.nuevas.map(x => [x.b64.length, x.mini.length]));
