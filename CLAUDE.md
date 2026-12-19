@@ -33,6 +33,9 @@ Trabajan sobre este repo el agente de Tano y el de otra persona del equipo, cada
 6. **Conflictos típicos**: `VERSION` en `app-corta/public/sw.js` (quedate con el número más alto + 1) y la lista de archivos en `SHELL` de `sw.js` y en `index.html` (sumá los dos).
 7. **Al terminar**: el PR dice qué cambió, cómo se probó y qué hay que probar en la Base real. Esa descripción es el registro para el otro agente.
 
+## Pruebas (automáticas, en cada PR)
+`pruebas/` (ver `pruebas/LEEME.md`): el script de la Base corre en un simulador con la estructura real y datos inventados (`node pruebas/simulador/prueba-base.js`), y la app en un iPhone, un Android y una PC virtuales (`DISPOSITIVO=iphone node pruebas/app/correr.js`). El workflow **Pruebas** las corre solo. Todo cambio nuevo suma sus casos ahí; no se le pide a nadie que pruebe a mano lo que se puede probar así.
+
 ## Respaldo y vuelta atrás
 Ver `RESPALDO.md`. Funciona solo: antes de que una versión nueva del script escriba, la Base se copia en Drive (`Version.js` + `respaldoSiNuevaVersion_`); además copia diaria y respaldo cada 6 horas en el repo privado `corta-respaldos`. Cada publicación queda etiquetada `v-AAAA-MM-DD-HHMM`; para volver: Actions → Publicar → Run workflow → version, o revertir el commit en `main`.
 - Nunca pongas datos de la Base (DNI, montos, teléfonos) en este repo: van solo a `corta-respaldos`.

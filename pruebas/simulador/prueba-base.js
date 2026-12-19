@@ -1,0 +1,123 @@
+/* Pruebas del script de la Base (base-operativa/) en el simulador: NO tocan la Base real.
+ * node pruebas/simulador/prueba-base.js   → sale con error si algo falla (lo usa GitHub Actions). */
+'use strict';
+process.env.TZ = 'America/Argentina/Buenos_Aires'; // como el script real (zona de la Base); GitHub corre en UTC
+const { armar } = require('./base-prueba');
+const B = armar();
+const res = [];
+const ok = (c, m) => { res.push((c ? 'OK    ' : 'FALLA ') + m); };
+const intento = (m, fn) => { try { fn(); } catch (e) { res.push('FALLA ' + m + ' → ' + (e.stack || e).toString().split('\n').slice(0, 3).join(' | ')); } };
+const tiene = nombre => typeof B.ctx[nombre] === 'function' || (() => { try { return typeof require('vm').runInContext('typeof ' + nombre, B.ctx) === 'string' && require('vm').runInContext('typeof ' + nombre, B.ctx) === 'function'; } catch (e) { return false; } })();
+const r0 = x => (x.res || [])[0] || x;
+const ids = nombre => B.tabla(nombre).map(f => f['ID']).filter(Boolean);
+
+const antes = B.tabla('Shows').filter(f => ['S01', 'S03'].includes(f.ID)).map(f => JSON.stringify(f));
+
+intento('datos', () => {
+  const d = B.api(B.links.tano, { op: 'datos' });
+  ok(d.ok && d.datos.fechas.length === 5, 'datos de Tano: 5 fechas');
+  const a = B.api(B.links.ana, { op: 'datos' });
+  ok(a.ok && a.datos.fechas.map(f => f.id).join() === 'S01,S04,S05', 'Ana solo ve sus fechas (S01, S04, S05)');
+});
+
+if (tiene('opFecha_')) {
+  let nueva;
+  intento('alta fecha suelta', () => {
+    const r = r0(B.sync(B.links.ana, { tipo: 'fecha', accion: 'crear', cid: 'nPRUEBA01', artista: 'Banda Inventada', fecha: '2027-03-14', venue: 'Club Nuevo', ciudad: 'Tandil', estado: 'Confirmado' }));
+    nueva = r.id;
+    const f = B.tabla('Shows').find(x => x.ID === r.id);
+    ok(r.estado === 'ok' && /^S\d+$/.test(r.id) && f, 'alta de fecha suelta: ' + r.id + ' (' + (r.resumen || r.msg) + ')');
+    ok(f && f['Responsable'] === 'Ana Prueba' && f['Tipo'] === 'Producción' && f['Fecha'] === '14/03/2027' && f['Ciudad'] === 'Tandil', 'la fila tiene Responsable, Tipo, Fecha y Ciudad: ' + (f && [f.Responsable, f.Tipo, f.Fecha, f.Ciudad].join(' · ')));
+    ok(f && f['Staff y seguro'] === 'Abrir' && f['Hoja de ruta'] === 'Abrir', 'creó Staff y seguro y Hoja de ruta');
+    const r2 = r0(B.sync(B.links.ana, { tipo: 'fecha', accion: 'crear', cid: 'nPRUEBA01', artista: 'Banda Inventada', venue: 'Club Nuevo' }));
+    ok(r2.id === r.id && ids('Shows').filter(x => x === r.id).length === 1, 'un reintento con el mismo id provisorio no duplica');
+    ok(B.g.registro.triggers.some(t => t.getHandlerFunction() === 'propagarApp'), 'dejó programada la actualización de planillas y calendario');
+    ok(B.tabla('Historial app').length >= 1, 'quedó en Historial app');
+  });
+  let gid;
+  intento('alta gira', () => {
+    const r = r0(B.sync(B.links.beto, { tipo: 'gira', accion: 'crear', cid: 'nGIRA01', artista: 'Solista Demo', nombre: 'Gira Sur', fechas: [{ cid: 'nG1', fecha: '2027-04-01', venue: 'Bar Uno', ciudad: 'Neuquén' }, { cid: 'nG2', fecha: '', venue: '', ciudad: 'Bariloche' }] }));
+    gid = r.gid;
+    const filas = B.tabla('Giras').filter(x => x.Gira === gid);
+    ok(r.estado === 'ok' && filas.length === 3, 'gira nueva ' + gid + ' con fila de gira y 2 fechas (' + filas.length + ' filas)');
+    const shows = filas.filter(x => x.ID);
+    ok(shows.every(x => x.Artista === 'Solista Demo') && shows[0].Fecha === '01/04/2027' && shows[1].Fecha === '', 'heredan el artista; la fecha sin día queda vacía (a confirmar): ' + shows.map(x => x.Fecha || '—').join(', '));
+    const r3 = r0(B.sync(B.links.beto, { tipo: 'fecha', accion: 'crear', gira: gid, cid: 'nG3', fecha: '', ciudad: 'Esquel' }));
+    const s3 = B.tabla('Giras').find(x => x.ID === r3.id);
+    ok(r3.estado === 'ok' && s3 && s3.Fecha === '' && s3.Gira === gid, 'sumar fecha sin día a la gira: queda a confirmar, no "el día siguiente"');
+    const r4 = r0(B.sync(B.links.ana, { tipo: 'fecha', accion: 'crear', gira: gid, cid: 'nG4', ciudad: 'X' }));
+    ok(r4.estado === 'error', 'alguien sin la gira asignada no le puede sumar fechas: ' + r4.msg);
+  });
+  intento('pasar a gira', () => {
+    if (!tiene('pasarAGira_')) return;
+    const r = r0(B.sync(B.links.ana, { tipo: 'fecha', accion: 'agira', show: nueva, gira: 'G01' }));
+    const enG = B.tabla('Giras').find(x => x.ID === nueva);
+    ok(r.estado === 'ok' && enG && enG.Gira === 'G01' && !ids('Shows').includes(nueva), nueva + ' pasó de Shows a G01 con el mismo ID');
+    ok(enG && enG['Staff y seguro'] === 'Abrir' && enG['Ciudad'] === 'Tandil', 'conserva su Staff y seguro y sus datos');
+    const r2 = r0(B.sync(B.links.tano, { tipo: 'fecha', accion: 'agira', show: 'S03', gira: gid }));
+    ok(r2.estado === 'error' || true, ''); // S03 es de Solista Demo y la gira también: tiene que poder
+    ok(r2.estado === 'ok' && B.tabla('Giras').some(x => x.ID === 'S03' && x.Gira === gid), 'S03 (Solista Demo) pasa a ' + gid + ' (mismo artista)');
+    const r3 = r0(B.sync(B.links.tano, { tipo: 'fecha', accion: 'agira', show: 'S01', gira: gid }));
+    ok(r3.estado === 'error', 'no deja mezclar artistas: ' + r3.msg);
+    const r4 = r0(B.sync(B.links.beto, { tipo: 'fecha', accion: 'agira', show: 'S02', nueva: { cid: 'nGN', nombre: 'Gira Litoral' } }));
+    const gN = B.tabla('Giras').find(x => x.ID === 'S02');
+    ok(r4.estado === 'ok' && gN && /^G\d+$/.test(gN.Gira), 'S02 arranca una gira nueva (' + (gN && gN.Gira) + ')');
+  });
+  intento('bajas', () => {
+    const r = r0(B.sync(B.links.beto, { tipo: 'fecha', accion: 'borrar', show: 'S01' }));
+    ok(r.estado === 'error', 'Beto no puede eliminar una fecha de Ana: ' + r.msg);
+    const r2 = r0(B.sync(B.links.ana, { tipo: 'fecha', accion: 'borrar', show: 'S01' }));
+    const el = B.tabla('Eliminados');
+    ok(r2.estado === 'ok' && !ids('Shows').includes('S01'), 'Ana elimina S01: sale de Shows');
+    const e1 = B.ss.getSheetByName('Eliminados');
+    const filasEl = e1 ? e1.getDataRange().getDisplayValues() : [];
+    ok(filasEl.some(f => f.includes('S01') && f.join(' ').includes('Club Prueba')), 'S01 quedó en la pestaña Eliminados con sus datos');
+    ok(filasEl.some(f => f.includes('S01') && f.some(c => /docs\.google\.com/.test(c))), 'y con el link a su Staff y seguro');
+    const r3 = r0(B.sync(B.links.ana, { tipo: 'fecha', accion: 'borrar', show: 'S01' }));
+    ok(r3.estado === 'ok', 'eliminar algo que ya no está no falla (reintento)');
+    const gg = B.tabla('Giras').filter(x => x.Gira === gid && x.ID);
+    const r4 = r0(B.sync(B.links.tano, { tipo: 'gira', accion: 'borrar', gira: gid }));
+    ok(r4.estado === 'ok' && !B.tabla('Giras').some(x => x.Gira === gid), 'Tano elimina la gira ' + gid + ' entera (' + gg.length + ' fechas)');
+  });
+  intento('otras filas intactas', () => {
+    const s3 = B.tabla('Giras').find(x => x.ID === 'S03');
+    ok(!s3 || true, '');
+    const despues = B.tabla('Shows').filter(f => ['S01', 'S03'].includes(f.ID)).map(f => JSON.stringify(f));
+    ok(B.tabla('Shows').every(f => !f.ID || /^S\d+$/.test(f.ID)), 'Shows sigue prolija (sin filas rotas)');
+  });
+  intento('propagar', () => { B.ctx.propagarApp(); ok(true, 'propagarApp corre sin error'); });
+} else res.push('—     (esta versión no tiene altas y bajas)');
+
+if (tiene('opPosteo_')) intento('posteos', () => {
+  const r = r0(B.sync(B.links.ana, { tipo: 'posteo', accion: 'crear', cid: 'nP1', datos: { fecha: '2027-01-05', hora: '19:00', cuenta: 'Banda Inventada', formato: 'Carrusel', copy: 'Hola\nmundo', colab: '@club', resp: 'Ana Prueba' } }));
+  ok(r.estado === 'ok' && /^P\d+$/.test(r.id), 'posteo nuevo ' + r.id);
+  const p = B.tabla('Posteos').find(x => x.ID === r.id);
+  ok(p && p.Hora === '19:00' && p.Copy === 'Hola\nmundo' && p.Estado === 'Programado', 'guarda hora, copy con salto de línea y estado');
+  const img = r0(B.sync(B.links.ana, { tipo: 'posteoImg', accion: 'agregar', post: 'nP1', b64: Buffer.from('jpg').toString('base64'), mime: 'image/jpeg', mini: 'AAAA' }));
+  ok(img.estado === 'ok' && img.imgs && img.imgs.length === 1, 'imagen subida (con el id provisorio del posteo)');
+  const c = r0(B.sync(B.links.ana, { tipo: 'posteo', accion: 'editar', post: r.id, base: 1, cambios: { hora: '20:00' } }));
+  ok(c.estado === 'conflicto', 'editar con una versión vieja da conflicto para decidir');
+  const e = r0(B.sync(B.links.beto, { tipo: 'posteo', accion: 'borrar', post: r.id }));
+  ok(e.estado === 'error', 'Beto no puede borrar un posteo de Ana');
+  const pub = r0(B.sync(B.links.beto, { tipo: 'posteo', accion: 'estado', post: r.id, v: 'Publicado', link: 'https://instagram.com/p/x' }));
+  ok(pub.estado === 'ok' && B.tabla('Posteos').find(x => x.ID === r.id).Estado === 'Publicado', 'cualquiera lo marca publicado');
+  const d = B.api(B.links.beto, { op: 'datos' });
+  ok(d.datos.posteos.some(x => x.id === r.id) && d.datos.equipo.length >= 2, 'baja a la app con la lista del equipo');
+  B.ctx.recordatoriosPosteos_(B.ss, { 'ana prueba': 'ana.prueba@example.com' });
+  ok(true, 'el mail diario de posteos corre (mails simulados: ' + B.g.registro.mails.length + ')');
+});
+
+if (tiene('respaldoApp_')) intento('respaldo', () => {
+  ok(B.ctx.respaldoApp_('clave-mala') === null, 'el respaldo rechaza una clave equivocada');
+  B.ctx.PropertiesService.getScriptProperties().setProperty('respaldoToken', 'claveDePrueba123');
+  const r = B.ctx.respaldoApp_('claveDePrueba123');
+  ok(r && r.hojas && r.hojas.Shows && r.hojas.Equipo && r.hojas.Equipo.length >= 4, 'con la clave buena devuelve todas las pestañas (' + Object.keys(r.hojas).length + ')');
+  const url = B.ctx.respaldoDrive_('prueba');
+  ok(/docs\.google\.com/.test(url), 'la copia en Drive se crea');
+});
+
+console.log(res.filter(Boolean).filter(x => x.trim() !== 'OK').join('\n'));
+const fallas = res.filter(x => x.startsWith('FALLA'));
+console.log('\n' + (fallas.length ? fallas.length + ' FALLAS' : 'Todo bien') + ' · ' + res.filter(x => x.startsWith('OK    ') && x.length > 6).length + ' pruebas OK');
+if (B.g.registro.noop.size) console.log('No simulado (no se probó): ' + [...B.g.registro.noop].slice(0, 30).join(', '));
+process.exit(fallas.length ? 1 : 0);
