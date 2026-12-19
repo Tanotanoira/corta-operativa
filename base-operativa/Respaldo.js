@@ -14,10 +14,10 @@
  */
 const RESP = { carpeta: 'Respaldos de la Base', guardar: 90, hora: 4, clave: 'respaldoToken', diaria: 20 * 3600 * 1000,
   huella: 'ea001c889c614c7892b121cb21dbb3dead6ed98ac233e799d997f938d1a2ba0c' };
+// Liquidaciones, staff y seguro, hojas de ruta y lo que haya en las carpetas del equipo.
 // tope: tiempo máximo por pedido (lo que no entra sale en el siguiente). minimo: una copia por archivo por día.
 const RESP_ARCH = { carpeta: 'Liquidaciones y equipo', tope: 45 * 1000, minimo: 20 * 3600 * 1000, prefijo: 'respArch_', avisoUlt: 'respArchAviso',
   maxBytes: 25 * 1024 * 1024 }; // archivos subidos de más de 25 MB (videos) no se copian
-// Liquidaciones, staff y seguro, hojas de ruta y lo que haya en las carpetas del equipo.
 
 /** Menú (solo Tano, una vez): disparador diario de la copia en Drive y la clave para GitHub. */
 function activarRespaldo() {
