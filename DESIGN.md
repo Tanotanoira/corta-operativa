@@ -58,6 +58,7 @@ Colores semánticos **solo** con su significado. Avatares de artistas: colores p
 - **Contacto** (`contactoHtml`): nombre, rol, notas y Llamar / WhatsApp / Mail; se edita en el lugar. Sin teléfono ofrece cargarlo.
 - **Tilde de gira** (`.tilde`): copia lo que se guarda a las otras fechas de la gira; nunca pisa lo que otra persona ya cargó en staff.
 - **Seguro por persona** (`chipSeguro`): Asegurado · Seguro pedido · Seguro sin pedir · Faltan datos. Nunca muestra DNI ni nacimiento.
+- **Altas y bajas** (`altas.js`): "+ Nueva" en Fechas abre la pantalla de alta (Fecha suelta / Gira, varias fechas por gira); "+ Sumar fecha" y "Eliminar gira" en Por gira; "Eliminar fecha" al pie del detalle (solo Tano o el Responsable, con confirmación). Lo que no se subió se ve con "⏳ sin subir" y se puede descartar.
 - **Banners**: avisos que requieren acción (instalar en iPhone, conflictos). No para decorar.
 
 ## Prohibido (estética genérica de IA y errores comunes)

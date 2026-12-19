@@ -37,7 +37,7 @@ const fechas = [
   show(50, 'Luna Ficticia', 'Festival Cuatro', 'Mar del Plata', { falta: ['Rider', 'Backline', 'Flyer/logos enviados', 'Seguros', 'Invitados'], estado: 'A confirmar', clave: 'Ines Ejemplo (Festival Cuatro) · ines@example.com', notas: 'Cargado por Persona Demo.' }),
   show(null, 'Luna Ficticia', '', 'Salta', { falta: REQ, estado: 'A confirmar' })
 ];
-const datos = { yo: { nombre: 'Persona Demo', esTano: true }, fechas, giras: { G1: { gid: 'G1', nombre: 'Gira de Ejemplo', artista: 'Los Ejemplos', fechas: '', hdr: '' } }, hojas: { h1: HOJA },
+const datos = { yo: { nombre: 'Persona Demo', esTano: true }, fechas, giras: { G1: { gid: 'G1', nombre: 'Gira de Ejemplo', artista: 'Los Ejemplos', fechas: '', hdr: '', resp: 'Persona Demo' } }, hojas: { h1: HOJA },
   staffDir: dir.map(x => ({ n: x[0], rol: x[1], tel: x[2] })), puestos: PUESTOS, conf: ['Pendiente', 'Sí', 'No', 'No va'],
   gastos: [{ art: 'Los Ejemplos', rm: 'Persona Demo', opciones: fechas.filter(f => f.artista === 'Los Ejemplos').map(f => f.id + ' · ' + f.venue), lista: [{ show: 'S101 · Teatro Demo', concepto: 'Peajes', monto: '$ 12.000', pagado: 'Persona Demo', fecha: '1/12/2026', foto: '' }] }], adj: {}, alim: { 'juana prueba': { r: 'Vegetariano', d: '' } },
   fin: { giras: { G0: { nombre: 'Gira Pasada de Ejemplo', fin: dia(-18) } }, shows: [
@@ -84,6 +84,37 @@ const demoYo = { nombre: 'Persona Demo', esTano: true };
 HR.opLugar_(demoYo, { uid: 'lugar1', show: 'S105', clave: 'salados|cordoba', base: '', datos: { dir: 'Bv. Ejemplo 450, Córdoba', acceso: 'Carga por el pasaje de atrás, hasta las 16. Hay 8 escalones.', tecnico: 'Hugo Sala', tel: '+54 9 11 5555-0198', notas: 'Llevar zapatilla larga: hay un solo toma en escenario.' } });
 [['S101', 'Invitados', 'Otra Persona'], ['S102', 'Backline', 'Persona Demo']].forEach(x => HR.opPendiente_(demoYo, { uid: 'p' + x[0], show: x[0], i: x[1], base: {}, cambios: { resp: x[2] } }));
 const uidsHechos = {};
+/* Altas y bajas de la demo: mismas reglas que Altas.js (Responsable = quien carga; elimina Tano o el Responsable; la única fecha de una gira no se elimina sola). */
+const cids = {}, eliminados = [];
+let nG = 1;
+function altaDemo(op, yo) {
+  if (uidsHechos[op.uid]) return { uid: op.uid, estado: 'ok', repetido: true };
+  const ok = x => { uidsHechos[op.uid] = 1; return Object.assign({ uid: op.uid, estado: 'ok' }, x); }, mal = msg => ({ uid: op.uid, estado: 'error', msg });
+  const nueva = (x, art, gid) => { const f = show(null, art, x.venue || '', x.ciudad || '', { gira: gid || '', estado: x.estado || 'A confirmar', formato: x.formato || '', falta: REQ, resp: [yo.nombre], cat: !gid && yo.esTano && op.tipoShow === 'Management' ? art : !gid ? 'Corta Producciones' : art }); f.fecha = x.fecha || ''; f.respP = yo.nombre; f.lug = HR.claveLugar_(f.venue, f.ciudad); f.equipo = [yo.nombre]; f.contactos = []; fechas.push(f); fechas.sort((a, b) => (a.fecha || '9999') < (b.fecha || '9999') ? -1 : 1); if (x.cid) cids[x.cid] = f.id; return f.id; };
+  const resp = f => f.respP != null ? f.respP : f.resp[0];
+  if (op.tipo === 'fecha' && op.accion === 'crear') {
+    if (!op.gira) { if (!op.artista) return mal('Falta el artista'); return ok({ id: nueva(op, op.artista) }); }
+    const gid = datos.giras[op.gira] ? op.gira : cids[op.gira], g = datos.giras[gid]; if (!g) return mal('No encuentro la gira');
+    return ok({ id: nueva(op, g.artista, gid), gid });
+  }
+  if (op.tipo === 'gira' && op.accion === 'crear') {
+    const gid = 'G' + (++nG); datos.giras[gid] = { gid, nombre: op.nombre || 'Gira', artista: op.artista, fechas: '', hdr: '', resp: yo.nombre }; cids[op.cid] = gid;
+    return ok({ gid, ids: op.fechas.map(x => nueva(x, op.artista, gid)) });
+  }
+  if (op.tipo === 'fecha' && op.accion === 'borrar') {
+    const id = cids[op.show] || op.show, i = fechas.findIndex(f => f.id === id); if (i < 0) return ok({});
+    if (!yo.esTano && resp(fechas[i]) !== yo.nombre) return mal('Solo Tano o el Responsable pueden eliminarla');
+    if (fechas[i].gira && fechas.filter(f => f.gira === fechas[i].gira).length <= 1) return mal('Es la única fecha de la gira: eliminá la gira entera');
+    eliminados.push(fechas.splice(i, 1)[0]); return ok({});
+  }
+  if (op.tipo === 'gira' && op.accion === 'borrar') {
+    const gid = cids[op.gira] || op.gira, g = datos.giras[gid]; if (!g) return ok({});
+    if (!yo.esTano && g.resp !== yo.nombre) return mal('Solo Tano o el Responsable de la gira pueden eliminarla');
+    delete datos.giras[gid]; for (let i = fechas.length - 1; i >= 0; i--) if (fechas[i].gira === gid) eliminados.push(fechas.splice(i, 1)[0]);
+    return ok({});
+  }
+  return mal('Acción desconocida');
+}
 function sync(op, yo) {
   if (OPS[op.tipo]) { if (uidsHechos[op.uid]) return { uid: op.uid, estado: 'ok', repetido: true }; const r = HR[OPS[op.tipo]](yo, op); delete r.tocado; delete r.contacto; if (r.estado === 'ok') uidsHechos[op.uid] = 1; return Object.assign(r, { uid: op.uid }); }
   if (op.tipo === 'cobro') { const y = datos.fin.shows.find(z => z.id === op.show); if (y) Object.assign(y, op.cambios.v ? { cobro: op.cambios.v } : {}, 'notas' in op.cambios ? { notas: op.cambios.notas } : {}); return { uid: op.uid, estado: 'ok' }; }
@@ -94,6 +125,7 @@ function sync(op, yo) {
     const a = { k: op.k, clase: op.clase, n: op.nombre || op.url, u: op.clase === 'link' ? op.url : 'https://example.com/archivo-demo', quien: yo.nombre }; l.push(a);
     return { uid: op.uid, estado: 'ok', adjunto: Object.assign({ show: op.show, i: op.i }, a) };
   }
+  if (op.tipo === 'fecha' || op.tipo === 'gira') return altaDemo(op, yo); // altas y bajas (en la Base: Altas.js)
   if (op.tipo === 'gasto') { datos.gastos[0].lista.unshift({ show: op.show, concepto: op.concepto, monto: '$ ' + op.monto, pagado: op.pagado, fecha: op.fecha, foto: '' }); return { uid: op.uid, estado: 'ok' }; }
   const f = fechas.find(x => x.id === op.show), nom = op.accion === 'agregar' ? op.nombre : op.base.nombre, base = f.staff.find(x => x.puesto === op.puesto && x.nombre === nom);
   if (op.accion === 'agregar' && !base) { const v = f.staff.find(x => x.puesto === op.puesto && !x.nombre), y = { puesto: op.puesto, nombre: op.nombre, conf: op.conf, tel: tel(op.nombre), ...seg(op.nombre) }; if (v) Object.assign(v, y); else f.staff.push(y); }

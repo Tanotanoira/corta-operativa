@@ -15,4 +15,5 @@ Copia de la Base antes de cada publicación y una por día en Drive, respaldo ca
 
 ## Reglas
 - La Base es la fuente de verdad. La app nunca pisa: cola con id único por cambio, conflictos para decidir, todo en "Historial app".
+- Desde la app se crean y eliminan fechas y giras (`base-operativa/Altas.js`). Eliminar no borra: la fila pasa a la pestaña "Eliminados" con sus datos y links, y los archivos quedan en Drive.
 - Antes de cambios grandes en la Base: probar con datos reales y revisar las planillas.

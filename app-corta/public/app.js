@@ -65,9 +65,10 @@ async function sincronizar() {
     // 1) mandar la cola, en orden; las fotos de a una
     let cola = await DB.cola();
     while (cola.length) {
-      const lote = cola[0].foto ? [cola[0]] : [];
-      if (!lote.length) for (const o of cola) { if (o.foto || lote.length >= 10 || lote.filter(y => y.op.tipo === 'staff').length >= 4) break; /* cada cambio de staff abre una planilla: de a pocos para no pasarse de tiempo */ lote.push(o); }
-      const r = await api({ op: 'sync', ops: lote.map(o => o.op) }, lote[0].foto ? 120000 : 60000);
+      const solo = o => o.foto || (esAlta(o.op) && o.op.accion === 'crear'); // fotos y altas (crean archivos en Drive) van de a una
+      const lote = solo(cola[0]) ? [cola[0]] : [];
+      if (!lote.length) for (const o of cola) { if (solo(o) || lote.length >= 10 || lote.filter(y => y.op.tipo === 'staff').length >= 4) break; /* cada cambio de staff abre una planilla: de a pocos para no pasarse de tiempo */ lote.push(o); }
+      const r = await api({ op: 'sync', ops: lote.map(o => o.op) }, lote[0].foto ? 120000 : solo(lote[0]) ? 240000 : 60000);
       if (!r.ok) throw new Error(r.msg || r.error);
       let parar = false;
       for (const x of r.res) {
@@ -77,6 +78,7 @@ async function sincronizar() {
           if (x.staff && S.datos) { const f = S.datos.fechas.find(z => z.id === o.op.show); if (f) f.staff = x.staff; }
           if (o.op.tipo === 'pendiente' && S.datos) aplicarPend(o.op);
           if (S.datos) alSubir(o.op, x);
+          if (S.datos && esAlta(o.op)) altaSubida(o.op, x);
           if (o.op.tipo === 'contacto' && S.datos) S.datos.fechas.forEach(f => ponerContacto(f.contactos, f, o.op));
           if (x.lugar && S.datos && S.datos.lugares) S.datos.lugares[x.lugar.clave] = x.lugar.v;
           if (x.hoja && S.datos && S.datos.hdrs) (S.datos.hdrs[x.hoja.clave] = S.datos.hdrs[x.hoja.clave] || {})[x.hoja.parte] = x.hoja.v;
@@ -143,7 +145,7 @@ function instalada() { return window.matchMedia('(display-mode: standalone)').ma
  * suave = redibujo automático (sincronización): si alguien está escribiendo, no se le toca la pantalla. */
 let claveAntes = '';
 function pintar(m, h, suave) {
-  const clave = [S.vista, S.show, S.tab, S.artGasto, S.agregando, S.formN, S.ed ? S.ed.clave + S.ed.parte : '', S.pen, S.lugEd, S.contEd, S.hoyDia, S.tF, S.adjLink, S.finEd, S.finV, S.fF, S.anio].join('|'), misma = clave === claveAntes, act = document.activeElement;
+  const clave = [S.vista, S.alta ? S.alta.modo + S.alta.rev : '', S.show, S.tab, S.artGasto, S.agregando, S.formN, S.ed ? S.ed.clave + S.ed.parte : '', S.pen, S.lugEd, S.contEd, S.hoyDia, S.tF, S.adjLink, S.finEd, S.finV, S.fF, S.anio].join('|'), misma = clave === claveAntes, act = document.activeElement;
   if (suave && misma && act && m.contains(act) && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName)) return;
   const campos = misma ? [...m.querySelectorAll('input[id],select[id],textarea[id],#gPrev')] : [];
   const det = m.querySelector('.det'), y = misma && det ? det.scrollTop : 0;
@@ -154,6 +156,7 @@ function pintar(m, h, suave) {
 }
 
 function render(suave) {
+  if (S.datos) aplicarAltas(); // fechas y giras creadas o eliminadas sin subir (altas.js)
   const est = $('#estado');
   const nPend = S.cola.length;
   const pill = (c, t) => { est.className = 'pill ' + c; est.innerHTML = '<i></i>' + esc(t); };
@@ -161,7 +164,7 @@ function render(suave) {
   else if (!S.online) pill('off', 'Sin señal' + (nPend ? ' · ' + nPend : '')); // corta: el detalle está en Por subir
   else if (nPend) pill('pend', nPend + ' por subir');
   else pill('ok', S.ult ? 'Al día ' + String(S.ult.getHours()).padStart(2, '0') + ':' + String(S.ult.getMinutes()).padStart(2, '0') : 'Al día');
-  const vt = S.vista === 'show' ? S.volverA : S.vista; $('#titulo').innerHTML = S.datos ? esc((typeof TITULOS !== 'undefined' && TITULOS[vt]) || 'Corta') + '<small>Corta · ' + esc(S.datos.yo.nombre) + '</small>' : 'Corta';
+  const vt = S.vista === 'show' ? S.volverA : S.vista === 'alta' ? S.volverAlta || 'fechas' : S.vista; $('#titulo').innerHTML = S.datos ? esc((typeof TITULOS !== 'undefined' && TITULOS[vt]) || 'Corta') + '<small>Corta · ' + esc(S.datos.yo.nombre) + '</small>' : 'Corta';
   $('#tema').textContent = document.documentElement.dataset.tema === 'claro' ? '☾' : '☀';
 
   const nav = $('#nav'), problemas = S.conflictos.length + S.errores.length;
@@ -172,7 +175,7 @@ function render(suave) {
     if ((S.datos.gastos || []).length) (tabs.length < 5 ? tabs : extra).push(['gastos', 'Gastos', ICO.plata]);
     if (S.datos.yo.esTano) extra.push(['equipo', 'Equipo', ICO.gente]);
     S.extra = extra; $('#masB').hidden = !extra.length; // lo que no entra en la barra va al botón ⋯ de arriba
-    nav.innerHTML = tabs.map(t => '<button data-v="' + t[0] + '" class="' + (S.vista === t[0] || (S.vista === 'show' && t[0] === S.volverA) ? 'on' : '') + '">' + t[2] + '<span>' + t[1] + '</span></button>').join('');
+    nav.innerHTML = tabs.map(t => '<button data-v="' + t[0] + '" class="' + (S.vista === t[0] || (S.vista === 'show' && t[0] === S.volverA) || (S.vista === 'alta' && t[0] === S.volverAlta) ? 'on' : '') + '">' + t[2] + '<span>' + t[1] + '</span></button>').join('');
   }
 
   const m = $('#main');
@@ -201,6 +204,7 @@ function render(suave) {
   else if (S.vista === 'fin') h += vistaFinalizados();
   else if (S.vista === 'conta') h += vistaConta();
   else if (S.vista === 'mas') h += vistaMas();
+  else if (S.vista === 'alta' && S.alta) h += vistaAlta();
   else h += vistaFechas();
   pintar(m, h, suave);
 }
@@ -283,7 +287,7 @@ function vistaGiras() {
     return '<div class="card"><div class="fila">' + avatar(g.artista, 42) + '<div style="flex:1;min-width:0"><div class="t1" style="font-size:17px">' + esc(g.nombre || id) + '</div><div class="t2">' + esc(g.artista) + ' · ' + fs.length + (fs.length === 1 ? ' show' : ' shows') + (p !== null ? ' · ' + p + '% listo' : '') + '</div></div></div>' +
       '<div class="matriz"><table><thead><tr><th>Requisito</th>' + fs.map(f => '<th><button data-show="' + esc(f.id) + '">' + esc(f.ciudad || f.venue || f.id) + '<small>' + esc(fechaCorta(f)) + '</small></button></th>').join('') + '</tr></thead><tbody>' +
       cols.map(c => '<tr><th>' + esc(c) + '</th>' + fs.map(f => { const r = pendientes(f).find(x => x.r === c), v = !r ? '–' : r.v === 'N/A' ? 'N/A' : REQ_OK.indexOf(r.v) >= 0 ? '✓' : 'Falta'; return '<td class="' + (v === '✓' ? 'si' : v === 'Falta' ? 'no' : '') + '">' + (r && hayPend() ? '<button data-show="' + esc(f.id) + '" data-pen="' + esc(c) + '" aria-label="' + esc(c + ' en ' + (f.ciudad || f.venue || f.id) + ': ' + (v === '✓' ? 'resuelto' : v === 'N/A' ? 'no aplica' : 'falta')) + '">' + v + '</button>' : v) + '</td>'; }).join('') + '</tr>').join('') +
-      '</tbody></table></div>' + (g.hdr ? '<div class="links"><a href="' + esc(g.hdr) + '" target="_blank" rel="noopener">Hoja de ruta de la gira</a></div>' : '') + '</div>';
+      '</tbody></table></div>' + botonesGira(g) + (g.hdr ? '<div class="links"><a href="' + esc(g.hdr) + '" target="_blank" rel="noopener">Hoja de ruta de la gira</a></div>' : '') + '</div>';
   }).join('');
 }
 
@@ -292,7 +296,7 @@ function vistaFechas() {
   const cats = [...new Set(S.datos.fechas.map(f => f.cat || f.artista))];
   const q = norm(S.buscar).trim();
   const fs = S.datos.fechas.filter(f => (!S.filtro || (f.cat || f.artista) === S.filtro) && (!q || norm([f.venue, f.ciudad, f.artista, f.id, f.gira].join(' ')).indexOf(q) >= 0));
-  let h = '<input id="buscar" type="search" placeholder="Buscar lugar, ciudad o artista" aria-label="Buscar" value="' + esc(S.buscar) + '">';
+  let h = '<div class="fila-buscar"><input id="buscar" type="search" placeholder="Buscar lugar, ciudad o artista" aria-label="Buscar" value="' + esc(S.buscar) + '"><button class="btn p" data-al="abrir" aria-label="Nueva fecha o gira">+ Nueva</button></div>';
   h += '<div class="seg">' + [['', 'Lista'], ['cal', 'Calendario']].concat(Object.keys(S.datos.giras).length ? [['gira', 'Por gira']] : []).map(x => '<button data-modo="' + x[0] + '" class="' + (S.modo === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>';
   if (cats.length > 1) {
     h += '<div class="filtros"><button class="filtro todos' + (!S.filtro ? ' on' : '') + '" data-filtro="">Todos</button>' +
@@ -311,7 +315,7 @@ function vistaFechas() {
 }
 function tarjeta(f) {
     const d = fechaDe(f.fecha), g = f.gira && S.datos.giras[f.gira], p = pctDe(f);
-    const pend = S.cola.some(o => o.op.show === f.id);
+    const pend = f.nuevo || S.cola.some(o => o.op.show === f.id);
     return '<div class="card tap' + (ancho() && S.show === f.id ? ' sel' : '') + '" data-show="' + esc(f.id) + '"><div class="fila">' +
       '<div class="dia"><div class="d">' + (d ? d.getDate() : '–') + '</div><div class="s">' + (d ? DIAS[d.getDay()] : 'a conf.') + '</div></div>' +
       avatar(f.cat || f.artista, 38) + '<div style="flex:1;min-width:0">' +
@@ -325,6 +329,7 @@ function tarjeta(f) {
 
 function vistaShow() {
   const f = S.datos.fechas.find(x => x.id === S.show); if (!f) { S.vista = 'fechas'; return vistaFechas(); }
+  if (f.nuevo) return vistaShowNuevo(f); // todavía sin subir (altas.js)
   const d = fechaDe(f.fecha), g = f.gira && S.datos.giras[f.gira];
   const nD = diasA(f);
   let h = (ancho() ? '' : '<button class="volver" data-a="volver">‹ ' + (S.volverA === 'hoy' ? 'Hoy' : S.volverA === 'tareas' ? 'Pendientes' : 'Fechas') + '</button>') +
@@ -343,7 +348,7 @@ function vistaShow() {
     kv('Estado', f.estado) + kv('Formato', f.formato) + kv('Responsables', f.resp.join(' y ')) + '</div>';
   h += '<div class="links">' + (f.hdr ? '<a href="' + esc(f.hdr) + '" target="_blank">Hoja de ruta (Drive)</a>' : '') + (f.staffUrl ? '<a href="' + esc(f.staffUrl) + '" target="_blank">Planilla de staff</a>' : '') +
     (f.conta ? '<a href="' + esc(f.conta) + '" target="_blank">Liquidación</a>' : '') + '</div>';
-
+  h += pieShow(f);
   return h;
 }
 

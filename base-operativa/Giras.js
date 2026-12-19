@@ -331,7 +331,8 @@ function asegurarArchivosGira_(sh, gid) {
   return hubo;
 }
 
-function agregarShowGira_(sh, gid, quien) {
+/** extra (opcional, desde la app): {columna: valor} que se cargan antes de crear los archivos (Fecha, Evento / Venue, Ciudad…). */
+function agregarShowGira_(sh, gid, quien, extra) {
   const b = bloquesSh_(sh)[gid]; if (!b) return null;
   const enc = encab_(sh), c = nm => enc.indexOf(nm) + 1, nC = sh.getMaxColumns();
   const last = b.shows.length ? b.shows[b.shows.length - 1] : b.header;
@@ -353,13 +354,15 @@ function agregarShowGira_(sh, gid, quien) {
   GIRA.req.forEach(nm => set(nm, 'No'));
   set('Creado', ahora); set('Última modificación', ahora);
   if (quien) set('Notas', 'Cargado por ' + quien.nombre + '.');
+  if (extra) Object.keys(extra).forEach(nm => { if (extra[nm] != null) set(nm, extra[nm]); }); // '' borra (p. ej. Fecha a confirmar en vez del día siguiente)
   formulasReq_(sh, GIRA.req, fila, 1);
   asegurarArchivosGira_(sh, gid);
   agruparGiras_(sh);
   return id;
 }
 
-function nuevaGira_(sh, quien) {
+/** cab y primera (opcionales, desde la app): datos de la fila de gira y de su primer show. */
+function nuevaGira_(sh, quien, cab, primera) {
   const enc = encab_(sh), c = nm => enc.indexOf(nm) + 1;
   const gid = siguienteGira_(sh.getParent());
   const fila = Math.max(sh.getLastRow() + 1, CFG.filaEncabezados + 1);
@@ -370,7 +373,8 @@ function nuevaGira_(sh, quien) {
   set(GIRA.colGira, gid); set('Responsable', quien.nombre); set('Estado', 'A confirmar');
   set('Creado', ahora); set('Última modificación', ahora);
   set('Notas', 'Gira creada por ' + quien.nombre + '. Cargá Artista y el nombre de la gira en Evento / Venue.');
-  agregarShowGira_(sh, gid, quien);
+  if (cab) Object.keys(cab).forEach(nm => { if (cab[nm] !== '' && cab[nm] != null) set(nm, cab[nm]); });
+  agregarShowGira_(sh, gid, quien, primera);
   return gid;
 }
 

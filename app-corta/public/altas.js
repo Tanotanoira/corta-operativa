@@ -1,0 +1,231 @@
+/* Corta · altas y bajas de fechas y giras desde la app (funciona sin señal).
+ * - "+ Nueva fecha" (en Fechas): una fecha suelta o una gira con sus fechas. En "Por gira": sumar una fecha a una gira.
+ * - Eliminar: una fecha (desde su detalle) o una gira entera (desde Por gira). Lo hace Tano o el Responsable.
+ *   En la Base no se borra nada: pasa a la pestaña "Eliminados" con todos sus datos y links.
+ * - Mientras no se sube, lo nuevo se ve con "⏳ sin subir" (id provisorio) y lo eliminado ya no se ve.
+ *   Lo que todavía no se subió se puede descartar.
+ */
+const esAlta = op => op.tipo === 'fecha' || op.tipo === 'gira';
+const cidNuevo = () => 'n' + uid().slice(0, 10);
+const mismaPersona = (a, b) => norm(a).trim() !== '' && norm(a).trim() === norm(b).trim();
+
+/* ---------- Vista con lo pendiente aplicado ---------- */
+
+/** Arma S.datos.fechas / S.datos.giras = lo que bajó de la Base + lo creado sin subir − lo eliminado sin subir. Se llama en cada render. */
+function aplicarAltas() {
+  if (!S.datos) return;
+  if (!S.srv || S.srv.d !== S.datos) S.srv = { d: S.datos, fechas: (S.datos.fechas || []).filter(f => !f.nuevo), giras: Object.assign({}, S.datos.giras || {}) };
+  const yo = S.datos.yo.nombre, altas = S.cola.filter(o => esAlta(o.op)).map(o => o.op);
+  let fs = S.srv.fechas.slice();
+  const gs = Object.assign({}, S.srv.giras);
+  const nueva = (op, x, gira, art) => {
+    const tipo = gira ? 'Gira' : (S.datos.yo.esTano && op.tipoShow) || 'Producción';
+    return { id: x.cid, nuevo: true, gira: gira || '', fecha: x.fecha || '', fechaTxt: '', artista: art, venue: x.venue || '', ciudad: x.ciudad || '', formato: x.formato || '',
+      estado: x.estado || 'A confirmar', tipo: tipo, cat: ['Producción', 'Booking'].indexOf(tipo) >= 0 ? 'Corta Producciones' : art,
+      resp: [yo], respP: yo, falta: '', pct: '', notas: '', reqs: [], hdr: '', hdrId: '', staffUrl: '', contactos: [], clave: '', staff: [], lug: '', equipo: [yo] };
+  };
+  altas.forEach(op => {
+    if (op.tipo === 'fecha' && op.accion === 'crear') {
+      const g = op.gira && gs[op.gira];
+      if (op.gira && !g) return; // la gira se eliminó mientras tanto
+      fs.push(nueva(op, op, op.gira, g ? g.artista : op.artista));
+    } else if (op.tipo === 'gira' && op.accion === 'crear') {
+      gs[op.cid] = { gid: op.cid, nombre: op.nombre || 'Gira', artista: op.artista, fechas: '', hdr: '', resp: yo, nuevo: true };
+      op.fechas.forEach(x => fs.push(nueva(op, x, op.cid, op.artista)));
+    } else if (op.tipo === 'fecha' && op.accion === 'borrar') fs = fs.filter(f => f.id !== op.show);
+    else if (op.tipo === 'gira' && op.accion === 'borrar') { delete gs[op.gira]; fs = fs.filter(f => f.gira !== op.gira); }
+  });
+  fs.sort((a, b) => (a.fecha || '9999') < (b.fecha || '9999') ? -1 : (a.fecha || '9999') > (b.fecha || '9999') ? 1 : 0);
+  S.datos.fechas = fs; S.datos.giras = gs;
+}
+
+/** Subió bien: hasta que baje lo último, se sigue viendo (ya con su ID de la Base). */
+function altaSubida(op, x) {
+  if (!S.srv || !S.datos) return;
+  if (op.accion === 'crear' && op.tipo === 'fecha' && x.id) {
+    const f = (S.datos.fechas || []).find(y => y.id === op.cid);
+    if (f) S.srv.fechas.push(Object.assign({}, f, { id: x.id, gira: x.gid || f.gira, subido: true }));
+  }
+  if (op.accion === 'crear' && op.tipo === 'gira' && x.gid) {
+    const g = S.datos.giras[op.cid];
+    if (g) S.srv.giras[x.gid] = Object.assign({}, g, { gid: x.gid, subido: true });
+    (x.ids || []).forEach((id, k) => { const f = (S.datos.fechas || []).find(y => y.id === (op.fechas[k] || {}).cid); if (f) S.srv.fechas.push(Object.assign({}, f, { id: id, gira: x.gid, subido: true })); });
+  }
+  if (op.accion === 'borrar') { S.srv.fechas = S.srv.fechas.filter(f => op.tipo === 'fecha' ? f.id !== op.show : f.gira !== op.gira); if (op.tipo === 'gira') delete S.srv.giras[op.gira]; }
+}
+
+/* ---------- Permisos (la Base vuelve a chequear) ---------- */
+const puedeBorrarFecha = f => !f.nuevo && (S.datos.yo.esTano || mismaPersona(f.respP != null ? f.respP : f.resp[0], S.datos.yo.nombre));
+const puedeBorrarGira = g => !g.nuevo && (S.datos.yo.esTano || mismaPersona(g.resp, S.datos.yo.nombre));
+const puedeSumarAGira = g => S.datos.yo.esTano || g.nuevo || S.datos.fechas.some(f => f.gira === g.gid); // si la ves, estás asignado
+
+/* ---------- Pantalla de alta ---------- */
+
+const ALTA_EST = ['A confirmar', 'Confirmado'], ALTA_TIPOS = ['Management', 'Producción', 'Booking'];
+
+function abrirAlta(gid) {
+  S.alta = { modo: gid ? 'sumar' : 'fecha', gid: gid || '', n: 1, v: {}, rev: 1 };
+  S.volverAlta = S.vista === 'show' ? S.volverA : S.vista;
+  if (S.vista !== 'alta') history.pushState({ alta: 1 }, '');
+  S.vista = 'alta'; render(); window.scrollTo(0, 0);
+  const i = $(gid ? '#aF0' : '#aArt'); if (i && !('ontouchstart' in window)) i.focus();
+}
+
+/** Guarda lo escrito antes de redibujar (sumar / sacar renglones, cambiar de modo). */
+function leerAlta() {
+  document.querySelectorAll('[id^="a"]').forEach(el => { if (/^(INPUT|SELECT)$/.test(el.tagName) && el.closest('.alta')) S.alta.v[el.id] = el.value; });
+}
+const valA = (id, def) => esc(S.alta.v[id] != null ? S.alta.v[id] : (def || ''));
+
+function campoFecha(k) {
+  return '<div class="r2i"><div><label for="aF' + k + '">Fecha</label><input id="aF' + k + '" type="date" value="' + valA('aF' + k) + '"></div>' +
+    '<div><label for="aC' + k + '">Ciudad</label><input id="aC' + k + '" value="' + valA('aC' + k) + '" placeholder="CABA" autocomplete="off"></div></div>' +
+    '<label for="aV' + k + '">Lugar / evento</label><input id="aV' + k + '" value="' + valA('aV' + k) + '" placeholder="Teatro, club o festival" autocomplete="off">';
+}
+
+function vistaAlta() {
+  const a = S.alta, yo = S.datos.yo, g = a.gid && S.datos.giras[a.gid];
+  const arts = [...new Set(S.datos.fechas.map(f => f.artista).concat(Object.values(S.datos.giras).map(x => x.artista)).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'es'));
+  let h = '<div class="alta"><button class="volver" data-al="cerrar">‹ ' + esc(TITULOS[S.volverAlta] || 'Fechas') + '</button>';
+  h += '<h2 class="tit-alta">' + (a.modo === 'sumar' ? 'Sumar fecha a la gira' : 'Nueva fecha') + '</h2>';
+  if (a.modo === 'sumar') {
+    if (!g) return h + '<div class="vacio">Esa gira ya no está.</div></div>';
+    h += '<div class="card"><div class="fila">' + avatar(g.artista, 38) + '<div style="min-width:0"><div class="t1">' + esc(g.nombre || g.gid) + '</div><div class="t2">' + esc(g.artista) + ' · ' + S.datos.fechas.filter(f => f.gira === g.gid).length + ' fechas</div></div></div></div>';
+  } else h += '<div class="seg" role="tablist">' + [['fecha', 'Fecha suelta'], ['gira', 'Gira']].map(x => '<button role="tab" aria-selected="' + (a.modo === x[0]) + '" data-al-modo="' + x[0] + '" class="' + (a.modo === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>';
+  h += '<div class="card">';
+  if (a.modo !== 'sumar') {
+    h += '<label for="aArt">Artista</label><input id="aArt" list="aArts" value="' + valA('aArt') + '" placeholder="Elegí o escribí" autocomplete="off"><datalist id="aArts">' + arts.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist>';
+  }
+  if (a.modo === 'gira') {
+    h += '<label for="aNom">Nombre de la gira</label><input id="aNom" value="' + valA('aNom') + '" placeholder="Ej.: Gira Costa 2027" autocomplete="off"></div>';
+    for (let k = 0; k < a.n; k++) {
+      h += '<div class="card"><div class="tit-fecha"><span>Fecha ' + (k + 1) + '</span>' + (a.n > 1 ? '<button class="btn s peligro" data-al-sacar="' + k + '" aria-label="Sacar la fecha ' + (k + 1) + '">✕</button>' : '') + '</div>' + campoFecha(k) + '</div>';
+    }
+    h += '<button class="btn mas-fecha" data-al="otra">+ Otra fecha</button>';
+  } else {
+    h += campoFecha(0);
+    h += '<div class="r2i"><div><label for="aEst">Estado</label><select id="aEst">' + ALTA_EST.map(x => '<option' + ((S.alta.v.aEst || 'A confirmar') === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></div>' +
+      '<div><label for="aForm">Formato <span class="opc">(opcional)</span></label><input id="aForm" value="' + valA('aForm') + '" placeholder="Banda completa" autocomplete="off"></div></div>';
+    if (a.modo === 'fecha' && yo.esTano) h += '<label for="aTipo">Tipo</label><select id="aTipo">' + ALTA_TIPOS.map(x => '<option' + ((S.alta.v.aTipo || 'Management') === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>';
+    h += '</div>';
+  }
+  h += '<p class="t2 nota-alta">Sin fecha queda <b>a confirmar</b>. Quedás como Responsable' + (yo.esTano ? '' : ' (el Tipo y los responsables los ajusta Tano)') + '; la hoja de ruta y el staff se crean solos cuando se sube. Sin señal queda guardado en el teléfono.</p>';
+  h += '<div class="guardar"><button class="btn" data-al="cerrar">Cancelar</button><button class="btn p" data-al="guardar">' + (a.modo === 'gira' ? 'Guardar gira' : 'Guardar fecha') + '</button></div></div>';
+  return h;
+}
+
+async function guardarAlta(btn) {
+  leerAlta();
+  const a = S.alta, v = k => String(a.v[k] || '').trim(), yo = S.datos.yo;
+  const fila = k => ({ cid: cidNuevo(), fecha: v('aF' + k), venue: v('aV' + k), ciudad: v('aC' + k) });
+  const fechaTxt = x => x.fecha ? fechaCorta({ fecha: x.fecha }) : 'a confirmar';
+  let op, desc;
+  if (a.modo === 'gira') {
+    const fs = []; for (let k = 0; k < a.n; k++) { const x = fila(k); if (x.fecha || x.venue || x.ciudad) fs.push(x); }
+    if (!v('aArt') || !fs.length) { marcarFalta([!v('aArt') && '#aArt', !fs.length && '#aF0'].filter(Boolean), !v('aArt') ? 'Poné el artista.' : 'Cargá al menos una fecha (día, ciudad o lugar).'); return; }
+    op = { uid: uid(), tipo: 'gira', accion: 'crear', cid: cidNuevo(), artista: v('aArt'), nombre: v('aNom'), fechas: fs };
+    desc = 'Gira nueva · ' + op.artista + ' · ' + (op.nombre || 'Gira') + ' (' + fs.length + (fs.length === 1 ? ' fecha' : ' fechas') + ')';
+  } else {
+    const x = fila(0);
+    if (a.modo === 'fecha' && !v('aArt')) { marcarFalta(['#aArt'], 'Poné el artista.'); return; }
+    if (a.modo === 'sumar' && !(x.fecha || x.venue || x.ciudad)) { marcarFalta(['#aF0'], 'Cargá el día, la ciudad o el lugar.'); return; }
+    op = Object.assign({ uid: uid(), tipo: 'fecha', accion: 'crear' }, x, { estado: v('aEst') || 'A confirmar', formato: v('aForm') });
+    if (a.modo === 'sumar') { op.gira = a.gid; const g = S.datos.giras[a.gid]; desc = 'Fecha nueva en ' + (g ? g.nombre || g.gid : a.gid) + ' · ' + (x.venue || x.ciudad || 'a confirmar') + ' · ' + fechaTxt(x); }
+    else { op.artista = v('aArt'); if (yo.esTano) op.tipoShow = v('aTipo') || 'Management'; desc = 'Fecha nueva · ' + op.artista + ' · ' + (x.venue || 'a confirmar') + ' · ' + fechaTxt(x); }
+  }
+  if (btn) btn.disabled = true;
+  const destino = a.modo === 'gira' ? 'gira' : a.gid ? 'gira' : '';
+  S.alta = null; S.vista = 'fechas'; if (destino) S.modo = 'gira';
+  await encolar(op, desc);
+  history.replaceState(null, '');
+  toast(navigator.onLine ? 'Guardado. Subiendo…' : 'Guardado en el teléfono. Se sube cuando haya señal.');
+  window.scrollTo(0, 0);
+}
+
+/* ---------- Eliminar y descartar ---------- */
+
+/** El cambio de la cola que creó esta fecha o gira provisoria (si todavía no se subió). */
+function opDeNuevo(id) { return S.cola.find(o => esAlta(o.op) && o.op.accion === 'crear' && (o.op.cid === id || (o.op.fechas || []).some(x => x.cid === id))); }
+
+async function descartarNuevo(id) {
+  const o = opDeNuevo(id); if (!o) { toast('Ya se está subiendo: eliminala cuando aparezca con su ID.'); return; }
+  const dentroDeGira = o.op.tipo === 'gira' && o.op.cid !== id;
+  if (dentroDeGira && o.op.fechas.length > 1) {
+    if (!confirm('¿Sacar esta fecha de la gira nueva? Todavía no se subió.')) return;
+    const op = Object.assign({}, o.op, { fechas: o.op.fechas.filter(x => x.cid !== id) });
+    await DB.encolar(Object.assign({}, o, { op: op, desc: o.desc.replace(/\(\d+ fechas?\)$/, '(' + op.fechas.length + (op.fechas.length === 1 ? ' fecha' : ' fechas') + ')') }));
+  } else {
+    const deps = S.cola.filter(x => x.op.tipo === 'fecha' && x.op.gira === o.op.cid); // fechas sumadas a una gira que tampoco se subió
+    if (!confirm('¿Descartar ' + (o.op.tipo === 'gira' ? 'la gira nueva' + (deps.length ? ' y las fechas que le sumaste' : '') : 'esta fecha nueva') + '? Todavía no se subió: no queda nada.')) return;
+    for (const x of [o].concat(deps)) await DB.sacar(x.uid);
+  }
+  S.cola = await DB.cola();
+  if (S.vista === 'show') { history.back(); return; }
+  render(); toast('Descartado.');
+}
+
+async function borrarFecha(f) {
+  const enGira = f.gira ? S.datos.fechas.filter(x => x.gira === f.gira) : [];
+  if (f.gira && enGira.length <= 1) { toast('Es la única fecha de la gira: eliminá la gira entera desde Fechas → Por gira.'); return; }
+  if (!confirm('¿Eliminar ' + f.id + ' · ' + f.artista + (f.venue ? ' · ' + f.venue : '') + ' (' + fechaCorta(f) + ')?\n\nSale de la app, de las planillas del equipo y del calendario. No se pierde nada: queda archivada en la pestaña "Eliminados" de la Base, con sus archivos.')) return;
+  await encolar({ uid: uid(), tipo: 'fecha', accion: 'borrar', show: f.id }, 'Eliminar ' + f.id + ' · ' + f.artista + ' · ' + (f.venue || 'a confirmar') + ' · ' + fechaCorta(f));
+  toast('Fecha eliminada' + (navigator.onLine ? '.' : ': se sube cuando haya señal.'));
+  if (S.vista === 'show') history.back(); else render();
+}
+
+async function borrarGira(gid) {
+  const g = S.datos.giras[gid]; if (!g) return;
+  if (g.nuevo) { await descartarNuevo(gid); return; }
+  const fs = S.datos.fechas.filter(f => f.gira === gid);
+  if (!confirm('¿Eliminar la gira ' + (g.nombre || gid) + ' de ' + g.artista + ' con sus ' + fs.length + (fs.length === 1 ? ' fecha' : ' fechas') + '?\n\nSale de la app, de las planillas del equipo y del calendario. No se pierde nada: queda archivada en la pestaña "Eliminados" de la Base, con sus archivos.')) return;
+  await encolar({ uid: uid(), tipo: 'gira', accion: 'borrar', gira: gid }, 'Eliminar gira ' + gid + ' · ' + g.artista + ' · ' + (g.nombre || '') + ' (' + fs.map(f => f.id).join(', ') + ')');
+  toast('Gira eliminada' + (navigator.onLine ? '.' : ': se sube cuando haya señal.'));
+}
+
+/* ---------- Piezas para las otras pantallas ---------- */
+
+/** Detalle de una fecha que todavía no se subió: no tiene staff, hoja ni pendientes hasta que la Base le da su ID. */
+function vistaShowNuevo(f) {
+  const d = fechaDe(f.fecha), g = f.gira && S.datos.giras[f.gira], subiendo = !opDeNuevo(f.id);
+  return (ancho() ? '' : '<button class="volver" data-a="volver">‹ ' + esc(TITULOS[S.volverA] || 'Fechas') + '</button>') +
+    '<div class="cab">' + avatar(f.cat || f.artista, 54) + '<div><h2>' + esc(f.venue || 'A confirmar') + '</h2><div class="t2">' + esc(f.artista) + (f.ciudad ? ' · ' + esc(f.ciudad) : '') + '</div></div></div>' +
+    '<div class="banner info">' + (f.subido ? 'Ya está en la Base como <b>' + esc(f.id) + '</b>. Actualizando…' : subiendo ? 'Subiendo a la Base…' : '<b>⏳ Sin subir.</b> Cuando se suba vas a poder cargar staff, pendientes y hoja de ruta.') + '</div>' +
+    '<div class="card">' + kv('Fecha', d ? DIAS[d.getDay()] + ' ' + d.toLocaleDateString('es-AR') : 'A confirmar') + kv('Ciudad', f.ciudad) + kv('Gira', g ? g.nombre || g.gid : '') + kv('Estado', f.estado) + kv('Formato', f.formato) + kv('Responsable', f.respP) + '</div>' +
+    (f.subido || subiendo ? '' : '<button class="btn peligro ancho" data-al="descartar" data-id="' + esc(f.id) + '">Descartar</button>');
+}
+
+/** Al pie del detalle de una fecha real. */
+function pieShow(f) {
+  return puedeBorrarFecha(f) ? '<div class="zona-borrar"><button class="btn peligro ancho" data-al="borrar">Eliminar fecha</button><p class="t2">Queda archivada en la Base (pestaña "Eliminados").</p></div>' : '';
+}
+
+/** Botones de una gira en "Por gira". */
+function botonesGira(g) {
+  const b = (puedeSumarAGira(g) ? '<button class="btn s" data-al="sumar" data-gid="' + esc(g.gid) + '">+ Sumar fecha</button>' : '') +
+    (g.nuevo ? '<button class="btn s peligro" data-al="descartar" data-id="' + esc(g.gid) + '">Descartar</button>' : puedeBorrarGira(g) ? '<button class="btn s peligro" data-al="borrarGira" data-gid="' + esc(g.gid) + '">Eliminar gira</button>' : '');
+  return b ? '<div class="acc-gira">' + (g.nuevo ? '<span class="chip n">⏳ sin subir</span>' : '') + b + '</div>' : '';
+}
+
+/* ---------- Toques ---------- */
+document.addEventListener('click', async ev => {
+  const t = ev.target.closest('[data-al],[data-al-modo],[data-al-sacar]'); if (!t || !S.datos) return;
+  if (t.dataset.alModo) { leerAlta(); S.alta.modo = t.dataset.alModo; S.alta.rev++; render(); return; }
+  if (t.dataset.alSacar != null) {
+    leerAlta(); const k = +t.dataset.alSacar, v = S.alta.v;
+    for (let j = k; j < S.alta.n - 1; j++) ['aF', 'aV', 'aC'].forEach(p => { v[p + j] = v[p + (j + 1)]; });
+    ['aF', 'aV', 'aC'].forEach(p => { delete v[p + (S.alta.n - 1)]; });
+    S.alta.n--; S.alta.rev++; render(); return;
+  }
+  const a = t.dataset.al;
+  if (a === 'abrir') abrirAlta('');
+  else if (a === 'sumar') abrirAlta(t.dataset.gid);
+  else if (a === 'otra') { leerAlta(); S.alta.n++; S.alta.rev++; render(); const i = $('#aF' + (S.alta.n - 1)); if (i) i.scrollIntoView({ block: 'center' }); }
+  else if (a === 'cerrar') { S.alta = null; history.back(); }
+  else if (a === 'guardar') await guardarAlta(t);
+  else if (a === 'descartar') await descartarNuevo(t.dataset.id);
+  else if (a === 'borrar') { const f = S.datos.fechas.find(x => x.id === S.show); if (f) await borrarFecha(f); }
+  else if (a === 'borrarGira') await borrarGira(t.dataset.gid);
+});
+
+// Atrás del celular desde la pantalla de alta: vuelve a donde estaba
+window.addEventListener('popstate', () => { if (S.vista === 'alta') { S.alta = null; S.vista = S.volverAlta || 'fechas'; render(); window.scrollTo(0, 0); } });
