@@ -81,6 +81,7 @@ function onAltaStaff(e) {
     }
     bs.getRange(destino, 2).setNumberFormat('@');
     bs.getRange(destino, 1, 1, fila.length).setValues([fila]);
+    if (r['Nacionalidad']) bs.getRange(destino, 10).setValue(String(r['Nacionalidad']).trim());
   } finally { lock.releaseLock(); }
 }
 

@@ -145,7 +145,7 @@ function hojaStaffLista_(ss) {
 function hojaStaffShow_(ss) { return ss.getSheets().find(s => s.getName() !== STF.hojaLista); }
 
 function listaStaff_(ss) {
-  const staff = staffBase_(ss).filter(r => String(r[0]).trim())
+  const staff = staffConNacionalidad_(ss).filter(r => String(r[0]).trim())
     .sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'es'));
   const firma = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(staff)));
   return { staff: staff, firma: firma };
@@ -156,12 +156,12 @@ function refrescarListaStaff_(ss, L) {
   if (pr.getProperty(k) === L.firma) return;
   const l = hojaStaffLista_(ss);
   l.clearContents();
-  l.getRange(1, 1, 1, 8).setValues([['Nombre y apellido', 'DNI', 'Fecha de nacimiento', 'Rol habitual', 'Teléfono', 'Mail', 'Fijo / Freelance', 'Notas']]);
+  l.getRange(1, 1, 1, 9).setValues([['Nombre y apellido', 'DNI', 'Fecha de nacimiento', 'Rol habitual', 'Teléfono', 'Mail', 'Fijo / Freelance', 'Notas', NAC.enc]]);
   if (L.staff.length) {
     if (l.getMaxRows() < L.staff.length + 1) l.insertRowsAfter(l.getMaxRows(), L.staff.length + 1 - l.getMaxRows());
     l.getRange(2, 2, L.staff.length, 1).setNumberFormat('@');
     l.getRange(2, 3, L.staff.length, 1).setNumberFormat('dd/mm/yyyy');
-    l.getRange(2, 1, L.staff.length, 8).setValues(L.staff);
+    l.getRange(2, 1, L.staff.length, 9).setValues(L.staff);
   }
   pr.setProperty(k, L.firma);
 }
@@ -222,6 +222,7 @@ function staffDeShow_(sh, enc, fila, fid, L) {
   const ss = SpreadsheetApp.openById(fid), st = hojaStaffShow_(ss);
   zonaBA_(ss);
   refrescarListaStaff_(ss, L);
+  try { textoSeguroConNac_(ss, st, fid); } catch (e) { console.error('nacionalidad ' + fid + ': ' + e); }
   // encabezado igual a la Base
   const gd = nm => c(nm) ? sh.getRange(fila, c(nm)).getDisplayValue().trim() : '';
   const ciudad = gd('Ciudad'), venue = (gd('Evento / Venue') || 'A confirmar') + (ciudad && ciudad !== 'A confirmar' ? ' (' + ciudad + ')' : '');
@@ -260,6 +261,7 @@ function staffDeShow_(sh, enc, fila, fid, L) {
 
 /** Shows y fechas de gira que vienen (no cerrados): la Base toma el staff de su planilla. */
 function sincronizarStaff_() {
+  try { configurarNacionalidad_(); } catch (e) { console.error('nacionalidad: ' + e); }
   const ss = base_(), L = listaStaff_(ss), hoy = soloDia_(new Date());
   [ss.getSheetByName('Shows'), ss.getSheetByName(GIRA.hoja)].forEach(sh => {
     if (!sh) return;
