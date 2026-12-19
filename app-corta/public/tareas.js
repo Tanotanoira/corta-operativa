@@ -95,7 +95,7 @@ function gruposTareas() {
     const n = diasA(f); if (n === null || n < 0) return;
     // los de plazo largo (Anunciado, 60 días) entran a la lista aunque el show esté a más de 30 días
     faltantes(f).filter(x => (!S.mio || esMio(f, x)) && (n <= DIAS_RESOLVER || (x.faltan !== null && x.faltan <= DIAS_EXTRA))).forEach(x => {
-      const key = (x.staff ? 'staff' : x.r) + '|' + (f.gira || f.id);
+      const key = (x.staff ? 'staff' : x.r) + '|' + (x.porFecha ? f.id : f.gira || f.id); // Anunciado: una tarea por fecha, también en giras
       if (!idx[key]) out.push(idx[key] = { r: x.staff ? 'Staff' : x.r, staff: x.staff, xs: [] });
       idx[key].xs.push({ f: f, x: x });
     });

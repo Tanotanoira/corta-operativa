@@ -101,6 +101,16 @@ function altaDemo(op, yo) {
     const gid = 'G' + (++nG); datos.giras[gid] = { gid, nombre: op.nombre || 'Gira', artista: op.artista, fechas: '', hdr: '', resp: yo.nombre }; cids[op.cid] = gid;
     return ok({ gid, ids: op.fechas.map(x => nueva(x, op.artista, gid)) });
   }
+  if (op.tipo === 'fecha' && op.accion === 'agira') {
+    const id = cids[op.show] || op.show, f = fechas.find(x => x.id === id); if (!f) return mal('No encuentro ' + op.show);
+    if (f.gira) return ok({ gid: f.gira });
+    if (!yo.esTano && resp(f) !== yo.nombre) return mal('Solo Tano o el Responsable pueden pasarla a una gira');
+    let gid = op.gira ? (datos.giras[op.gira] ? op.gira : cids[op.gira]) : cids[op.nueva && op.nueva.cid];
+    if (!gid && op.nueva) { gid = 'G' + (++nG); datos.giras[gid] = { gid, nombre: op.nueva.nombre || 'Gira ' + f.artista, artista: f.artista, fechas: '', hdr: '', resp: resp(f) }; cids[op.nueva.cid] = gid; }
+    const g = datos.giras[gid]; if (!g) return mal('No encuentro la gira');
+    if (g.artista !== f.artista) return mal(f.id + ' es de ' + f.artista + ' y la gira es de ' + g.artista);
+    Object.assign(f, { gira: gid, tipo: 'Gira', cat: f.artista }); return ok({ gid });
+  }
   if (op.tipo === 'fecha' && op.accion === 'borrar') {
     const id = cids[op.show] || op.show, i = fechas.findIndex(f => f.id === id); if (i < 0) return ok({});
     if (!yo.esTano && resp(fechas[i]) !== yo.nombre) return mal('Solo Tano o el Responsable pueden eliminarla');
