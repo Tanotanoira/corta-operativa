@@ -46,6 +46,7 @@ function doPost(e) {
       const datos = datosApp_(yo);
       return jsonOut_(PERF_ ? { ok: true, datos: datos, perf: PERF_.l } : { ok: true, datos: datos });
     }
+    if (req.op === 'liqSheet') return jsonOut_(exportarLiq_(yo, String(req.show || '')));
     if (req.op === 'pushSub') return jsonOut_(opPushSub_(yo, req));
     if (req.op === 'pushProbar') return jsonOut_(pushProbar_(yo));
     if (req.op === 'sync') return jsonOut_({ ok: true, res: syncApp_(yo, req.ops || []) });
@@ -239,8 +240,9 @@ function datosApp_(yo) {
   try { plataApp_(ss, yo, fechas); } catch (e) { console.error('plata: ' + e); } // Plata.js: seña y saldo (Tano y producciones propias)
   let invitados = {}; try { invitados = invitadosApp_(ss, fechas); } catch (e) { console.error('invitados: ' + e); } marca_('invitados');
   let setlists = {}; try { setlists = setlistsApp_(ss, fechas); } catch (e) { console.error('setlists: ' + e); } // Setlists.js
+  let liq = {}; try { liq = liqApp_(ss, yo, fechas.filter(f => f.conta).map(f => f.id).concat(fin.shows.filter(x => x.liq).map(x => x.id))); } catch (e) { console.error('liquidación app: ' + e); } // Liquidacion.js
   const hdrs = hdrsApp_(ss, fechas, giras), pend = pendApp_(ss, yo, fechas), lugares = lugaresApp_(ss, fechas), adj = adjApp_(ss, fechas), alim = alimApp_(ss); marca_('hojas, pendientes, lugares, adjuntos');
-  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano, conta: !!yo.esTano || fechas.some(f => f.conta) || fin.shows.some(x => x.liq) }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrs, pendCfg: pendCfg_(yo), pend: pend, lugares: lugares, staffDir: staffDir, gastos: gastos, adj: adj, alim: alim, fin: fin, posteos: posteos, invitados: invitados, setlists: setlists, equipo: equipo_(ss).map(p => p.nombre).filter(Boolean), tano: tano,
+  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano, conta: !!yo.esTano || fechas.some(f => f.conta) || fin.shows.some(x => x.liq) }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrs, pendCfg: pendCfg_(yo), pend: pend, lugares: lugares, staffDir: staffDir, gastos: gastos, adj: adj, alim: alim, fin: fin, posteos: posteos, invitados: invitados, setlists: setlists, liq: liq, equipo: equipo_(ss).map(p => p.nombre).filter(Boolean), tano: tano,
     puestos: STF.puestos, conf: STF.conf, roles: CONT.roles, ts: new Date().toISOString() };
 }
 
@@ -296,6 +298,7 @@ function syncApp_(yo, ops) {
         else if (op.tipo === 'invitado') r = opInvitado_(yo, op); // Invitados.js
         else if (op.tipo === 'setlist') r = opSetlist_(yo, op); // Setlists.js
         else if (op.tipo === 'resp') r = opResp_(yo, op); // Responsables.js
+        else if (op.tipo === 'liq') r = opLiq_(yo, op); // Liquidacion.js
         else r = { estado: 'error', msg: 'Tipo de cambio desconocido' };
       } catch (e) { console.error(e); r = { estado: 'error', msg: String((e && e.message) || e) }; }
       r.uid = op.uid;

@@ -243,6 +243,13 @@ header h1{min-width:0}header h1 small{white-space:nowrap;overflow:hidden;text-ov
 .sec .cuenta{font-weight:650;letter-spacing:0;text-transform:none;color:var(--mut);margin-left:6px;font-variant-numeric:tabular-nums}
 .fila-inv{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 0;text-align:left;color:var(--tx);font:inherit;cursor:pointer}
 .fila-inv:last-of-type{border-bottom:0}
+/* Liquidación (liquidacion.js) */
+.seg4 button{display:flex;flex-direction:column;align-items:center;gap:2px}.seg4 small{font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums}
+.fila-liq{display:flex;align-items:center;gap:10px;min-height:52px;border-bottom:1px solid var(--line)}.fila-liq:last-child{border-bottom:0}
+.fila-liq .cu{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:none;border:0;color:inherit;text-align:left;padding:8px 0;min-height:44px}
+.fila-liq .cu span{font-size:13px;color:var(--mut)}.fila-liq .monto{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}.fila-liq.hecha .monto{color:var(--ok)}
+.fila-liq .tic{width:26px;height:26px;border-radius:50%;border:2px solid var(--mut);background:none;position:relative;flex:none;padding:0;display:grid;place-items:center;color:var(--bg);font-weight:800}.fila-liq .tic.on{background:var(--ok);border-color:var(--ok)}.fila-liq .tic.on::before{content:"✓"}
+.form-liq{display:flex;flex-direction:column;gap:6px}.form-liq input,.form-liq select{min-height:44px}
 /* Responsables (responsables.js) */
 .panel.resp{margin:8px 0 4px;display:flex;flex-direction:column;gap:6px}.panel.resp select{min-height:44px}
 /* Setlist (setlist.js) */
@@ -295,5 +302,6 @@ header h1{min-width:0}header h1 small{white-space:nowrap;overflow:hidden;text-ov
 <script src="/avisos.js"></script>
 <script src="/setlist.js"></script>
 <script src="/responsables.js"></script>
+<script src="/liquidacion.js"></script>
 </body>
 </html>

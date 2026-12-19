@@ -4,7 +4,7 @@ ICO.fin = svg('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>');
 ICO.conta = svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>');
 ICO.mas = svg('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>');
 const COBROS = ['Sin cobrar', 'Parcial', 'Cobrado'], NIVEL_COBRO = { 'Sin cobrar': 'bad', Parcial: 'warn', Cobrado: 'ok' };
-const TITULOS = { hoy: 'Hoy', tareas: 'Pendientes', fechas: 'Fechas', fin: 'Finalizados', conta: 'Contabilidad', gastos: 'Gastos', equipo: 'Equipo', pend: 'Por subir', mas: 'Más', posteos: 'Posteos', buscar: 'Buscar', calsus: 'Calendario', avisos: 'Avisos' };
+const TITULOS = { hoy: 'Hoy', tareas: 'Pendientes', fechas: 'Fechas', fin: 'Finalizados', conta: 'Contabilidad', gastos: 'Gastos', equipo: 'Equipo', pend: 'Por subir', mas: 'Más', posteos: 'Posteos', buscar: 'Buscar', calsus: 'Calendario', avisos: 'Avisos', liq: 'Liquidación' };
 
 /* ---------- Avisos de error junto al campo ---------- */
 function marcarFalta(sels, msg) {
@@ -33,6 +33,7 @@ function panelCobro(x) {
   return '<div class="panel"><label id="lc' + esc(x.id) + '">Cobro</label><div class="seg" role="radiogroup" aria-labelledby="lc' + esc(x.id) + '">' + COBROS.map(v => '<button role="radio" aria-checked="' + (S.finV === v) + '" data-c="finV" data-x="' + v + '" class="' + (S.finV === v ? 'on' : '') + '">' + v + '</button>').join('') + '</div>' +
     (S.finV !== 'Sin cobrar' || c.notas ? '<label for="finNota">' + (S.finV === 'Parcial' ? 'Qué se pagó y qué falta' : 'Notas') + '</label><textarea id="finNota" placeholder="Ej.: cobramos la seña de $ 500.000; falta el saldo, lo paga el lunes por transferencia">' + esc(c.notas) + '</textarea>' : '') +
     ((x.conta || x.url) ? '<div class="links"><a href="' + esc(x.conta || x.url) + '" target="_blank" rel="noopener">Liquidación</a>' + (x.pago ? '<span class="chip">Pago a todos: ' + esc(x.pago) + '</span>' : '') + '</div>' : '') +
+    (puedeLiqId(x.id) ? '<div class="links">' + botonLiq(x.id) + '</div>' : '') +
     '<div class="accesos"><button data-c="cerrarFin">Cancelar</button><button class="pri" data-c="guardarFin" data-x="' + esc(x.id) + '">Guardar</button></div></div>';
 }
 
@@ -61,7 +62,7 @@ function tarjetaFin(x) {
     '<div class="dia"><div class="d">' + d.getDate() + '</div><div class="s">' + DIAS[d.getDay()] + '</div></div>' + avatar(x.cat || x.artista, 36) +
     '<div style="flex:1;min-width:0;text-align:left"><div class="t1">' + esc(x.venue || '[A COMPLETAR]') + '</div><div class="t2">' + esc([x.artista, x.ciudad, g ? g.nombre || x.gira : ''].filter(Boolean).join(' · ')) + '</div>' +
     (c && c.notas && !abierto ? '<div class="t2 nota-c">' + esc(c.notas) + '</div>' : '') + '</div>' +
-    (c ? '<span class="chip ' + NIVEL_COBRO[c.v] + '">' + esc(c.v) + (c.pend ? ' ⏳' : '') + '</span>' : '') + '</' + (c ? 'button' : 'div') + '>' + (abierto && c ? panelCobro(x) : '') + '</div>';
+    (c ? (() => { const p = pagoATodos(x.id); return p ? '<span class="chip ' + (p.n < p.de ? 'warn' : 'ok') + '">Pagado ' + p.n + '/' + p.de + '</span>' : ''; })() + '<span class="chip ' + NIVEL_COBRO[c.v] + '">' + esc(c.v) + (c.pend ? ' ⏳' : '') + '</span>' : '') + '</' + (c ? 'button' : 'div') + '>' + (abierto && c ? panelCobro(x) : '') + '</div>';
 }
 
 /* ---------- Contabilidad ----------
@@ -106,7 +107,7 @@ function vistaConta() {
     return '<div class="card"><div class="fila"><div class="dia"><div class="d">' + (d ? d.getDate() : '–') + '</div><div class="s">' + (d ? MESES[d.getMonth()].slice(0, 3) : '') + '</div></div><div style="flex:1;min-width:0"><div class="t1">' + esc(x.evento || x.id) + '</div><div class="t2">' + esc([x.artista, x.tipo, x.respNom && PRODU.indexOf(x.tipo) >= 0 ? 'resp. ' + x.respNom : '', x.id].filter(Boolean).join(' · ')) + '</div></div>' +
       '<div class="montos"><b>' + plata(tano ? x.corta : x.tuyo) + '</b><span>de ' + plata(x.total) + '</span></div></div>' +
       (cobroVista(y).notas && !abierto ? '<div class="t2 nota-c">' + esc(cobroVista(y).notas) + '</div>' : '') +
-      '<div class="faltan">' + (x.paso ? '<button class="chip ' + NIVEL_COBRO[x.cobro] + '" data-c="abrirFin" data-x="' + esc(x.id) + '" aria-expanded="' + abierto + '">' + esc(x.cobro) + ' · cambiar</button>' : '<span class="chip">Todavía no se hizo</span>') +
+      '<div class="faltan">' + '<button class="chip ' + (x.paso ? NIVEL_COBRO[x.cobro] : x.cobro === 'Sin cobrar' ? '' : NIVEL_COBRO[x.cobro]) + '" data-c="abrirFin" data-x="' + esc(x.id) + '" aria-expanded="' + abierto + '">' + (x.paso ? '' : 'Antes del show (seña): ') + esc(x.cobro) + ' · cambiar</button>' + botonLiq(x.id, true) +
       (x.pago ? '<span class="chip">Pago a todos: ' + esc(x.pago) + '</span>' : '') + (x.url ? '<a class="chip" href="' + esc(x.url) + '" target="_blank" rel="noopener">Liquidación</a>' : '') + '</div>' +
       (abierto ? panelCobro(Object.assign({}, y, { url: x.url, pago: x.pago })) : '') + '</div>'; }).join('') : '<div class="vacio">No hay liquidaciones de ' + esc(S.anio) + '.</div>');
   return h + '<div class="t2" style="margin:14px 4px">Resumen de liquidaciones · actualizado ' + esc(S.conta.ts || '') + '. Se arma solo todos los días a las 7.</div>' +
