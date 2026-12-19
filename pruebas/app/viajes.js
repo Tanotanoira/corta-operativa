@@ -27,6 +27,10 @@ const cap = n => (process.env.CAPTURAS || '/tmp') + '/' + DISP + '-' + n + '.png
   ok(/Check-in 14:00/.test(txt) && /HOTEL99/.test(txt), 'hotel con check-in y reserva');
   ok(await p.evaluate(() => JSON.stringify(Object.values(S.datos.hdrs || {})).includes('XX1234')), 'la Base lo guardó (pasa el filtro de campos)');
   await p.screenshot({ path: cap('v2-hoja') });
+  const pdf = await p.evaluate(async () => (await pdfHoja(S.datos.fechas.find(f => f.id === 'S101'), true)).output());
+  const ptxt = (pdf.match(/\((?:[^()\\]|\\.)*\) Tj/g) || []).map(x => x.slice(1, -4)).join(' '); // texto del PDF (jsPDF escribe palabra por palabra)
+  ok(/Vuelo XX1234: Aeropuerto Inventado a Ciudad Ficticia · sale 08:10\. Reserva: RESERVA1 Viajan: Banda y t/.test(ptxt), 'el PDF de la hoja de ruta trae el tramo con reserva y quiénes viajan');
+  ok(/Check-in 14:00 Reserva: HOTEL99/.test(ptxt), 'el PDF trae check-in y reserva del hotel');
   await p.click('#nav button[data-v="hoy"]'); await p.waitForTimeout(200);
   await p.evaluate(f => { S.hoyDia = f; render(); }, fecha); await p.waitForTimeout(300);
   const pts = await p.$$eval('.mapa-dia .pto .t2', xs => xs.map(x => x.textContent));

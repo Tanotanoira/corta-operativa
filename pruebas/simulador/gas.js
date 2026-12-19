@@ -136,6 +136,8 @@ function crear(op = {}) {
 
   /* ---------- planillas y Drive ---------- */
   const planillas = {}, archivos = {}, carpetas = {};
+  /** Plantilla fija de Drive (ID real del código): trae la pestaña "Liquidación" como la plantilla de liquidación real. */
+  function plantillaFija(id) { const ss = planilla('Plantilla ' + id.slice(0, 6), id); ss.insertSheet('Liquidación'); return ss; }
   function planilla(nombre, id) {
     id = id || nuevoId('ss');
     const hojas = [];
@@ -213,7 +215,7 @@ function crear(op = {}) {
     }),
     DriveApp: tolerante('DriveApp', {
       // ids que el código trae fijos (plantillas, carpetas de la Base real): se crean vacíos la primera vez
-      getFileById: id => archivos[id] || (/^[A-Za-z0-9_-]{20,}$/.test(id) ? (registro.noop.add('Drive: archivo fijo ' + id.slice(0, 8)), archivos[planilla('Plantilla ' + id.slice(0, 6), id).getId()]) : (() => { throw new Error('No existe el archivo ' + id); })()),
+      getFileById: id => archivos[id] || (/^[A-Za-z0-9_-]{20,}$/.test(id) ? (registro.noop.add('Drive: archivo fijo ' + id.slice(0, 8)), archivos[plantillaFija(id).getId()]) : (() => { throw new Error('No existe el archivo ' + id); })()),
       getFolderById: id => carpetas[id] || (/^[A-Za-z0-9_-]{20,}$/.test(id) ? carpeta('Carpeta ' + id.slice(0, 6), raiz, id) : (() => { throw new Error('No existe la carpeta ' + id); })()),
       searchFiles: () => ({ hasNext: () => false, next: () => null }), searchFolders: () => ({ hasNext: () => false, next: () => null }),
       getFilesByName: () => ({ hasNext: () => false, next: () => null }), getFoldersByName: () => ({ hasNext: () => false, next: () => null }),
@@ -241,6 +243,7 @@ function crear(op = {}) {
     HtmlService: tolerante('HtmlService', { createHtmlOutput: () => tolerante('HtmlOutput', {}) }),
     ContentService: { createTextOutput: s => tolerante('TextOutput', { getContent: () => s, setMimeType() { return this; } }), MimeType: { JSON: 'JSON', TEXT: 'TEXT', ICAL: 'ICAL' } },
     UrlFetchApp: { fetch() { throw new Error('UrlFetchApp no está permitido en el simulador'); } },
+    MimeType: { GOOGLE_SHEETS: 'application/vnd.google-apps.spreadsheet', GOOGLE_DOCS: 'application/vnd.google-apps.document', SHORTCUT: 'application/vnd.google-apps.shortcut', FOLDER: 'application/vnd.google-apps.folder', PDF: 'application/pdf' },
     DocumentApp: tolerante('DocumentApp', { openById: id => tolerante('Document', { getId: () => id, getBody: () => tolerante('Body', { getText: () => '', getParagraphs: () => [] }), saveAndClose() {} }) })
   };
   vm.createContext(contexto);
