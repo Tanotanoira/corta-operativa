@@ -67,7 +67,7 @@ function filaPend(f, x, edita) {
     h += '<div class="panel">' + (x.r === 'Seguros' ? resumenSeguro(f) : '') + '<div class="r2i"><div><label for="pEst">Estado</label><select id="pEst">' + op('No', 'Falta', !x.ok) + op('Resuelto', 'Resuelto', x.ok && !na) + op('N/A', 'No aplica', na) + '</select></div>' +
       '<div><label for="pVence">Fecha límite</label><input id="pVence" type="date" value="' + esc(x.limite) + '"></div></div>' +
       '<label for="pResp">Responsable</label><select id="pResp">' + op('', 'Sin asignar', !x.resp) + gente.map(n => op(n, n, n === x.resp)).join('') + '</select>' +
-      '<label for="pNota">Nota</label><textarea id="pNota" placeholder="Quién, cómo, qué falta…">' + esc(x.d) + '</textarea>' + tildeGira('pGira', otrasGira(f).length, 'Estado y responsable también en') +
+      notaPen(x) + extrasPen(f, x) + tildeGira('pGira', otrasGira(f).length, 'Estado y responsable también en') +
       '<div class="accesos"><button data-p="cerrar">Cancelar</button><button class="pri" data-p="guardar" data-i="' + esc(x.r) + '">Guardar</button></div></div>';
   }
   return h;

@@ -6,7 +6,7 @@ const PUB = path.join(__dirname, '..', 'public'), PORT = Number(process.env.PORT
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const dia = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const PUESTOS = ['Productor de campo', 'Sonidista', 'Monitorista', 'Luces', 'Stage', 'Fotógrafo'];
-const REQ = ['Rider', 'Backline', 'Logos', 'Sonidista', 'Monitorista', 'Luces', 'Stage', 'Fotógrafo', 'Seguros', 'Invitados'];
+const REQ = ['Rider', 'Backline', 'Logos', 'Sonidista', 'Monitorista', 'Luces', 'Stage', 'Fotógrafo', 'Seguros', 'Invitados', 'Pasajes', 'Comidas'];
 const dir = [['Juana Prueba', 'Sonidista', '11 5555-0101'], ['Beto Ejemplo', 'Monitorista', '11 5555-0102'], ['Caro Demo', 'Luces', '11 5555-0103'], ['Dani Ficticio', 'Stage', '11 5555-0104'], ['Eli Muestra', 'Fotógrafo', '11 5555-0105'], ['Fran Inventado', 'Productor de campo', '11 5555-0106']];
 const tel = n => (dir.find(x => x[0] === n) || [])[2] || '';
 const seg = n => ({ seguro: n === 'Juana Prueba' ? 'Póliza OK' : n === 'Caro Demo' ? 'Pedido' : 'Pendiente', sinDatos: !!n && (n === 'Beto Ejemplo' || !tel(n)) });
@@ -39,7 +39,7 @@ const fechas = [
 ];
 const datos = { yo: { nombre: 'Persona Demo', esTano: true }, fechas, giras: { G1: { gid: 'G1', nombre: 'Gira de Ejemplo', artista: 'Los Ejemplos', fechas: '', hdr: '' } }, hojas: { h1: HOJA },
   staffDir: dir.map(x => ({ n: x[0], rol: x[1], tel: x[2] })), puestos: PUESTOS, conf: ['Pendiente', 'Sí', 'No', 'No va'],
-  gastos: [{ art: 'Los Ejemplos', rm: 'Persona Demo', opciones: fechas.filter(f => f.artista === 'Los Ejemplos').map(f => f.id + ' · ' + f.venue), lista: [{ show: 'S101 · Teatro Demo', concepto: 'Peajes', monto: '$ 12.000', pagado: 'Persona Demo', fecha: '1/12/2026', foto: '' }] }] };
+  gastos: [{ art: 'Los Ejemplos', rm: 'Persona Demo', opciones: fechas.filter(f => f.artista === 'Los Ejemplos').map(f => f.id + ' · ' + f.venue), lista: [{ show: 'S101 · Teatro Demo', concepto: 'Peajes', monto: '$ 12.000', pagado: 'Persona Demo', fecha: '1/12/2026', foto: '' }] }], adj: {}, alim: { 'juana prueba': { r: 'Vegetariano', d: '' } } };
 /* HojaRuta.js de verdad, con una planilla en memoria. Con k=otra… entra otra persona; con k=ajena… una sin shows asignados. */
 const nuevaHoja = () => { const filas = []; return { getLastRow: () => filas.length, getMaxRows: () => 1000, setFrozenRows() {}, hideSheet() {}, getRange: (f, c, n) => { const r = { setValues: v => { v.forEach((x, i) => { filas[f - 1 + i] = x; }); return r; }, getValues: () => filas.slice(f - 1, f - 1 + n), setNumberFormat: () => r, setFontWeight: () => r, setBackground: () => r, setFontColor: () => r }; return r; } }; };
 const hojas = {}, ssFalsa = { getSheetByName: n => hojas[n] || null, insertSheet: n => hojas[n] = nuevaHoja() };
@@ -76,6 +76,13 @@ HR.opLugar_(demoYo, { uid: 'lugar1', show: 'S105', clave: 'salados|cordoba', bas
 const uidsHechos = {};
 function sync(op, yo) {
   if (OPS[op.tipo]) { if (uidsHechos[op.uid]) return { uid: op.uid, estado: 'ok', repetido: true }; const r = HR[OPS[op.tipo]](yo, op); delete r.tocado; delete r.contacto; if (r.estado === 'ok') uidsHechos[op.uid] = 1; return Object.assign(r, { uid: op.uid }); }
+  if (op.tipo === 'alim') { datos.alim[op.nombre.toLowerCase()] = { r: op.r, d: op.d }; return { uid: op.uid, estado: 'ok' }; }
+  if (op.tipo === 'adjunto') { // en la demo el archivo no se guarda: queda un link falso
+    const s = datos.adj[op.show] = datos.adj[op.show] || {}, l = s[op.i] = (s[op.i] || []).filter(a => a.k !== op.k);
+    if (op.accion === 'quitar') return { uid: op.uid, estado: 'ok' };
+    const a = { k: op.k, clase: op.clase, n: op.nombre || op.url, u: op.clase === 'link' ? op.url : 'https://example.com/archivo-demo', quien: yo.nombre }; l.push(a);
+    return { uid: op.uid, estado: 'ok', adjunto: Object.assign({ show: op.show, i: op.i }, a) };
+  }
   if (op.tipo === 'gasto') { datos.gastos[0].lista.unshift({ show: op.show, concepto: op.concepto, monto: '$ ' + op.monto, pagado: op.pagado, fecha: op.fecha, foto: '' }); return { uid: op.uid, estado: 'ok' }; }
   const f = fechas.find(x => x.id === op.show), nom = op.accion === 'agregar' ? op.nombre : op.base.nombre, base = f.staff.find(x => x.puesto === op.puesto && x.nombre === nom);
   if (op.accion === 'agregar' && !base) { const v = f.staff.find(x => x.puesto === op.puesto && !x.nombre), y = { puesto: op.puesto, nombre: op.nombre, conf: op.conf, tel: tel(op.nombre), ...seg(op.nombre) }; if (v) Object.assign(v, y); else f.staff.push(y); }

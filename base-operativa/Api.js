@@ -179,7 +179,7 @@ function datosApp_(yo) {
     const x = rms[k]; if (!yo.esTano && x.rm.toLowerCase() !== nom) return;
     gastos.push({ art: x.art, rm: x.rm, opciones: opcionesGastos_(ss, x.art), lista: listaGastosApp_(ss, x) });
   });
-  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrsApp_(ss, fechas, giras), pendCfg: pendCfg_(yo), pend: pendApp_(ss, yo, fechas), lugares: lugaresApp_(ss, fechas), staffDir: staffDir, gastos: gastos,
+  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrsApp_(ss, fechas, giras), pendCfg: pendCfg_(yo), pend: pendApp_(ss, yo, fechas), lugares: lugaresApp_(ss, fechas), staffDir: staffDir, gastos: gastos, adj: adjApp_(ss, fechas), alim: alimApp_(ss),
     puestos: STF.puestos, conf: STF.conf, roles: CONT.roles, ts: new Date().toISOString() };
 }
 
@@ -224,6 +224,8 @@ function syncApp_(yo, ops) {
         else if (op.tipo === 'pendiente') r = opPendiente_(yo, op);
         else if (op.tipo === 'lugar') r = opLugar_(yo, op);
         else if (op.tipo === 'contacto') r = opContacto_(yo, op);
+        else if (op.tipo === 'adjunto') r = opAdjunto_(yo, op);
+        else if (op.tipo === 'alim') r = opAlim_(yo, op);
         else r = { estado: 'error', msg: 'Tipo de cambio desconocido' };
       } catch (e) { console.error(e); r = { estado: 'error', msg: String((e && e.message) || e) }; }
       r.uid = op.uid;
