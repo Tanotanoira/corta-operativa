@@ -44,7 +44,8 @@ Colores semánticos **solo** con su significado. Avatares de artistas: colores p
 - **PC ≥ 900px**: menú lateral de 210px, lista de fechas a la izquierda (330–420px) y detalle del show a la derecha, con scroll propio.
 - Áreas táctiles ≥ 44×44px. Respetar `env(safe-area-inset-*)` (iPhone).
 
-## Componentes (ya existen en `app.js`; reutilizar antes de crear)
+## Componentes (ya existen en `app.js` y `hoja.js`; reutilizar antes de crear)
+> La lista puede quedar atrás del código (pantalla Hoy, vista por gira, show en pestañas y editor de hoja de ruta se sumaron el 19/12): ante la duda, manda lo que está en `app.js` / `hoja.js` y se actualiza esta sección.
 - **Estado (pill del header)**: Al día (verde) · N por subir (ámbar) · Sincronizando (azul, late) · Sin señal (gris). Tocarlo sincroniza.
 - **Tarjeta de fecha**: día grande + día de semana · avatar · venue (t1) · artista y ciudad (t2) · chips (estado, gira, formato, "⏳ sin subir") · barra de % listo.
 - **Próxima fecha**: tarjeta destacada con la cuenta regresiva ("En 17 días"), solo en celular.
