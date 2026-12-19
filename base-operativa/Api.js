@@ -108,6 +108,10 @@ function renovarLinkApp() {
 let PERF_ = null;
 const marca_ = n => { if (PERF_) PERF_.push(n + ' ' + (Date.now() - PERF_.t0) + ' ms'); };
 
+/** Versión de una familia de cachés: cambiarla invalida todas sus claves de una vez (cobros, gastos). */
+const verCache_ = n => CacheService.getScriptCache().get('v_' + n) || '0';
+const subirVer_ = n => CacheService.getScriptCache().put('v_' + n, String(Date.now()), 21600);
+
 function cacheJson_(clave, fn, seg) {
   const c = CacheService.getScriptCache(), v = c.get(clave);
   if (v) { try { return JSON.parse(v); } catch (e) {} }
@@ -189,10 +193,12 @@ function datosApp_(yo) {
   const rms = roadManagers_();
   Object.keys(rms).forEach(k => {
     const x = rms[k]; if (!yo.esTano && x.rm.toLowerCase() !== nom) return;
-    gastos.push({ art: x.art, rm: x.rm, opciones: opcionesGastos_(ss, x.art), lista: listaGastosApp_(ss, x) });
+    // 30 min en caché; cada gasto cargado desde la app la renueva
+    gastos.push(cacheJson_('gst_' + verCache_('gst') + '_' + x.rm + '_' + x.art, () => ({ art: x.art, rm: x.rm, opciones: opcionesGastos_(ss, x.art), lista: listaGastosApp_(ss, x) }), 1800));
   });
   marca_('staff y gastos');
-  const fin = finalizadosApp_(ss, yo, { dS: dS, dG: dG }); marca_('finalizados');
+  // finalizados: 30 min en caché por persona; un cobro marcado desde la app la renueva
+  const fin = cacheJson_('fin_' + verCache_('fin') + '_' + nom, () => finalizadosApp_(ss, yo, { dS: dS, dG: dG }), 1800); marca_('finalizados');
   const hdrs = hdrsApp_(ss, fechas, giras), pend = pendApp_(ss, yo, fechas), lugares = lugaresApp_(ss, fechas), adj = adjApp_(ss, fechas), alim = alimApp_(ss); marca_('hojas, pendientes, lugares, adjuntos');
   return { yo: { nombre: yo.nombre, esTano: !!yo.esTano, conta: !!yo.esTano || fechas.some(f => f.conta) || fin.shows.some(x => x.liq) }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrs, pendCfg: pendCfg_(yo), pend: pend, lugares: lugares, staffDir: staffDir, gastos: gastos, adj: adj, alim: alim, fin: fin,
     puestos: STF.puestos, conf: STF.conf, roles: CONT.roles, ts: new Date().toISOString() };
@@ -248,6 +254,8 @@ function syncApp_(yo, ops) {
       if (r.tocado) tocados.push(r.tocado);
       if (r.contacto) contactos.push(r.contacto);
       delete r.tocado; delete r.contacto;
+      if (r.estado === 'ok' && op.tipo === 'gasto') subirVer_('gst');
+      if (r.estado === 'ok' && op.tipo === 'cobro') subirVer_('fin');
       if (r.estado === 'ok') { h.appendRow([new Date(), yo.nombre, op.uid, op.tipo, r.resumen || '', r.antes || '']); hechos[op.uid] = true; }
       out.push(r);
     });
