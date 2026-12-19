@@ -1,0 +1,51 @@
+name: Pruebas
+
+# Prueba todo sin que nadie tenga que hacerlo a mano, en cada pull request y en cada publicación:
+# - el script de la Base en un simulador de Google Sheets con datos inventados (no toca la Base real);
+# - la app en la demo, en un iPhone virtual (Safari), un Android virtual (Chrome) y una PC, con y sin señal.
+# Las capturas quedan como artefacto de la corrida (Actions → Pruebas → la corrida → Artifacts).
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  base:
+    name: Script de la Base (simulador)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node pruebas/simulador/prueba-base.js
+
+  app:
+    name: App en ${{ matrix.dispositivo }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dispositivo: [iphone, android, pc]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar Playwright y los navegadores
+        working-directory: pruebas
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps ${{ matrix.dispositivo == 'iphone' && 'webkit' || 'chromium' }}
+      - name: Probar
+        env:
+          DISPOSITIVO: ${{ matrix.dispositivo }}
+          CAPTURAS: ${{ runner.temp }}/capturas
+        run: mkdir -p "$CAPTURAS" && node pruebas/app/correr.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-${{ matrix.dispositivo }}
+          path: ${{ runner.temp }}/capturas
+          retention-days: 14

@@ -1,0 +1,12 @@
+{
+  "name": "corta-pruebas",
+  "private": true,
+  "description": "Pruebas automáticas: app en celulares virtuales (iPhone/Safari, Android/Chrome, PC) y script de la Base en un simulador",
+  "scripts": {
+    "base": "node simulador/prueba-base.js",
+    "app": "node app/correr.js"
+  },
+  "dependencies": {
+    "playwright": "1.66.1"
+  }
+}
