@@ -17,7 +17,14 @@ const APP = {
 
 function jsonOut_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
-function doGet() { return jsonOut_({ ok: true, app: 'corta' }); }
+function doGet(e) {
+  const q = (e && e.parameter) || {};
+  if (q.cal) { // calendario personal (Ics.js), lo pide el Worker de la app
+    const t = icsCalendario_(q.cal, q.posteos === '1');
+    return t ? ContentService.createTextOutput(t).setMimeType(ContentService.MimeType.ICAL) : ContentService.createTextOutput('No existe').setMimeType(ContentService.MimeType.TEXT);
+  }
+  return jsonOut_({ ok: true, app: 'corta' });
+}
 
 function doPost(e) {
   let req;
@@ -37,6 +44,7 @@ function doPost(e) {
     }
     if (req.op === 'sync') return jsonOut_({ ok: true, res: syncApp_(yo, req.ops || []) });
     if (req.op === 'conta') return jsonOut_({ ok: true, conta: contaApp_(yo, !!req.actualizar) });
+    if (req.op === 'calLink') return jsonOut_(calLinkApp_(yo, !!req.renovar));
     if (req.op === 'invitadosSheet') return jsonOut_(exportarInvitados_(yo, String(req.show || '')));
     if (req.op === 'seguro') return jsonOut_({ ok: true, seguro: planillaSeguro_(yo, String(req.show || '')) });
     if (req.op === 'links' || req.op === 'renovar') {

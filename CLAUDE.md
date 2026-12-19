@@ -4,7 +4,7 @@ Repositorio de Tano (Ignacio Tanoira, Corta Producciones). Respondé en español
 
 ## Qué hay acá
 - `base-operativa/`: Google Apps Script ligado a la Base Operativa (Google Sheets, fuente de verdad de shows, giras, staff, contactos, liquidaciones). `Api.js` es el motor de la app.
-- `app-corta/`: app del celular y la PC, offline, publicada en https://app.cortaproducciones.ar (Cloudflare Workers, estáticos en `public/`).
+- `app-corta/`: app del celular y la PC, offline, publicada en https://app.cortaproducciones.ar (Cloudflare Workers, estáticos en `public/`; `worker.js` sirve además el calendario personal `/cal/<clave>.ics`).
 - `.github/workflows/publicar.yml`: cada push a `main` publica solo (clasp push + nueva versión del despliegue web; wrangler deploy).
 
 ## Diseño (obligatorio)
