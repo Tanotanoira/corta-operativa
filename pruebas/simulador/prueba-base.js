@@ -1,6 +1,7 @@
 /* Pruebas del script de la Base (base-operativa/) en el simulador: NO tocan la Base real.
  * node pruebas/simulador/prueba-base.js   → sale con error si algo falla (lo usa GitHub Actions). */
 'use strict';
+process.env.TZ = 'America/Argentina/Buenos_Aires'; // como el script real (zona de la Base); GitHub corre en UTC
 const { armar } = require('./base-prueba');
 const B = armar();
 const res = [];

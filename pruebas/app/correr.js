@@ -8,7 +8,7 @@ const espera = () => new Promise((ok, mal) => { let n = 0; const t = setInterval
 (async () => {
   let mal = 0;
   for (const s of suites) {
-    const demo = spawn('node', [path.join(__dirname, '..', '..', 'app-corta', 'demo', 'server.js')], { env: Object.assign({}, process.env, { DEMO_SW: '1' }), stdio: 'ignore' });
+    const demo = spawn('node', [path.join(__dirname, '..', '..', 'app-corta', 'demo', 'server.js')], { env: Object.assign({}, process.env, { DEMO_SW: '1', TZ: 'America/Argentina/Buenos_Aires' }), stdio: 'ignore' });
     try {
       await espera();
       await new Promise(r => setTimeout(r, 300));

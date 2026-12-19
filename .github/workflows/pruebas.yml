@@ -4,6 +4,9 @@ name: Pruebas
 # - el script de la Base en un simulador de Google Sheets con datos inventados (no toca la Base real);
 # - la app en la demo, en un iPhone virtual (Safari), un Android virtual (Chrome) y una PC, con y sin señal.
 # Las capturas quedan como artefacto de la corrida (Actions → Pruebas → la corrida → Artifacts).
+env:
+  TZ: America/Argentina/Buenos_Aires
+
 on:
   pull_request:
   push:
