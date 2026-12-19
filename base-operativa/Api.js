@@ -21,7 +21,12 @@ function doGet() { return jsonOut_({ ok: true, app: 'corta' }); }
 function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return jsonOut_({ ok: false, error: 'pedido' }); }
+  try { respaldoSiNuevaVersion_(); } catch (err) { console.error(err); } // Respaldo.js: copia antes de que el código nuevo escriba
   try {
+    if (req.op === 'respaldo') { // GitHub Actions, con su propia clave (Respaldo.js); no usa links personales
+      const r = respaldoApp_(req.token);
+      return jsonOut_(r ? { ok: true, respaldo: r } : { ok: false, error: 'auth' });
+    }
     const yo = quienApp_(req.k);
     if (!yo) return jsonOut_({ ok: false, error: 'auth', msg: 'Este link no es válido. Pedile a Tano el tuyo.' });
     if (req.op === 'datos') {

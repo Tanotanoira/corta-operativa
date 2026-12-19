@@ -22,3 +22,18 @@ Antes de crear o editar cualquier componente visual o estilo de la app:
 - Apps Script: la Base está en locale es_AR (fórmulas con `;`); las planillas de staff en es_MX y zona de Buenos Aires. Revisar sintaxis antes de subir (`cat base-operativa/*.js | node --check`).
 - App: si cambian `index.html` o `app.js`, subir `VERSION` en `app-corta/public/sw.js`.
 - No subir secretos (credenciales de clasp, tokens). Los de la publicación están en los secretos del repo de GitHub.
+
+## Trabajo entre agentes (más de un Claude toca este repo)
+Trabajan sobre este repo el agente de Tano y el de otra persona del equipo, cada uno desde su sesión. GitHub es el único lugar compartido: lo que no está en GitHub, el otro no lo ve.
+1. **Al empezar y antes de cualquier cambio**: `git fetch` y mirá qué cambió en `main` y qué pull requests hay abiertos (el hook `.claude/hooks/al-empezar.sh` lo muestra solo al abrir la sesión). Leé la descripción de los PR abiertos.
+2. **Nunca sobre algo viejo**: `git pull --rebase` (o rebase de tu rama sobre `origin/main`) antes de empezar y otra vez antes de subir. Si aparece un conflicto, resolvelo mirando qué quiso hacer el otro; no lo pises.
+3. **Avisá lo que estás haciendo**: trabajá en una rama `claude/<tema>` y abrí el PR apenas arrancás (en borrador si no terminaste), con qué archivos vas a tocar. Así el otro lo ve en el paso 1.
+4. **Si hay un PR abierto que toca los mismos archivos**: partí de esa rama (PR encima de PR) o esperá a que se apruebe; dejá un comentario en el PR para que el otro lo sepa. No abras dos cambios paralelos sobre el mismo archivo.
+5. **`main` se publica sola**: a `main` llega solo lo que pasó el chequeo (workflow "Chequeo") y alguien aprobó. Si Tano elige subir directo a `main`, igual: pull --rebase y `node --check` antes.
+6. **Conflictos típicos**: `VERSION` en `app-corta/public/sw.js` (quedate con el número más alto + 1) y la lista de archivos en `SHELL` de `sw.js` y en `index.html` (sumá los dos).
+7. **Al terminar**: el PR dice qué cambió, cómo se probó y qué hay que probar en la Base real. Esa descripción es el registro para el otro agente.
+
+## Respaldo y vuelta atrás
+Ver `RESPALDO.md`. Funciona solo: antes de que una versión nueva del script escriba, la Base se copia en Drive (`Version.js` + `respaldoSiNuevaVersion_`); además copia diaria y respaldo cada 6 horas en el repo privado `corta-respaldos`. Cada publicación queda etiquetada `v-AAAA-MM-DD-HHMM`; para volver: Actions → Publicar → Run workflow → version, o revertir el commit en `main`.
+- Nunca pongas datos de la Base (DNI, montos, teléfonos) en este repo: van solo a `corta-respaldos`.
+- No edites `base-operativa/Version.js` a mano (queda 'dev'; lo escribe la publicación).
