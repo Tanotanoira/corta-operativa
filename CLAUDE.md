@@ -26,7 +26,7 @@ Antes de crear o editar cualquier componente visual o estilo de la app:
 
 ## Trabajo entre agentes (más de un Claude toca este repo)
 Trabajan sobre este repo el agente de Tano y el de otra persona del equipo, cada uno desde su sesión. GitHub es el único lugar compartido: lo que no está en GitHub, el otro no lo ve.
-1. **Al empezar y antes de cualquier cambio**: `git fetch` y mirá qué cambió en `main` y qué pull requests hay abiertos (el hook `.claude/hooks/al-empezar.sh` lo muestra solo al abrir la sesión). Leé la descripción de los PR abiertos.
+1. **Al empezar y antes de cualquier cambio**: leé `NOVEDADES.md` (qué hizo el otro agente). `git fetch` y mirá qué cambió en `main` y qué pull requests hay abiertos (el hook `.claude/hooks/al-empezar.sh` lo muestra solo al abrir la sesión). Leé la descripción de los PR abiertos.
 2. **Nunca sobre algo viejo**: `git pull --rebase` (o rebase de tu rama sobre `origin/main`) antes de empezar y otra vez antes de subir. Si aparece un conflicto, resolvelo mirando qué quiso hacer el otro; no lo pises.
 3. **Avisá lo que estás haciendo**: trabajá en una rama `claude/<tema>` y abrí el PR apenas arrancás (en borrador si no terminaste), con qué archivos vas a tocar. Así el otro lo ve en el paso 1.
 4. **Si hay un PR abierto que toca los mismos archivos**: partí de esa rama (PR encima de PR) o esperá a que se apruebe; dejá un comentario en el PR para que el otro lo sepa. No abras dos cambios paralelos sobre el mismo archivo.

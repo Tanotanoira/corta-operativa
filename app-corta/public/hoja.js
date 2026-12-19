@@ -65,7 +65,10 @@ function cuerpoDia(d) {
   return '<span class="diah">' + esc(fechaLarga(d.fecha)) + '</span><h2>' + esc(d.titulo || 'Sin título') + '</h2>' + (d.ciudad ? '<div class="t2">' + esc(d.ciudad) + '</div>' : '') + claves(d) +
     (d.encHora || d.encLugar ? ficha('viaje', 'Punto de encuentro', '<b>' + esc([d.encHora, d.encLugar].filter(Boolean).join(' · ')) + '</b>' + mapas(d.encLugar)) : '') +
     (d.dir || d.acceso ? ficha('lugar', 'Lugar', (d.dir ? '<b>' + esc(d.dir) + '</b>' : '') + (d.acceso ? '<div class="t2 pre">' + esc(d.acceso) + '</div>' : '') + mapas(d.dir)) : '') +
-    (ho.nombre || ho.dir ? ficha('hotel', 'Hotel', '<b>' + esc(ho.nombre || ho.dir) + '</b>' + (ho.nombre && ho.dir ? '<div class="t2">' + esc(ho.dir) + '</div>' : '') + (ho.notas ? '<div class="t2 pre">' + esc(ho.notas) + '</div>' : '') +
+    (d.tramos || []).map(fichaTramo).join('') +
+    (ho.nombre || ho.dir ? ficha('hotel', 'Hotel', '<b>' + esc(ho.nombre || ho.dir) + '</b>' + (ho.nombre && ho.dir ? '<div class="t2">' + esc(ho.dir) + '</div>' : '') +
+      (ho.checkin || ho.checkout ? '<div class="t2 num">' + esc([ho.checkin ? 'Check-in ' + ho.checkin : '', ho.checkout ? 'Check-out ' + ho.checkout : ''].filter(Boolean).join(' · ')) + '</div>' : '') +
+      (ho.reserva ? '<div class="t2">Reserva: <span class="num" style="color:var(--tx)">' + esc(ho.reserva) + '</span> <button class="btn s" data-copiar="' + esc(ho.reserva) + '">Copiar</button></div>' : '') + (ho.notas ? '<div class="t2 pre">' + esc(ho.notas) + '</div>' : '') +
       (ho.tel ? '<div class="mapas"><a href="tel:' + esc(ho.tel.replace(/[^\d+]/g, '')) + '">' + esc(ho.tel) + '</a></div>' : '') + mapas(ho.dir || ho.nombre)) : '') +
     (d.traslados ? ficha('viaje', 'Traslados', '<div class="pre">' + esc(d.traslados) + '</div>') : '') +
     d.bloques.map(b => (b.titulo ? '<h3 class="sub">' + esc(b.titulo) + '</h3>' : '') + '<div class="linea">' + b.filas.map(r => filaHoja(r)).join('') + '</div>').join('') +
@@ -133,7 +136,17 @@ function horariosHoy(prox) {
 
 /* ---------- Edición ---------- */
 const FILA = q => ({ h: '', fin: '', q: q || '', dur: '', dir: '' });
-const diaVacio = () => ({ fecha: '', titulo: '', ciudad: '', dir: '', acceso: '', encHora: '', encLugar: '', traslados: '', notas: '', hotel: { nombre: '', dir: '', tel: '', notas: '' }, bloques: [{ titulo: 'Viaje y hotel', filas: [FILA()] }] });
+const TRAMO = () => ({ tipo: 'Vuelo', num: '', desde: '', hasta: '', sale: '', llega: '', reserva: '', quienes: '', notas: '' });
+const TIPOS_TRAMO = ['Vuelo', 'Micro', 'Van', 'Auto', 'Tren', 'Barco', 'Otro'];
+/** Tramo de viaje como dato: "Vuelo AR1234 · Aeroparque → Córdoba" + horarios, reserva y quiénes viajan. */
+function fichaTramo(x) {
+  const t = [x.tipo, x.num].filter(Boolean).join(' ') + (x.desde || x.hasta ? ' · ' + [x.desde, x.hasta].filter(Boolean).join(' → ') : '');
+  const hs = [x.sale ? 'Sale ' + x.sale : '', x.llega ? 'Llega ' + x.llega : ''].filter(Boolean).join(' · ');
+  return ficha('viaje', x.tipo || 'Viaje', '<b>' + esc(t) + '</b>' + (hs ? '<div class="t2 num">' + esc(hs) + '</div>' : '') +
+    (x.reserva ? '<div class="t2">Reserva: <span class="num" style="color:var(--tx)">' + esc(x.reserva) + '</span> <button class="btn s" data-copiar="' + esc(x.reserva) + '">Copiar</button></div>' : '') +
+    (x.quienes ? '<div class="t2 pre">Viajan: ' + esc(x.quienes) + '</div>' : '') + (x.notas ? '<div class="t2 pre">' + esc(x.notas) + '</div>' : '') + mapas(x.desde));
+}
+const diaVacio = () => ({ fecha: '', titulo: '', ciudad: '', dir: '', acceso: '', encHora: '', encLugar: '', traslados: '', notas: '', tramos: [], hotel: { nombre: '', dir: '', tel: '', notas: '', checkin: '', checkout: '', reserva: '' }, bloques: [{ titulo: 'Viaje y hotel', filas: [FILA()] }] });
 /** Día nuevo con los renglones que siempre van; después se completan o se sacan. */
 function diaDeShow(f) {
   const l = (lugarVista(f) || {}).d || {};
@@ -180,6 +193,7 @@ function editorHoja(f) {
       '<div class="card"><label>Notas de producción</label>' + area('notas', d.notas, 'Notas') + '</div>';
   } else {
     const ho = d.hotel = d.hotel || { nombre: '', dir: '', tel: '', notas: '' }; // las hojas cargadas antes no lo tienen
+    d.tramos = d.tramos || [];
     const tit = (k, t) => '<div class="edt"><div class="ic">' + ico(k) + '</div>' + t + '</div>';
     h += '<div class="card">' + tit('lugar', 'Día y lugar') + '<label>Fecha</label>' + inp('fecha', d.fecha, 'Fecha', 'type="date"') + '<label>Título</label>' + inp('titulo', d.titulo, 'Venue, o “Vuelta a Buenos Aires”') + '<label>Ciudad o tramo</label>' + inp('ciudad', d.ciudad, 'Rosario, o Córdoba → Retiro') +
       '<label>Dirección del lugar</label>' + inp('dir', d.dir || '', 'Para el mapa') + '<label>Acceso y carga</label>' + inp('acceso', d.acceso || '', 'Entrada técnica, estacionamiento…') + (faltaFicha(e) ? '<button class="btn s" data-h="ficha" style="margin-top:10px">Completar con la ficha del lugar</button>' : '') + '</div>' +
@@ -191,7 +205,15 @@ function editorHoja(f) {
           '<details' + (r.dir || r.dur ? ' open' : '') + '><summary>Dirección y duración</summary>' + inp(l + '.' + k + '.dir', r.dir, 'Dirección para el mapa') + '<div style="height:8px"></div>' + inp(l + '.' + k + '.dur', r.dur, 'Duración (si hay fin, se calcula sola)') + '</details></div>').join('') +
         '<div class="rapidos">' + btn('sumar', l, 0, '+ Horario') + RAPIDOS.map(q => '<button class="chip" data-h="rapido" data-l="' + l + '" data-q="' + q + '">+ ' + q + '</button>').join('') + '</div><div class="ac">' + btn('sacar', 'bloques', i, 'Sacar bloque', ' peligro') + '</div></div>';
     });
-    h += btn('sumar', 'bloques', 0, '+ Bloque de horarios') + '<div class="card" style="margin-top:12px">' + tit('hotel', 'Hotel') + '<label>Nombre</label>' + inp('hotel.nombre', ho.nombre, 'Hotel') + '<label>Dirección</label>' + inp('hotel.dir', ho.dir, 'Dirección del hotel') + '<label>Teléfono</label>' + inp('hotel.tel', ho.tel, 'Teléfono del hotel', 'type="tel"') + '<label>Notas</label>' + inp('hotel.notas', ho.notas, 'Habitaciones, desayuno, check-out…') + '</div>' +
+    h += btn('sumar', 'bloques', 0, '+ Bloque de horarios');
+    const sel = (ruta, v) => '<select data-ed="' + ruta + '" aria-label="Tipo de viaje">' + TIPOS_TRAMO.map(o => '<option' + (o === v ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>';
+    h += '<div class="card" style="margin-top:12px">' + tit('viaje', 'Viajes') + (d.tramos.length ? '' : '<div class="t2">Vuelos, micros o traslados de este día, con horarios y reserva.</div>') +
+      d.tramos.map((x, i) => { const r = 'tramos.' + i + '.'; return '<div class="renglon"><div class="r1">' + sel(r + 'tipo', x.tipo) + inp(r + 'num', x.num, 'Número (vuelo, empresa)') + ac('tramos', i) + '</div>' +
+        '<div class="r2i"><div>' + inp(r + 'desde', x.desde, 'Desde') + '</div><div>' + inp(r + 'hasta', x.hasta, 'Hasta') + '</div></div><div class="r2i"><div>' + inp(r + 'sale', x.sale, 'Sale', 'data-hora') + '</div><div>' + inp(r + 'llega', x.llega, 'Llega', 'data-hora') + '</div></div>' +
+        inp(r + 'reserva', x.reserva, 'Código de reserva') + '<div style="height:8px"></div>' + inp(r + 'quienes', x.quienes, 'Quiénes viajan') + '<div style="height:8px"></div>' + inp(r + 'notas', x.notas, 'Notas (equipaje, terminal…)') + '</div>'; }).join('') +
+      btn('sumar', 'tramos', 0, '+ Tramo de viaje') + '</div>';
+    h += '<div class="card" style="margin-top:12px">' + tit('hotel', 'Hotel') + '<label>Nombre</label>' + inp('hotel.nombre', ho.nombre, 'Hotel') + '<label>Dirección</label>' + inp('hotel.dir', ho.dir, 'Dirección del hotel') + '<label>Teléfono</label>' + inp('hotel.tel', ho.tel, 'Teléfono del hotel', 'type="tel"') + '<div class="r2"><div><label>Check-in</label>' + inp('hotel.checkin', ho.checkin || '', 'Hora', 'data-hora') + '</div><div><label>Check-out</label>' + inp('hotel.checkout', ho.checkout || '', 'Hora', 'data-hora') + '</div></div>' +
+      '<label>Código de reserva</label>' + inp('hotel.reserva', ho.reserva || '', 'Reserva') + '<label>Notas</label>' + inp('hotel.notas', ho.notas, 'Habitaciones, desayuno, rooming…') + '</div>' +
       '<div class="card"><label>Notas del día</label>' + area('notas', d.notas, 'Notas') + '</div>' + (e.existe ? '<button class="btn peligro" data-h="borrar">Borrar este día</button>' : '');
   }
   return h + '<div class="guardar"><button class="btn" data-h="cerrar">Cancelar</button><button class="btn p" data-h="guardar">Guardar</button></div></div>';
@@ -205,7 +227,7 @@ function compararHoja(c) {
 
 function textoDia(f, d) {
   return ['*' + f.artista + ' · ' + d.titulo + '*', fechaLarga(d.fecha) + (d.ciudad ? ' · ' + d.ciudad : ''),
-    d.encHora || d.encLugar ? '\n*Punto de encuentro:* ' + [d.encHora, d.encLugar].filter(Boolean).join(' · ') : '', d.dir ? 'Lugar: ' + d.dir : '', d.traslados ? 'Traslados: ' + d.traslados : '', d.hotel && (d.hotel.nombre || d.hotel.dir) ? 'Hotel: ' + [d.hotel.nombre, d.hotel.dir].filter(Boolean).join(' · ') : '']
+    d.encHora || d.encLugar ? '\n*Punto de encuentro:* ' + [d.encHora, d.encLugar].filter(Boolean).join(' · ') : '', d.dir ? 'Lugar: ' + d.dir : '', d.traslados ? 'Traslados: ' + d.traslados : '', ...(d.tramos || []).map(x => '*' + [x.tipo, x.num].filter(Boolean).join(' ') + '*' + (x.desde || x.hasta ? ' ' + [x.desde, x.hasta].filter(Boolean).join(' → ') : '') + (x.sale ? ' · sale ' + x.sale : '') + (x.llega ? ' · llega ' + x.llega : '') + (x.reserva ? ' · reserva ' + x.reserva : '')), d.hotel && (d.hotel.nombre || d.hotel.dir) ? 'Hotel: ' + [d.hotel.nombre, d.hotel.dir].filter(Boolean).join(' · ') : '']
     .concat(d.bloques.map(b => '\n' + (b.titulo ? '*' + b.titulo + '*\n' : '') + b.filas.filter(r => r.h).map(r => (r.h ? '*' + r.h + (r.fin ? ' a ' + r.fin : '') + '* ' : '- ') + r.q + (durDe(r) ? ' (' + durDe(r) + ')' : '') + (r.dir ? ' · ' + r.dir : '')).join('\n')), d.notas ? '\nNotas: ' + d.notas : '')
     .filter(Boolean).join('\n');
 }
@@ -277,7 +299,7 @@ document.addEventListener('click', async ev => {
   const n = t.dataset.l, l = enRuta(e.d, n), i = +t.dataset.i;
   if (a === 'sacar' && n === 'bloques' && l[i].filas.some(r => r.h || r.q) && !confirm('¿Sacar el bloque con todos sus horarios?')) return;
   if (a === 'rapido') l.push(FILA(t.dataset.q === 'Show' ? 'Show ' + f.artista : t.dataset.q));
-  else if (a === 'sumar') l.push(n === 'checklist' ? { t: '', imp: false } : n === 'contactos' ? { rol: '', nombre: '', tel: '' } : n === 'bloques' ? { titulo: '', filas: [FILA()] } : FILA());
+  else if (a === 'sumar') l.push(n === 'checklist' ? { t: '', imp: false } : n === 'contactos' ? { rol: '', nombre: '', tel: '' } : n === 'bloques' ? { titulo: '', filas: [FILA()] } : n === 'tramos' ? TRAMO() : FILA());
   else if (a === 'sacar') l.splice(i, 1);
   else if (a === 'subir') l.splice(i - 1, 0, l.splice(i, 1)[0]);
   e.tocado = true; render(); guardarBorrador();
