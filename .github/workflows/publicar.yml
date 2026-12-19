@@ -97,5 +97,16 @@ jobs:
       - name: Etiquetar lo publicado (para poder volver)
         run: |
           T="v-$(TZ=America/Argentina/Buenos_Aires date +%Y-%m-%d-%H%M)"
-          git tag "$T" "$GITHUB_SHA" && git push origin "$T"
-          echo "Publicado como $T. Para volver atrás: Actions → Publicar → Run workflow → version = la etiqueta anterior."
+          git tag "$T" "$GITHUB_SHA"
+          if OUT=$(git push origin "$T" 2>&1); then
+            echo "Publicado como $T. Para volver atrás: Actions → Publicar → Run workflow → version = la etiqueta anterior."
+          elif echo "$OUT" | grep -q "without \`workflows\` permission"; then
+            # GitHub no deja que su propio token etiquete un cambio que toca .github/workflows. Lo publicado está bien:
+            # solo queda sin etiqueta propia (la próxima publicación la tiene). Aviso, sin mail de error.
+            echo "$OUT"
+            echo "::warning::Publicado bien, pero sin etiqueta $T: el cambio toca workflows y GitHub no deja etiquetarlo desde acá. Para volver atrás usá la etiqueta anterior o la próxima."
+          else
+            echo "$OUT"
+            echo "::error::No se pudo crear la etiqueta $T."
+            exit 1
+          fi
