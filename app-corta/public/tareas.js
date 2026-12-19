@@ -219,6 +219,7 @@ function alSubir(op, x) {
   }
   if (op.tipo === 'cobro' && S.datos.fin) { const y = S.datos.fin.shows.find(z => z.id === op.show); if (y) { if ('v' in op.cambios) y.cobro = op.cambios.v; if ('notas' in op.cambios) y.notas = op.cambios.notas; } }
   if (op.tipo === 'cobro' && S.conta) { const y = S.conta.filas.find(z => z.id === op.show); if (y) { if ('v' in op.cambios) y.cobro = op.cambios.v; if ('notas' in op.cambios) y.notas = op.cambios.notas; } }
+  if (op.tipo === 'resp') alSubirResp(op, x);
   if (op.tipo === 'setlist' && x.setlist) (S.datos.setlists = S.datos.setlists || {})[op.show] = x.setlist;
   if (op.tipo === 'alim') (S.datos.alim = S.datos.alim || {})[op.nombre.toLowerCase()] = { r: op.r, d: op.d };
 }

@@ -187,6 +187,25 @@ if (tiene('opPosteo_')) intento('posteos', () => {
   ok(true, 'el mail diario de posteos corre (mails simulados: ' + B.g.registro.mails.length + ')');
 });
 
+if (tiene('opResp_')) intento('responsables y reemplazo', () => {
+  const op = (k, x, uid) => r0(B.sync(k, Object.assign({ uid: uid, tipo: 'resp' }, x)));
+  const ve = (k, id) => (B.api(k, { op: 'datos' }).datos.fechas || []).some(f => f.id === id);
+  const act = B.api(B.links.beto, { op: 'datos' }).datos.fechas.find(f => f.id === 'S02').resp3;
+  ok(Array.isArray(act) && act.length === 3, 'cada fecha baja con sus tres responsables (' + act.join(' / ') + ')');
+  ok(!ve(B.links.ana, 'S02'), 'Ana no ve S02 (no está asignada)');
+  ok(op(B.links.ana, { show: 'S02', r: [act[0], act[1], 'Ana Prueba'], base: act }, 'u-rs-1').estado === 'error', 'Ana no se puede poner sola de reemplazo');
+  ok(op(B.links.beto, { show: 'S02', r: ['Ana Prueba', act[1], ''], base: act }, 'u-rs-2').estado === 'error', 'Beto (Responsable) no cambia al Responsable: eso es de Tano');
+  const r = op(B.links.beto, { show: 'S02', r: [act[0], act[1], 'Ana Prueba'], base: act }, 'u-rs-3');
+  ok(r.estado === 'ok' && r.resp[2] === 'Ana Prueba', 'Beto pide un reemplazo: Ana como 3° responsable');
+  ok(ve(B.links.ana, 'S02'), 'Ana, como 3°, ya ve S02');
+  ok(op(B.links.beto, { show: 'S02', r: [act[0], act[1], ''], base: act }, 'u-rs-4').estado === 'conflicto', 'cambiar sobre una versión vieja da conflicto');
+  const t = op(B.links.tano, { show: 'S02', r: [act[0], 'Ana Prueba', ''], base: [act[0], act[1], 'Ana Prueba'] }, 'u-rs-5');
+  ok(t.estado === 'ok' && ve(B.links.ana, 'S02'), 'Tano la pasa a 2° y saca el 3°');
+  ok(op(B.links.tano, { show: 'S02', r: ['Persona Inexistente', '', ''], base: t.resp }, 'u-rs-6').estado === 'error', 'no acepta a alguien que no está en Equipo');
+  op(B.links.tano, { show: 'S02', r: act, base: t.resp }, 'u-rs-7'); // vuelve como estaba para las pruebas que siguen
+  ok(!ve(B.links.ana, 'S02'), 'al sacarla, Ana deja de ver S02');
+});
+
 if (tiene('opSetlist_')) intento('setlist', () => {
   const op = (k, show, base, cs, uid) => r0(B.sync(k, { uid: uid, tipo: 'setlist', show: show, base: base, canciones: cs }));
   ok(op(B.links.ana, 'S02', '', [{ t: 'Nada' }], 'u-sl-0').estado === 'error', 'Ana no carga el setlist de un show que no tiene a cargo');

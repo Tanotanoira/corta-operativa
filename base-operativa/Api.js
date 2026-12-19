@@ -188,7 +188,7 @@ function datosApp_(yo) {
     const id = idFila_(d, i);
     if (esGira && !id) { // fila de gira
       const gid = giraFila_(d, i);
-      if (yo.esTano || asignados_(d, i).indexOf(nom) >= 0) giras[gid] = { gid: gid, nombre: g('Evento / Venue'), artista: g('Artista'), fechas: g('Fecha'), hdr: d.urls[i]['Hoja de ruta'] || '', resp: g('Responsable') };
+      if (yo.esTano || asignados_(d, i).indexOf(nom) >= 0) giras[gid] = { gid: gid, nombre: g('Evento / Venue'), artista: g('Artista'), fechas: g('Fecha'), hdr: d.urls[i]['Hoja de ruta'] || '', resp: g('Responsable'), resp3: [g('Responsable'), g('2° responsable'), terceroFila_(d, i)] };
       return;
     }
     if (!id) return;
@@ -201,7 +201,7 @@ function datosApp_(yo) {
     const o = {
       id: id, gira: gid, fecha: f instanceof Date ? Utilities.formatDate(f, APP.tz, 'yyyy-MM-dd') : '', fechaTxt: g('Fecha'),
       artista: g('Artista'), venue: g('Evento / Venue'), ciudad: g('Ciudad'), formato: g('Formato'), estado: g('Estado'),
-      resp: [g('Responsable'), g('2° responsable')].filter(Boolean), respP: g('Responsable'), falta: g('Falta'), pct: g('% listo'), notas: g('Notas'),
+      resp: [g('Responsable'), g('2° responsable'), terceroFila_(d, i)].filter(Boolean), respP: g('Responsable'), resp3: [g('Responsable'), g('2° responsable'), terceroFila_(d, i)], falta: g('Falta'), pct: g('% listo'), notas: g('Notas'),
       reqs: reqs, hdr: hdr, hdrId: hdrId || '', staffUrl: d.urls[i]['Staff y seguro'] || '',
       contactos: (cont[id] || []).concat(gid ? (cont[gid] || []) : []).map(c => ({ id: c.ID, k: c[CONT.clave] || '', rol: c.Rol, nombre: c.Nombre, empresa: c.Empresa, tel: c['Teléfono'], mail: c.Mail, notas: c.Notas })),
       clave: g('Contacto clave'),
@@ -240,7 +240,7 @@ function datosApp_(yo) {
   let invitados = {}; try { invitados = invitadosApp_(ss, fechas); } catch (e) { console.error('invitados: ' + e); } marca_('invitados');
   let setlists = {}; try { setlists = setlistsApp_(ss, fechas); } catch (e) { console.error('setlists: ' + e); } // Setlists.js
   const hdrs = hdrsApp_(ss, fechas, giras), pend = pendApp_(ss, yo, fechas), lugares = lugaresApp_(ss, fechas), adj = adjApp_(ss, fechas), alim = alimApp_(ss); marca_('hojas, pendientes, lugares, adjuntos');
-  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano, conta: !!yo.esTano || fechas.some(f => f.conta) || fin.shows.some(x => x.liq) }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrs, pendCfg: pendCfg_(yo), pend: pend, lugares: lugares, staffDir: staffDir, gastos: gastos, adj: adj, alim: alim, fin: fin, posteos: posteos, invitados: invitados, setlists: setlists, equipo: equipo_(ss).map(p => p.nombre).filter(Boolean),
+  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano, conta: !!yo.esTano || fechas.some(f => f.conta) || fin.shows.some(x => x.liq) }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrs, pendCfg: pendCfg_(yo), pend: pend, lugares: lugares, staffDir: staffDir, gastos: gastos, adj: adj, alim: alim, fin: fin, posteos: posteos, invitados: invitados, setlists: setlists, equipo: equipo_(ss).map(p => p.nombre).filter(Boolean), tano: tano,
     puestos: STF.puestos, conf: STF.conf, roles: CONT.roles, ts: new Date().toISOString() };
 }
 
@@ -295,6 +295,7 @@ function syncApp_(yo, ops) {
         else if (op.tipo === 'plata') r = opPlata_(yo, op); // Plata.js
         else if (op.tipo === 'invitado') r = opInvitado_(yo, op); // Invitados.js
         else if (op.tipo === 'setlist') r = opSetlist_(yo, op); // Setlists.js
+        else if (op.tipo === 'resp') r = opResp_(yo, op); // Responsables.js
         else r = { estado: 'error', msg: 'Tipo de cambio desconocido' };
       } catch (e) { console.error(e); r = { estado: 'error', msg: String((e && e.message) || e) }; }
       r.uid = op.uid;

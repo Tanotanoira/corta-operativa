@@ -158,6 +158,15 @@ function posteoDemo(op, yo) {
 function sync(op, yo) {
   if (OPS[op.tipo]) { if (uidsHechos[op.uid]) return { uid: op.uid, estado: 'ok', repetido: true }; const r = HR[OPS[op.tipo]](yo, op); delete r.tocado; delete r.contacto; if (r.estado === 'ok') uidsHechos[op.uid] = 1; return Object.assign(r, { uid: op.uid }); }
   if (op.tipo === 'cobro') { const y = datos.fin.shows.find(z => z.id === op.show); if (y) Object.assign(y, op.cambios.v ? { cobro: op.cambios.v } : {}, 'notas' in op.cambios ? { notas: op.cambios.notas } : {}); return { uid: op.uid, estado: 'ok' }; }
+  if (op.tipo === 'resp') { // mismas reglas que Responsables.js
+    const fs2 = fechas.filter(f => op.gira ? f.gira === op.gira : f.id === op.show); if (!fs2.length) return { uid: op.uid, estado: 'error', msg: 'No encuentro ' + (op.gira || op.show) };
+    const act = (fs2[0].resp3 || [fs2[0].resp[0] || '', fs2[0].resp[1] || '', '']).map(x => x || '');
+    if ((op.base || []).join('|') !== act.join('|')) return { uid: op.uid, estado: 'conflicto', msg: 'Mientras tanto cambiaron los responsables.', actual: act };
+    const esResp = act.slice(0, 2).some(x => x.toLowerCase() === yo.nombre.toLowerCase());
+    if (!yo.esTano && !(esResp && op.r[0] === act[0] && op.r[1] === act[1])) return { uid: op.uid, estado: 'error', msg: 'El Responsable y el 2° los cambia Tano.' };
+    fs2.forEach(f => { f.resp3 = op.r.slice(0, 3); f.resp = op.r.filter(Boolean); });
+    return { uid: op.uid, estado: 'ok', resp: op.r.slice(0, 3) };
+  }
   if (op.tipo === 'setlist') { // mismas reglas que Setlists.js
     const ya = (datos.setlists = datos.setlists || {})[op.show] || { rev: '', canciones: [] };
     if (String(op.base || '') !== ya.rev) return { uid: op.uid, estado: 'conflicto', msg: 'Mientras tanto alguien cambió el setlist de ' + op.show + '.', actual: ya };
