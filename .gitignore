@@ -1,0 +1,7 @@
+# copias de seguridad locales (el historial queda en git)
+**/_backup-*/
+node_modules/
+.wrangler/
+*.log
+.env*
+.clasprc.json

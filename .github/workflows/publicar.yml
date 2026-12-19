@@ -1,0 +1,73 @@
+name: Publicar
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      todo:
+        description: 'Publicar todo (script de la Base y app)'
+        type: boolean
+        default: true
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  cambios:
+    runs-on: ubuntu-latest
+    outputs:
+      base: ${{ steps.f.outputs.base }}
+      app: ${{ steps.f.outputs.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: f
+        with:
+          filters: |
+            base:
+              - 'base-operativa/**'
+            app:
+              - 'app-corta/**'
+
+  base:
+    needs: cambios
+    if: needs.cambios.outputs.base == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Revisar sintaxis
+        run: cat base-operativa/*.js > /tmp/todo.js && node --check /tmp/todo.js
+      - name: Instalar clasp
+        run: npm install -g @google/clasp@3.4.1
+      - name: Credencial
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+      - name: Subir script y nueva versión de la API
+        working-directory: base-operativa
+        run: |
+          clasp push --force
+          clasp deploy -i AKfycbzx_phBC_qa1C25HzTl1zuMjaJd1QEkRAUumwTnRG_wzz9I0IOalDH01AAdoLoeBvIx --description "GitHub ${GITHUB_SHA::7}"
+
+  app:
+    needs: cambios
+    if: needs.cambios.outputs.app == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Revisar sintaxis
+        run: node --check app-corta/public/app.js && node --check app-corta/public/sw.js
+      - name: Publicar app.cortaproducciones.ar
+        working-directory: app-corta
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy

@@ -1,0 +1,348 @@
+/** API de la app del celular (app.cortaproducciones.ar).
+ *  - Cada persona entra con su link personal (token). Tano los genera: Corta → App del celular: links del equipo.
+ *  - "datos": todo lo que la persona necesita para trabajar sin señal (fechas, hojas de ruta, contactos, staff, gastos).
+ *  - "sync": la cola de cambios hechos en el celular. Cada cambio trae un id único (uid): si llega dos veces, se aplica una sola.
+ *    Staff con control de conflictos: si alguien cambió a la misma persona del mismo puesto mientras tanto, no se pisa: vuelve como conflicto.
+ *  - Todo lo que entra por la app queda en la pestaña "Historial app" de la Base.
+ */
+const APP = {
+  url: 'https://app.cortaproducciones.ar/',
+  hist: 'Historial app',
+  carpetaFotos: 'Comprobantes de gastos (app)',
+  diasAtras: 2,
+  tz: 'America/Argentina/Buenos_Aires',
+  cacheSeg: 600
+};
+
+function jsonOut_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+function doGet() { return jsonOut_({ ok: true, app: 'corta' }); }
+
+function doPost(e) {
+  let req;
+  try { req = JSON.parse(e.postData.contents); } catch (err) { return jsonOut_({ ok: false, error: 'pedido' }); }
+  try {
+    const yo = quienApp_(req.k);
+    if (!yo) return jsonOut_({ ok: false, error: 'auth', msg: 'Este link no es válido. Pedile a Tano el tuyo.' });
+    if (req.op === 'datos') return jsonOut_({ ok: true, datos: datosApp_(yo) });
+    if (req.op === 'sync') return jsonOut_({ ok: true, res: syncApp_(yo, req.ops || []) });
+    if (req.op === 'links' || req.op === 'renovar') {
+      if (!yo.esTano) return jsonOut_({ ok: false, error: 'permiso', msg: 'Solo Tano.' });
+      if (req.op === 'renovar') borrarTokens_(String(req.nombre || ''));
+      return jsonOut_({ ok: true, equipo: asegurarLinks_() });
+    }
+    return jsonOut_({ ok: false, error: 'op' });
+  } catch (err) {
+    console.error(err);
+    return jsonOut_({ ok: false, error: 'servidor', msg: String((err && err.message) || err) });
+  }
+}
+
+/* ---------- Links personales ---------- */
+
+function quienApp_(k) {
+  if (!k || !/^[A-Za-z0-9]{24,}$/.test(String(k))) return null;
+  const v = propsP_().getProperty('tok_' + k); if (!v) return null;
+  const o = JSON.parse(v); o.esTano = esOwner_(o.mail); o.k = k;
+  return o;
+}
+
+function tokensPorMail_() {
+  const out = {}, pr = propsP_().getProperties();
+  Object.keys(pr).forEach(key => { if (key.indexOf('tok_') !== 0) return; try { out[JSON.parse(pr[key]).mail] = key.slice(4); } catch (e) {} });
+  return out;
+}
+
+/** Crea (si faltan) los links personales, los deja en Equipo (columna F) y devuelve [{nombre, mail, tel, link}]. */
+function asegurarLinks_() {
+  const ss = base_(), pr = propsP_(), eq = ss.getSheetByName('Equipo'), ya = tokensPorMail_();
+  const filas = eq.getRange(2, 1, Math.max(1, eq.getLastRow() - 1), 3).getDisplayValues();
+  eq.getRange('F1').setValue('App del celular (link personal: no compartir)').setFontWeight('bold');
+  const out = [];
+  filas.forEach((r, k) => {
+    const nombre = r[0].trim(), mail = r[2].trim().toLowerCase(); if (!nombre || !mail) return;
+    let t = ya[mail];
+    if (!t) { t = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 40); pr.setProperty('tok_' + t, JSON.stringify({ nombre: nombre, mail: mail })); }
+    const link = APP.url + '#k=' + t;
+    if (eq.getRange(k + 2, 6).getDisplayValue() !== link) eq.getRange(k + 2, 6).setValue(link);
+    out.push({ nombre: nombre, mail: mail, tel: r[1].trim(), link: link });
+  });
+  return out;
+}
+
+function borrarTokens_(nombre) {
+  const nom = nombre.trim().toLowerCase(), pr = propsP_(), props = pr.getProperties();
+  let n = 0;
+  Object.keys(props).forEach(key => { if (key.indexOf('tok_') === 0) { try { if (JSON.parse(props[key]).nombre.toLowerCase() === nom) { pr.deleteProperty(key); n++; } } catch (e) {} } });
+  return n;
+}
+
+/** Menú: crea (si faltan) los links personales y los muestra. */
+function linksApp() {
+  const ui = SpreadsheetApp.getUi();
+  if (!esOwner_(Session.getEffectiveUser().getEmail())) { ui.alert('Esto lo hace solo Tano.'); return; }
+  const lineas = asegurarLinks_().map(x => '<b>' + x.nombre + '</b>: <a href="' + x.link + '" target="_blank">' + x.link + '</a>');
+  const html = HtmlService.createHtmlOutput('<div style="font-family:Arial;font-size:13px;line-height:1.6">Mandale a cada una SU link (es personal, funciona como contraseña). También quedaron en Equipo, columna F.<br><br>' + lineas.join('<br>') + '</div>').setWidth(700).setHeight(320);
+  ui.showModalDialog(html, 'App del celular');
+}
+
+/** Menú: invalida el link de una persona (por si lo perdió o lo compartió) y le genera uno nuevo. */
+function renovarLinkApp() {
+  const ui = SpreadsheetApp.getUi();
+  if (!esOwner_(Session.getEffectiveUser().getEmail())) { ui.alert('Esto lo hace solo Tano.'); return; }
+  const r = ui.prompt('Renovar link', 'Nombre de la persona (como figura en Equipo):', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  if (!borrarTokens_(r.getResponseText())) { ui.alert('No encontré a ' + r.getResponseText() + '.'); return; }
+  linksApp();
+}
+
+/* ---------- Lectura para la app ---------- */
+
+function cacheJson_(clave, fn) {
+  const c = CacheService.getScriptCache(), v = c.get(clave);
+  if (v) { try { return JSON.parse(v); } catch (e) {} }
+  const x = fn();
+  try { const s = JSON.stringify(x); if (s.length < 95000) c.put(clave, s, APP.cacheSeg); } catch (e) {}
+  return x;
+}
+
+function staffApp_(fid) {
+  return cacheJson_('stf_' + fid, () => {
+    const ss = SpreadsheetApp.openById(fid), st = hojaStaffShow_(ss);
+    const v = st.getRange(STF.fila0, 1, STF.nFilas, STF.nCols).getDisplayValues();
+    const out = [];
+    v.forEach((r, k) => {
+      const p = puestoDe_(r[0]) || r[0].trim(); if (!p && !r[1].trim()) return;
+      out.push({ fila: STF.fila0 + k, puesto: p, nombre: r[1].trim(), tel: r[4].trim(), conf: r[5].trim() || 'Pendiente', seguro: r[6].trim(), nota: r[7].trim() });
+    });
+    return out;
+  });
+}
+
+function hojaRutaApp_(docId) {
+  return cacheJson_('hdr_' + docId, () => {
+    try { return DocumentApp.openById(docId).getBody().getText().slice(0, 30000); } catch (e) { return ''; }
+  });
+}
+
+function datosApp_(yo) {
+  const ss = base_(), nom = yo.nombre.toLowerCase();
+  const hoy = soloDia_(new Date()), desde = new Date(hoy.getTime() - APP.diasAtras * 86400000);
+  const dS = datosBase_(), dG = datosHoja_(ss, GIRA.hoja);
+  const dc = datosContactos_(ss), cont = porId_(dc);
+  const fechas = [], giras = {}, hojas = {};
+  const tomar = (d, i, esGira) => {
+    const g = nm => { const c = d.enc.indexOf(nm); return c < 0 ? '' : String(d.disp[i][c] || '').trim(); };
+    const v = nm => { const c = d.enc.indexOf(nm); return c < 0 ? '' : d.vals[i][c]; };
+    const id = idFila_(d, i);
+    if (esGira && !id) { // fila de gira
+      const gid = giraFila_(d, i);
+      if (yo.esTano || asignados_(d, i).indexOf(nom) >= 0) giras[gid] = { gid: gid, nombre: g('Evento / Venue'), artista: g('Artista'), fechas: g('Fecha'), hdr: d.urls[i]['Hoja de ruta'] || '' };
+      return;
+    }
+    if (!id) return;
+    if (!yo.esTano && asignados_(d, i).indexOf(nom) < 0) return;
+    if (STF.cerrados.indexOf(g('Estado')) >= 0) return;
+    const f = v('Fecha'); if (f instanceof Date && f < desde) return;
+    const reqs = (esGira ? GIRA.req : REQUISITOS).map(r => ({ r: ETIQ_REQ[r] || r, v: g(r), d: g(nombreDetalle_(r)) }));
+    const gid = esGira ? giraFila_(d, i) : '';
+    const hdr = d.urls[i]['Hoja de ruta'] || '', hdrId = fidDe_(hdr);
+    const o = {
+      id: id, gira: gid, fecha: f instanceof Date ? Utilities.formatDate(f, APP.tz, 'yyyy-MM-dd') : '', fechaTxt: g('Fecha'),
+      artista: g('Artista'), venue: g('Evento / Venue'), ciudad: g('Ciudad'), formato: g('Formato'), estado: g('Estado'),
+      resp: [g('Responsable'), g('2° responsable')].filter(Boolean), falta: g('Falta'), pct: g('% listo'), notas: g('Notas'),
+      reqs: reqs, hdr: hdr, hdrId: hdrId || '', staffUrl: d.urls[i]['Staff y seguro'] || '',
+      contactos: (cont[id] || []).concat(gid ? (cont[gid] || []) : []).map(c => ({ rol: c.Rol, nombre: c.Nombre, empresa: c.Empresa, tel: c['Teléfono'], mail: c.Mail, notas: c.Notas })),
+      staff: []
+    };
+    if (yo.esTano) { o.arreglo = g('Arreglo') || ''; o.tipo = g('Tipo'); o.conta = d.urls[i]['Contabilidad'] || ''; }
+    const sf = fidDe_(o.staffUrl);
+    if (sf) { try { o.staff = staffApp_(sf); } catch (e) { console.error('staff ' + id + ': ' + e); } }
+    if (hdrId && !hojas[hdrId]) hojas[hdrId] = hojaRutaApp_(hdrId);
+    fechas.push(o);
+  };
+  dS.vals.forEach((_, i) => tomar(dS, i, false));
+  if (dG) dG.vals.forEach((_, i) => tomar(dG, i, true));
+  fechas.sort((a, b) => (a.fecha || '9999') < (b.fecha || '9999') ? -1 : (a.fecha || '9999') > (b.fecha || '9999') ? 1 : numId_(a.id) - numId_(b.id));
+  const staffDir = staffBase_(ss).filter(r => String(r[0]).trim()).map(r => ({ n: String(r[0]).trim(), rol: String(r[3] || ''), tel: String(r[4] || '') }))
+    .sort((a, b) => a.n.localeCompare(b.n, 'es'));
+  const gastos = [];
+  const rms = roadManagers_();
+  Object.keys(rms).forEach(k => {
+    const x = rms[k]; if (!yo.esTano && x.rm.toLowerCase() !== nom) return;
+    gastos.push({ art: x.art, rm: x.rm, opciones: opcionesGastos_(ss, x.art), lista: listaGastosApp_(ss, x) });
+  });
+  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano }, fechas: fechas, giras: giras, hojas: hojas, staffDir: staffDir, gastos: gastos,
+    puestos: STF.puestos, conf: STF.conf, ts: new Date().toISOString() };
+}
+
+function listaGastosApp_(ss, x) {
+  const p = equipo_(ss).find(q => q.nombre.toLowerCase() === x.rm.toLowerCase()); if (!p || !p.fileId) return [];
+  const sh = SpreadsheetApp.openById(p.fileId).getSheetByName(RM.prefijo + x.art); if (!sh) return [];
+  const n = sh.getLastRow() - 3; if (n < 1) return [];
+  const ini = Math.max(4, sh.getLastRow() - 59);
+  return sh.getRange(ini, 1, sh.getLastRow() - ini + 1, 8).getDisplayValues().filter(r => r[0] || r[1])
+    .map(r => ({ show: r[0], concepto: r[1], monto: r[2], pagado: r[3], fecha: r[4], foto: r[5], uid: r[7] })).reverse();
+}
+
+/* ---------- Cambios desde la app ---------- */
+
+function histApp_() {
+  const ss = base_();
+  let h = ss.getSheetByName(APP.hist);
+  if (!h) {
+    h = ss.insertSheet(APP.hist);
+    h.getRange(1, 1, 1, 6).setValues([['Cuándo', 'Quién', 'ID del cambio', 'Tipo', 'Qué cambió', 'Valor anterior']]).setFontWeight('bold').setBackground('#111111').setFontColor('#ffffff');
+    h.setFrozenRows(1); h.setColumnWidth(5, 420); h.setColumnWidth(6, 260);
+  }
+  return h;
+}
+
+function syncApp_(yo, ops) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(25000)) return ops.map(o => ({ uid: o && o.uid, estado: 'reintentar', msg: 'La Base está ocupada sincronizando; se reintenta solo.' }));
+  try {
+    const h = histApp_(), n = h.getLastRow() - 1, hechos = {};
+    if (n > 0) h.getRange(2, 3, n, 1).getDisplayValues().forEach(r => { if (r[0]) hechos[r[0]] = true; });
+    const out = [];
+    ops.slice(0, 25).forEach(op => {
+      if (!op || !op.uid) return;
+      if (hechos[op.uid]) { out.push({ uid: op.uid, estado: 'ok', repetido: true }); return; }
+      let r;
+      try {
+        if (op.tipo === 'gasto') r = opGasto_(yo, op);
+        else if (op.tipo === 'staff') r = opStaff_(yo, op);
+        else if (op.tipo === 'persona') r = opPersona_(yo, op);
+        else r = { estado: 'error', msg: 'Tipo de cambio desconocido' };
+      } catch (e) { console.error(e); r = { estado: 'error', msg: String((e && e.message) || e) }; }
+      r.uid = op.uid;
+      if (r.estado === 'ok') { h.appendRow([new Date(), yo.nombre, op.uid, op.tipo, r.resumen || '', r.antes || '']); hechos[op.uid] = true; }
+      out.push(r);
+    });
+    return out;
+  } finally { lock.releaseLock(); }
+}
+
+/** Fila de un show en Shows o Giras (o terminados) + si la persona puede tocarlo. */
+function showApp_(ss, id, yo) {
+  const hojas = ['Shows', GIRA.hoja, PAGO.hoja, GIRA.hojaTerm];
+  for (let k = 0; k < hojas.length; k++) {
+    const sh = ss.getSheetByName(hojas[k]); if (!sh) continue;
+    const enc = encab_(sh), cI = enc.indexOf('ID') + 1, n = sh.getLastRow() - CFG.filaEncabezados; if (!cI || n < 1) continue;
+    const j = sh.getRange(CFG.filaEncabezados + 1, cI, n, 1).getDisplayValues().map(r => r[0].trim()).indexOf(id); if (j < 0) continue;
+    const fila = CFG.filaEncabezados + 1 + j, disp = sh.getRange(fila, 1, 1, enc.length).getDisplayValues();
+    const puede = yo.esTano || asignados_({ enc: enc, disp: disp }, 0).indexOf(yo.nombre.toLowerCase()) >= 0;
+    return { sh: sh, enc: enc, fila: fila, puede: puede };
+  }
+  return null;
+}
+
+function formulasStaffFila_(ss, st, f) {
+  const sep = sepF_(ss), L = "'" + STF.hojaLista + "'!$A:$H";
+  [[3, 2], [4, 3], [5, 5]].forEach(x => st.getRange(f, x[0]).setFormula(('=IF($B' + f + '="";"";IFERROR(VLOOKUP($B' + f + ';' + L + ';' + x[1] + ';FALSE);""))').replace(/;/g, sep)));
+}
+
+/** op: {show, accion: agregar | editar | quitar, puesto, nombre, conf, base: {nombre, conf}} */
+function opStaff_(yo, op) {
+  const ss = base_(), s = showApp_(ss, op.show, yo);
+  if (!s) return { estado: 'error', msg: 'No encuentro el show ' + op.show };
+  if (!s.puede) return { estado: 'error', msg: 'No tenés asignado ' + op.show };
+  const fid = idDeLink_(s.sh.getRange(s.fila, s.enc.indexOf('Staff y seguro') + 1));
+  if (!fid) return { estado: 'error', msg: op.show + ' todavía no tiene planilla de staff' };
+  if (!propsP_().getProperty('stv3_' + fid)) migrarStaffArchivo_(fid);
+  const sss = SpreadsheetApp.openById(fid), st = hojaStaffShow_(sss);
+  const v = st.getRange(STF.fila0, 1, STF.nFilas, STF.nCols).getDisplayValues();
+  const puesto = puestoDe_(op.puesto) || String(op.puesto || '').trim();
+  const conf = STF.conf.indexOf(op.conf) >= 0 ? op.conf : 'Pendiente';
+  const mismo = (r, nombre) => puestoDe_(r[0]) === puesto && r[1].trim().toLowerCase() === String(nombre || '').trim().toLowerCase();
+  const base = op.base || {};
+  let k = -1, antes = '', resumen = '';
+  if (op.accion === 'agregar') {
+    k = v.findIndex(r => mismo(r, op.nombre));
+    if (k >= 0) { antes = v[k][5]; if (v[k][5] !== conf) st.getRange(STF.fila0 + k, 6).setValue(conf); }
+    else {
+      k = v.findIndex(r => puestoDe_(r[0]) === puesto && !r[1].trim());
+      if (k < 0) k = v.findIndex(r => !r[0].trim() && !r[1].trim());
+      if (k < 0) return { estado: 'error', msg: 'La planilla de staff de ' + op.show + ' no tiene más renglones libres' };
+      const f = STF.fila0 + k;
+      st.getRange(f, 1, 1, 2).setValues([[puesto, String(op.nombre).trim()]]);
+      st.getRange(f, 6).setValue(conf);
+      if (!v[k][6].trim()) st.getRange(f, 7).setValue('Pendiente');
+      if (!st.getRange(f, 3).getFormula()) formulasStaffFila_(sss, st, f);
+    }
+    resumen = op.show + ' · ' + puesto + ': + ' + op.nombre + ' (' + conf + ')';
+  } else {
+    k = v.findIndex(r => mismo(r, base.nombre));
+    if (k < 0) return { estado: 'conflicto', msg: (base.nombre || 'Esa persona') + ' ya no está en ' + puesto + ' (alguien lo cambió).', actual: null };
+    const actual = v[k][5].trim() || 'Pendiente';
+    if (base.conf && actual !== base.conf && actual !== conf) return { estado: 'conflicto', msg: 'Mientras tanto alguien puso a ' + base.nombre + ' en "' + actual + '".', actual: { nombre: base.nombre, conf: actual } };
+    antes = base.nombre + ' (' + actual + ')';
+    const f = STF.fila0 + k;
+    if (op.accion === 'editar') {
+      st.getRange(f, 6).setValue(conf);
+      resumen = op.show + ' · ' + puesto + ': ' + base.nombre + ' → ' + conf;
+    } else if (op.accion === 'quitar') {
+      const otros = v.filter((r, j) => j !== k && puestoDe_(r[0]) === puesto).length;
+      st.getRange(f, 2).clearContent(); st.getRange(f, 8).clearContent();
+      st.getRange(f, 6).setValue('Pendiente'); st.getRange(f, 7).setValue('Pendiente');
+      if (otros) st.getRange(f, 1).clearContent();
+      formulasStaffFila_(sss, st, f);
+      resumen = op.show + ' · ' + puesto + ': − ' + base.nombre;
+    } else return { estado: 'error', msg: 'Acción desconocida' };
+  }
+  SpreadsheetApp.flush();
+  CacheService.getScriptCache().remove('stf_' + fid);
+  try { staffDeShow_(s.sh, s.enc, s.fila, fid, listaStaff_(ss)); } catch (e) { console.error(e); }
+  return { estado: 'ok', resumen: resumen, antes: antes, staff: staffApp_(fid) };
+}
+
+function carpetaFotos_(art, rm) {
+  const raiz = DriveApp.getFileById(BASE_ID).getParents().next();
+  const it = raiz.getFoldersByName(APP.carpetaFotos), c = it.hasNext() ? it.next() : raiz.createFolder(APP.carpetaFotos);
+  const it2 = c.getFoldersByName(art), sub = it2.hasNext() ? it2.next() : c.createFolder(art);
+  const p = equipo_(base_()).find(q => q.nombre.toLowerCase() === String(rm).toLowerCase());
+  if (p) { try { if (sub.getEditors().map(u => u.getEmail().toLowerCase()).indexOf(p.mail) < 0) sub.addEditor(p.mail); } catch (e) {} }
+  return sub;
+}
+
+/** op: {art, show, concepto, monto, pagado, fecha (aaaa-mm-dd), foto: {b64, mime}} */
+function opGasto_(yo, op) {
+  const ss = base_(), rm = rmDe_(op.art);
+  if (!rm) return { estado: 'error', msg: op.art + ' no tiene road manager' };
+  if (!yo.esTano && rm.toLowerCase() !== yo.nombre.toLowerCase()) return { estado: 'error', msg: 'Solo el road manager de ' + op.art + ' carga sus gastos' };
+  const p = equipo_(ss).find(q => q.nombre.toLowerCase() === rm.toLowerCase());
+  if (!p || !p.fileId) return { estado: 'error', msg: 'No encuentro la planilla de ' + rm };
+  const pss = SpreadsheetApp.openById(p.fileId), sh = asegurarGastosRM_(pss, op.art);
+  if (sh.getRange('H3').getDisplayValue() !== 'ID app') { sh.getRange('H3').setValue('ID app').setFontWeight('bold').setBackground('#111111').setFontColor('#ffffff'); sh.hideColumns(8); }
+  const ops = opcionesGastos_(ss, op.art), show = ops.find(o => o.indexOf(op.show + ' ') === 0) || op.show;
+  let link = '';
+  if (op.foto && op.foto.b64) {
+    const ext = /png/.test(op.foto.mime) ? '.png' : '.jpg';
+    const blob = Utilities.newBlob(Utilities.base64Decode(op.foto.b64), op.foto.mime || 'image/jpeg', op.show + ' · ' + (op.concepto || 'gasto') + ' · ' + op.uid.slice(0, 6) + ext);
+    link = carpetaFotos_(op.art, rm).createFile(blob).getUrl();
+  }
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(op.fecha || ''), fecha = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date();
+  const monto = Number(op.monto) || 0;
+  const fila = Math.max(4, sh.getLastRow() + 1);
+  sh.getRange(fila, 1, 1, 8).setValues([[show, op.concepto || '', monto, op.pagado || yo.nombre, fecha, link, op.notas || '', op.uid]]);
+  SpreadsheetApp.flush();
+  recalcularGastos_(pss, sh, op.art, rm);
+  return { estado: 'ok', resumen: 'Gasto ' + op.show + ' · ' + (op.concepto || '') + ' · ' + plata_(monto) + (link ? ' · con foto' : ''), foto: link };
+}
+
+/** op: {nombre, dni, nac (aaaa-mm-dd), rol, tel, mail} → Base de staff (si ya está el DNI, se actualiza). */
+function opPersona_(yo, op) {
+  const nombre = String(op.nombre || '').trim(); if (!nombre) return { estado: 'error', msg: 'Falta el nombre' };
+  const dni = String(op.dni || '').replace(/\D/g, '');
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(op.nac || ''), nac = m ? m[3] + '/' + m[2] + '/' + m[1] : '';
+  const bs = base_().getSheetByName('Base de staff'), ult = bs.getLastRow();
+  let destino = ult + 1;
+  if (ult >= 2) {
+    const v = bs.getRange(2, 1, ult - 1, 2).getDisplayValues();
+    const i = v.findIndex(r => (dni && r[1].replace(/\D/g, '') === dni) || r[0].trim().toLowerCase() === nombre.toLowerCase());
+    if (i >= 0) destino = i + 2;
+  }
+  bs.getRange(destino, 2).setNumberFormat('@');
+  bs.getRange(destino, 1, 1, 9).setValues([[nombre, dni, nac, op.rol || '', op.tel || '', op.mail || '', 'Freelance', 'Cargado desde la app por ' + yo.nombre, new Date()]]);
+  return { estado: 'ok', resumen: 'Base de staff: ' + nombre + (op.rol ? ' (' + op.rol + ')' : '') };
+}
