@@ -161,7 +161,7 @@ function render(suave) {
   else if (!S.online) pill('off', 'Sin señal' + (nPend ? ' · ' + nPend + ' por subir' : ''));
   else if (nPend) pill('pend', nPend + ' por subir');
   else pill('ok', S.ult ? 'Al día ' + String(S.ult.getHours()).padStart(2, '0') + ':' + String(S.ult.getMinutes()).padStart(2, '0') : 'Al día');
-  const vt = S.vista === 'show' ? S.volverA : S.vista; $('#titulo').innerHTML = S.datos ? esc(TITULOS[vt] || 'Corta') + '<small>Corta · ' + esc(S.datos.yo.nombre) + '</small>' : 'Corta';
+  const vt = S.vista === 'show' ? S.volverA : S.vista; $('#titulo').innerHTML = S.datos ? esc((typeof TITULOS !== 'undefined' && TITULOS[vt]) || 'Corta') + '<small>Corta · ' + esc(S.datos.yo.nombre) + '</small>' : 'Corta';
   $('#tema').textContent = document.documentElement.dataset.tema === 'claro' ? '☾' : '☀';
 
   const nav = $('#nav'), problemas = S.conflictos.length + S.errores.length;
@@ -609,7 +609,8 @@ window.addEventListener('resize', () => { const a = ancho(); if (a !== anchoAnte
 try { document.querySelector('meta[name=theme-color]').content = document.documentElement.dataset.tema === 'claro' ? '#f6f6f7' : '#0e0e10'; } catch (e) {}
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sincronizar(); });
 
-(async function inicio() {
+// Arranca cuando ya corrieron todos los scripts (tareas.js, cierre.js…): si no, con señal lenta render() podía correr antes y quedar en "Cargando…".
+async function inicio() {
   await DB.abrir();
   const m = /[#&]k=([A-Za-z0-9]+)/.exec(location.hash);
   if (m) { await DB.set('k', m[1]); history.replaceState(null, '', '/'); }
@@ -625,4 +626,5 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   sincronizar();
   setInterval(() => { if (navigator.onLine && (S.cola.length || Date.now() - (S.ult ? S.ult.getTime() : 0) > 5 * 60000)) sincronizar(); }, 60000);
-})();
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', inicio); else inicio();
