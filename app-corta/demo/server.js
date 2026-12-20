@@ -176,6 +176,7 @@ function sync(op, yo) {
     const C = (datos.conv = datos.conv || []), ya = C.find(x => x.id === op.id);
     if (op.accion === 'crear') { if (ya) return { uid: op.uid, estado: 'ok', conv: ya }; const x = Object.assign({ id: op.id, rev: 1, encontrado: 'Cargada por ' + yo.nombre }, op.datos); C.unshift(x); return { uid: op.uid, estado: 'ok', conv: x }; }
     if (!ya) return { uid: op.uid, estado: 'error', msg: 'No encuentro esa convocatoria' };
+    if (op.accion === 'hecho') { ya.hecho = op.v ? (ya.hecho || yo.nombre + ' · hoy') : ''; return { uid: op.uid, estado: 'ok', conv: ya }; }
     if (Number(op.base) !== ya.rev) return { uid: op.uid, estado: 'conflicto', msg: 'Mientras tanto alguien la cambió.', actual: ya };
     Object.assign(ya, op.cambios, { rev: ya.rev + 1 }); return { uid: op.uid, estado: 'ok', conv: ya };
   }

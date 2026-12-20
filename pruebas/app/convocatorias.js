@@ -11,6 +11,7 @@ const cap = n => (process.env.CAPTURAS || '/tmp') + '/' + DISP + '-' + n + '.png
   await p.click('[data-v="conv"]'); await p.waitForTimeout(150);
   const t = await p.innerText('#main');
   ok(/Festival Inventado/.test(t) && /Cierra en 5 días/.test(t), 'muestra la nueva con cuánto falta para el cierre');
+  ok(!/Mercado de Música de Prueba/.test(t), 'los mercados no se mezclan con las convocatorias');
   await c.setOffline(true);
   await p.click('[data-cv="estado"][data-cvv="Para postular"]'); await p.waitForTimeout(200);
   ok(/Para postular/.test(await p.innerText('.conv')) && /⏳/.test(await p.innerText('#main')), 'sin señal se marca "Para postular"');
@@ -22,5 +23,15 @@ const cap = n => (process.env.CAPTURAS || '/tmp') + '/' + DISP + '-' + n + '.png
   await c.setOffline(false); await p.evaluate(() => window.dispatchEvent(new Event('online')));
   await p.waitForFunction(() => !S.cola.length && S.datos.conv.some(x => x.nombre === 'Feria de Prueba'), null, { timeout: 20000 });
   ok(true, 'con señal se sube todo');
+  await p.click('#masB'); ok(/1 por hacer/.test(await p.innerText('[data-v="post"]')), 'Más muestra cuántas postulaciones faltan');
+  await p.click('[data-v="post"]'); await p.waitForTimeout(150);
+  ok(/Mercado de Música de Prueba/.test(await p.innerText('#main')) && !/Festival Inventado/.test(await p.innerText('#main')), 'Postulaciones es una sección aparte con los mercados');
+  await c.setOffline(true); await p.check('[data-cvh="C-demo2"]'); await p.waitForTimeout(200);
+  ok(/Nada en este grupo/.test(await p.innerText('#main')), 'tildada como hecha sale de "Por hacer" (sin señal)');
+  await p.click('[data-cv="filtro"][data-x="hechas"]'); ok(/Hecha · /.test(await p.innerText('#main')), 'en "Hechas" figura quién la tildó');
+  await p.screenshot({ path: cap('cv2-postulaciones') });
+  await c.setOffline(false); await p.evaluate(() => window.dispatchEvent(new Event('online')));
+  await p.waitForFunction(() => !S.cola.length && S.datos.conv.some(x => x.id === 'C-demo2' && x.hecho), null, { timeout: 20000 });
+  ok(true, 'el tilde se sube con señal');
   await b.close(); console.log(log.join('\n')); console.log(errs.length ? 'ERRORES:\n' + errs.join('\n') : 'Sin errores de consola'); process.exitCode = log.some(l => l.startsWith('FALLA')) || errs.length ? 1 : 0;
 })().catch(e => { console.log(log.join('\n')); console.log('ROTO', e.message); process.exit(1); });

@@ -10,23 +10,28 @@ function convLista() {
     if (op.accion === 'crear' && !xs.some(x => x.id === op.id)) xs.unshift(Object.assign({ id: op.id, estado: 'Nueva', rev: 1, pend: true, encontrado: 'Cargada por ' + S.datos.yo.nombre }, op.datos));
     const x = xs.find(y => y.id === op.id); if (!x) return;
     x.pend = true; if (op.accion === 'editar') Object.assign(x, op.cambios);
+    if (op.accion === 'hecho') x.hecho = op.v ? (x.hecho || S.datos.yo.nombre + ' · ahora') : '';
   });
   return xs;
 }
-const convNuevas = () => convLista().filter(x => x.estado === 'Nueva').length;
+const esPost = x => x.tipo === 'Mercado'; // Postulaciones = mercados y showcases; el resto queda en Convocatorias
+const convNuevas = () => convLista().filter(x => !esPost(x) && x.estado === 'Nueva' && !x.hecho).length;
+const postPorHacer = () => convLista().filter(x => esPost(x) && !x.hecho && ['Descartado', 'No quedamos'].indexOf(x.estado) < 0).length;
 const diasCierre = x => x.cierre ? diasHasta(x.cierre) : null;
 
-function vistaConv() {
-  const xs = convLista(), f = S.cvF || 'abiertas';
-  const grupos = [['abiertas', 'Para mirar', x => ['Nueva', 'Para postular'].indexOf(x.estado) >= 0], ['postulado', 'Postulados', x => x.estado === 'Postulado'], ['resultado', 'Resultados', x => ['Quedamos', 'No quedamos'].indexOf(x.estado) >= 0], ['todas', 'Todas', x => x.estado !== 'Descartado']];
-  let h = '<div class="t2" style="margin:0 4px 10px">Los lunes se suman solas las convocatorias nuevas que aparecen en las noticias. Marcá las que van y con qué artista.</div>' +
-    '<div class="seg">' + grupos.map(g => '<button data-cv="filtro" data-x="' + g[0] + '" class="' + (f === g[0] ? 'on' : '') + '">' + g[1] + ' <span class="nb">' + xs.filter(g[2]).length + '</span></button>').join('') + '</div>';
-  const ys = xs.filter(grupos.find(g => g[0] === f)[2]).sort((a, b) => {
+const vistaConv = () => vistaCv(false), vistaPost = () => vistaCv(true);
+function vistaCv(post) {
+  const k = post ? 'pvF' : 'cvF', xs = convLista().filter(x => esPost(x) === post), f = S[k] || 'abiertas', vivo = x => ['Descartado', 'No quedamos'].indexOf(x.estado) < 0;
+  const grupos = post ? [['abiertas', 'Por hacer', x => !x.hecho && vivo(x)], ['hechas', 'Hechas', x => !!x.hecho], ['todas', 'Todas', x => x.estado !== 'Descartado']]
+    : [['abiertas', 'Para mirar', x => !x.hecho && ['Nueva', 'Para postular'].indexOf(x.estado) >= 0], ['postulado', 'Postulados', x => x.estado === 'Postulado'], ['resultado', 'Resultados', x => ['Quedamos', 'No quedamos'].indexOf(x.estado) >= 0], ['hechas', 'Hechas', x => !!x.hecho], ['todas', 'Todas', x => x.estado !== 'Descartado']];
+  let h = '<div class="t2" style="margin:0 4px 10px">' + (post ? 'Mercados y showcases del calendario de postulaciones, por fecha de cierre. Tildá cada una cuando la postulación está hecha.' : 'Los lunes se suman solas las convocatorias nuevas que aparecen en las noticias. Marcá las que van y con qué artista, y tildá las que ya están hechas.') + '</div>' +
+    '<div class="seg">' + grupos.map(g => '<button data-cv="filtro" data-k="' + k + '" data-x="' + g[0] + '" class="' + (f === g[0] ? 'on' : '') + '">' + g[1] + ' <span class="nb">' + xs.filter(g[2]).length + '</span></button>').join('') + '</div>';
+  const ys = xs.filter((grupos.find(g => g[0] === f) || grupos[0])[2]).sort((a, b) => {
     const da = diasCierre(a), db = diasCierre(b);
     return (a.estado === 'Nueva') - (b.estado === 'Nueva') || (da === null ? 9999 : da < 0 ? 9000 : da) - (db === null ? 9999 : db < 0 ? 9000 : db);
   });
-  if (S.cvEd === 'nueva') h += formConv(null);
-  else h += '<div class="accesos"><button class="pri" data-cv="nueva">+ Cargar una a mano</button></div>';
+  if (S.cvEd === 'nueva') h += formConv(null, post);
+  else h += '<div class="accesos"><button class="pri" data-cv="nueva">+ Cargar ' + (post ? 'un mercado' : 'una') + ' a mano</button></div>';
   h += ys.length ? ys.map(tarjetaConv).join('') : '<div class="vacio">Nada en este grupo.</div>';
   return h;
 }
@@ -35,13 +40,14 @@ function tarjetaConv(x) {
   const cierre = x.cierre ? '<span class="chip ' + (d !== null && d < 0 ? '' : d <= 7 ? 'bad' : d <= 21 ? 'warn' : '') + '">' + (d < 0 ? 'Cerró' : d === 0 ? 'Cierra hoy' : 'Cierra ' + (d === 1 ? 'mañana' : 'en ' + d + ' días')) + '</span>' : '<span class="chip">Cierre [A COMPLETAR]</span>';
   return '<div class="card conv"><div class="fila" style="align-items:flex-start"><div style="flex:1;min-width:0"><div class="t1">' + (x.link ? '<a href="' + esc(x.link) + '" target="_blank" rel="noopener">' + esc(x.nombre) + '</a>' : esc(x.nombre)) + (x.pend ? ' <span class="pend">⏳</span>' : '') + '</div>' +
     '<div class="t2">' + esc([x.tipo, x.donde, x.fecha].filter(Boolean).join(' · ')) + '</div>' + (x.fuente ? '<div class="t2">' + esc(x.fuente) + '</div>' : '') + '</div></div>' +
-    '<div class="faltan"><span class="chip ' + (CV_NIVEL[x.estado] || '') + '">' + esc(x.estado) + '</span>' + cierre + (x.artistas ? x.artistas.split(/\s*,\s*/).map(a => '<span class="chip">' + esc(a) + '</span>').join('') : '') + '</div>' +
+    '<label class="tilde cv-hecho"><input type="checkbox" data-cvh="' + esc(x.id) + '"' + (x.hecho ? ' checked' : '') + '><span>' + (x.hecho ? 'Hecha · ' + esc(x.hecho) : 'Marcar como hecha') + '</span></label>' +
+    '<div class="faltan"><span class="chip ' + (CV_NIVEL[x.estado] || '') + '">' + esc(x.estado) + '</span>' + (x.hecho ? '<span class="chip ok">Hecha</span>' : cierre) + (x.artistas ? x.artistas.split(/\s*,\s*/).map(a => '<span class="chip">' + esc(a) + '</span>').join('') : '') + '</div>' +
     (x.notas && !abierto ? '<div class="t2 nota-c">' + esc(x.notas) + '</div>' : '') +
     (abierto ? formConv(x) : '<div class="accesos">' + (x.estado === 'Nueva' ? '<button data-cv="estado" data-x="' + esc(x.id) + '" data-cvv="Para postular">Va: para postular</button><button data-cv="estado" data-x="' + esc(x.id) + '" data-cvv="Descartado">Descartar</button>' : '') +
       '<button data-cv="editar" data-x="' + esc(x.id) + '">Editar</button></div>') + '</div>';
 }
-function formConv(x) {
-  const v = x || { estado: 'Para postular', tipo: 'Festival' }, arts = [...new Set(S.datos.fechas.map(f => f.artista).filter(a => a && !/corta/i.test(a)))].sort(), ya = (v.artistas || '').split(/\s*,\s*/).filter(Boolean);
+function formConv(x, post) {
+  const v = x || { estado: 'Para postular', tipo: post ? 'Mercado' : 'Festival' }, arts = [...new Set(S.datos.fechas.map(f => f.artista).filter(a => a && !/corta/i.test(a)))].sort(), ya = (v.artistas || '').split(/\s*,\s*/).filter(Boolean);
   const op = (val, sel) => '<option' + (val === sel ? ' selected' : '') + '>' + esc(val) + '</option>';
   return '<div class="panel form-conv">' + (x ? '' : '<label for="cvNom">Nombre</label><input id="cvNom" autocomplete="off" placeholder="Festival, mercado o convocatoria"><label for="cvLink">Link <span class="opc">(opcional)</span></label><input id="cvLink" type="url" inputmode="url" placeholder="https://">' +
       '<div class="r2i"><div><label for="cvTipo">Tipo</label><select id="cvTipo">' + ['Festival', 'Mercado', 'Convocatoria', 'Otro'].map(t => op(t, v.tipo)).join('') + '</select></div><div><label for="cvDonde">Dónde</label><input id="cvDonde" autocomplete="off"></div></div>') +
@@ -54,7 +60,7 @@ function formConv(x) {
 document.addEventListener('click', async ev => {
   const t = ev.target.closest('[data-cv]'); if (!t || !S.datos) return;
   const a = t.dataset.cv, x = t.dataset.x, xs = convLista(), y = xs.find(z => z.id === x);
-  if (a === 'filtro') { S.cvF = x; render(); return; }
+  if (a === 'filtro') { S[t.dataset.k || 'cvF'] = x; render(); return; }
   if (a === 'nueva') { S.cvEd = 'nueva'; render(); const i = $('#cvNom'); if (i) i.focus(); return; }
   if (a === 'editar') { S.cvEd = x; render(); return; }
   if (a === 'cerrar') { S.cvEd = ''; render(); return; }
@@ -71,6 +77,12 @@ document.addEventListener('click', async ev => {
     const cambios = {}; Object.keys(d).forEach(k => { if (String(d[k]) !== String(y[k] || '')) cambios[k] = d[k]; });
     S.cvEd = ''; if (Object.keys(cambios).length) await encolar({ uid: uid(), tipo: 'conv', accion: 'editar', id: y.id, base: y.rev, cambios }, 'Convocatoria ' + y.nombre + ': ' + (cambios.estado || 'cambios')); else render();
   }
+});
+
+document.addEventListener('change', async ev => {
+  const t = ev.target.closest('[data-cvh]'); if (!t || !S.datos) return;
+  const y = convLista().find(z => z.id === t.dataset.cvh); if (!y) return;
+  await encolar({ uid: uid(), tipo: 'conv', accion: 'hecho', id: y.id, v: t.checked }, (esPost(y) ? 'Postulación ' : 'Convocatoria ') + y.nombre + (t.checked ? ': hecha' : ': otra vez por hacer'));
 });
 
 function alSubirConv(op, x) {
