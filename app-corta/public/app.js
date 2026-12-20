@@ -116,7 +116,7 @@ async function sincronizar() {
     }
     // 2) bajar lo último
     const r = await api({ op: 'datos' }, 90000);
-    if (r.ok) { S.datos = r.datos; S.ult = new Date(); await DB.set('datos', S.datos); await DB.set('ult', S.ult.toISOString()); S.authMal = ''; }
+    if (r.ok) { S.datos = r.datos; S.ult = new Date(); try { await alBajarDatos(S.datos); } catch (e) { console.warn(e); } await DB.set('datos', S.datos); await DB.set('ult', S.ult.toISOString()); S.authMal = ''; }
     S.online = true;
   } catch (e) {
     S.online = navigator.onLine && !(e && e.name === 'AbortError') ? S.online : false;
@@ -375,7 +375,7 @@ function vistaShow() {
     kv('Fecha', d ? DIAS[d.getDay()] + ' ' + d.toLocaleDateString('es-AR') : f.fechaTxt || (f.estado === 'A confirmar' ? 'A confirmar' : '[A COMPLETAR]')) + kv('Ciudad', f.ciudad) + kv('ID', f.id + (g ? ' · ' + f.gira + ' ' + (g.nombre || '') : '')) +
     kv('Estado', f.estado) + kv('Formato', f.formato) + kvResp(f) + '</div>';
   h += '<div class="links">' + (f.hdr ? '<a href="' + esc(f.hdr) + '" target="_blank">Hoja de ruta (Drive)</a>' : '') + (f.staffUrl ? '<a href="' + esc(f.staffUrl) + '" target="_blank">Planilla de staff</a>' : '') +
-    (f.conta ? '<a href="' + esc(f.conta) + '" target="_blank">Liquidación (Sheets)</a>' : '') + botonLiq(f.id) + '</div>';
+    (f.conta ? '<a href="' + esc(f.conta) + '" target="_blank">Liquidación (Sheets)</a>' : '') + botonLiq(f.id) + botonAvance(f) + '</div>' + avanceInfo(f);
   h += pieShow(f);
   return h;
 }
