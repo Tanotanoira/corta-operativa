@@ -236,6 +236,21 @@ if (tiene('opLiq_')) intento('liquidación en la app y pago a todos', () => {
   ok(op(B.links.tano, { accion: 'borrar', id: 'L-tttt0004' }).estado === 'ok' && !B.tabla('Liquidación (app)').some(x => x.ID === 'L-tttt0004'), 'sacar una línea');
 });
 
+if (tiene('emitirRecibo_')) intento('recibos', () => {
+  const linea = B.tabla('Liquidación (app)').find(x => x.Show === 'S02' && x.Tipo === 'Reparto');
+  if (!linea) { ok(false, 'falta una línea de Reparto de S02 (la crea la prueba de liquidación)'); return; }
+  const r = B.api(B.links.tano, { op: 'recibo', show: 'S02', tipo: 'pago', ref: linea.ID });
+  const anio = String(new Date().getFullYear());
+  ok(r.ok && r.numero === 'R-' + anio + '-0001' && /drive\.google\.com/.test(r.url), 'recibo de pago numerado por año: ' + r.numero);
+  ok(r.faltaCorta && r.faltaCorta.length === 4 && B.tabla('Datos de Corta').length >= 4, 'sin datos de Corta: crea la pestaña y avisa qué falta');
+  const fila = B.tabla('Recibos')[0];
+  ok(fila && fila['Número'] === r.numero && fila.Show === 'S02' && fila.Tipo === 'pago', 'queda anotado en la pestaña Recibos');
+  const otra = B.api(B.links.tano, { op: 'recibo', show: 'S02', tipo: 'pago', ref: linea.ID });
+  ok(otra.ok && otra.ya && otra.numero === r.numero && B.tabla('Recibos').length === 1, 'pedirlo de nuevo devuelve el mismo (no gasta número)');
+  ok(!B.api(B.links.ana, { op: 'recibo', show: 'S02', tipo: 'pago', ref: linea.ID }).ok, 'quien no ve la liquidación no hace recibos');
+  ok(/No hay seña/.test(B.api(B.links.tano, { op: 'recibo', show: 'S02', tipo: 'cobro', ref: 'sena' }).msg), 'comprobante de cobro sin seña cargada: avisa');
+});
+
 if (tiene('planillaHosp_')) intento('hospitality', () => {
   const c = require('vm').runInContext("cuentaHosp_([{ nombre: 'Uno', puesto: 'Sonidista' }, { nombre: 'Dos', puesto: 'Luces' }, { nombre: 'Tres', puesto: 'Stage' }, { nombre: 'Cuatro', puesto: 'Stage' }], { uno: { r: 'Celíaco', d: '' }, dos: { r: '', d: '' }, tres: { r: 'Otro', d: 'sin lactosa' } })", B.ctx);
   ok(c.total === 4 && c.comunes === 1 && c.grupos.find(g => g.r === 'Celíaco').n === 1 && c.grupos.find(g => g.r === 'Otro').detalle[0] === 'sin lactosa', 'cuenta: comunes, sin TACC y otra con detalle');

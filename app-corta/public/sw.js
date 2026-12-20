@@ -1,6 +1,6 @@
 // Service worker: guarda la app en el teléfono para que abra sin señal. Los datos viven en IndexedDB (app.js).
-const VERSION = 'corta-v32';
-const SHELL = ['/', '/index.html', '/hoja.js', '/gestion.js', '/app.js', '/tareas.js', '/cierre.js', '/altas.js', '/posteos.js', '/buscar.js', '/invitados.js', '/calendario.js', '/cobros.js', '/mapa.js', '/avisos.js', '/setlist.js', '/responsables.js', '/liquidacion.js', '/convocatorias.js', '/hospitality.js', '/ficha.js', '/hdrpdf.js', '/hdrlogos.js', '/vendor/jspdf.umd.min.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
+const VERSION = 'corta-v33';
+const SHELL = ['/', '/index.html', '/hoja.js', '/gestion.js', '/app.js', '/tareas.js', '/cierre.js', '/altas.js', '/posteos.js', '/buscar.js', '/invitados.js', '/calendario.js', '/cobros.js', '/mapa.js', '/avisos.js', '/setlist.js', '/responsables.js', '/liquidacion.js', '/convocatorias.js', '/hospitality.js', '/ficha.js', '/recibos.js', '/hdrpdf.js', '/hdrlogos.js', '/vendor/jspdf.umd.min.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -7,7 +7,7 @@ const COB_VACIO = { sena: '', senaVence: '', senaCob: '', saldo: '', saldoVence:
 
 function cobroVistaShow(f) {
   if (!f.plata) return null;
-  const p = Object.assign({}, COB_VACIO, f.plata);
+  const p = Object.assign({}, COB_VACIO, f.plata, { id: f.id });
   S.cola.filter(o => o.op.tipo === 'plata' && o.op.show === f.id).forEach(o => { Object.assign(p, o.op.cambios); p.pend = true; });
   const partes = [['sena', 'senaCob'], ['saldo', 'saldoCob']].filter(x => Number(p[x[0]]) > 0);
   if (partes.length && p.pend) { const n = partes.filter(x => p[x[1]]).length; p.v = n === partes.length ? 'Cobrado' : n ? 'Parcial' : 'Sin cobrar'; }
@@ -28,7 +28,8 @@ const chipCobro = v => v === 'Cobrado' ? '<span class="chip ok">Cobrado</span>' 
 function filaCobro(p, nombre, k) {
   const m = Number(p[k]) > 0;
   return '<div class="kv cob"><span>' + nombre + '</span><span class="cob-d">' + (m ? '<b class="num">' + montoCob(p, p[k]) + '</b>' + chipVence(p[k + 'Vence'], p[k + 'Cob']) : '<span class="t2">[A COMPLETAR]</span>') + '</span></div>' +
-    (m && !p[k + 'Cob'] ? '<button class="btn s" data-cb="cobre" data-k="' + k + '">Cobré ' + (k === 'sena' ? 'la seña' : 'el saldo') + '</button>' : '');
+    (m && !p[k + 'Cob'] ? '<button class="btn s" data-cb="cobre" data-k="' + k + '">Cobré ' + (k === 'sena' ? 'la seña' : 'el saldo') + '</button>' : '') +
+    (m && p[k + 'Cob'] && p.id && !p.pend ? '<div class="accesos">' + botonRec('cobro', p.id, k) + '</div>' : '');
 }
 
 function cardCobro(f) {
