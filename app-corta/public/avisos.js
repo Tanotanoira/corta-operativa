@@ -1,7 +1,7 @@
 /* Avisos push (Más → Avisos): activar en este aparato, elegir qué avisos, probar.
  * La suscripción se guarda en la Base (pestaña "Avisos"); el Worker manda la cola cada 5 minutos (push.js).
  * Tocar un aviso abre el show (/#show=S17 o mensaje del service worker). */
-const AV_TIPOS = [['asignado', 'Te asignaron en un show'], ['hoja', 'Cambió un horario de la hoja de ruta de un show tuyo'], ['pendiente', 'Mañana vence un pendiente'], ['posteo', 'Un posteo sale en una hora'], ['cobro', 'Una seña o un saldo se venció', true]];
+const AV_TIPOS = [['asignado', 'Te asignaron en un show'], ['hoja', 'Cambió un horario de la hoja de ruta de un show tuyo'], ['pendiente', 'Mañana vence un pendiente'], ['posteo', 'Un posteo sale en una hora'], ['cobro', 'Una seña o un saldo se venció', true], ['gira', 'Gira: cada paso tildado, cambios de horario y recordatorios del día']];
 const avCfg = () => { try { const x = JSON.parse(localStorage.getItem('avisos') || 'null'); return x && S.datos && x.de === S.datos.yo.nombre ? x : null; } catch (e) { return null; } };
 const avGuardar = x => { try { localStorage.setItem('avisos', JSON.stringify(x)); } catch (e) {} };
 const avIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

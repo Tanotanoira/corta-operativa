@@ -356,6 +356,26 @@ if (tiene('respaldoApp_')) intento('respaldo', () => {
   ok(/docs\.google\.com/.test(url), 'la copia en Drive se crea');
 });
 
+if (tiene('opPaso_')) intento('modo gira y banda', () => {
+  const ft = B.api(B.links.tano, { op: 'datos' }).datos.fechas.find(f => f.id && !/^G/.test(f.id) && f.artista);
+  if (!ft) { ok(false, 'no hay shows para probar'); return; }
+  const id = ft.id, cl = ft.gira || ft.id, art = ft.artista, asig = (ft.equipo || []).map(n => n.toLowerCase()), ajeno = ['ana', 'beto'].find(n => !asig.some(a => a.indexOf(n) === 0));
+  const l = B.api(B.links.tano, { op: 'bandaLink', artista: art, nombre: 'Integrante Inventado' });
+  const k = (/#k=([a-f0-9]{32})/.exec(l.url || '') || [])[1];
+  ok(l.ok && k, 'link de banda para ' + art);
+  const d = B.api(k, { op: 'datos' });
+  ok(d.ok && d.datos.yo.banda === art && d.datos.fechas.length && d.datos.fechas.every(f => f.artista === art && !f.staff.length && !f.contactos.length && !('conta' in f) && !('arreglo' in f)), 'el integrante baja solo lo de su banda, sin staff, contactos ni plata');
+  ok(!d.datos.fin.shows.length && !d.datos.liq[id] && !d.datos.conv.length, 'sin finalizados, liquidación ni convocatorias');
+  ok(!B.api(k, { op: 'liqSheet', show: id }).ok && r0(B.sync(k, { uid: 'bd-1', tipo: 'paso', clave: cl, fecha: '2027-01-01', paso: 'Prueba', v: true })).estado === 'error', 'su link es de solo lectura');
+  const pa = r0(B.sync(B.links.tano, { uid: 'ps-1', tipo: 'paso', clave: cl, fecha: '2027-01-01', paso: 'Prueba de sonido', hora: '17:00', v: true }));
+  ok(pa.estado === 'ok' && B.tabla('Pasos (app)').some(x => x.Clave === cl && x.Hecho === 'Sí'), 'Tano tilda un paso');
+  const cola = B.tabla('Avisos cola').filter(x => x.Tipo === 'gira');
+  ok(cola.some(x => x.Persona === 'Integrante Inventado') && !cola.some(x => x.Persona === 'Persona Inventada Tano' ), 'el aviso del paso le llega a la banda (y no a quien lo tildó)');
+  if (ajeno) ok(r0(B.sync(B.links[ajeno], { uid: 'ps-2', tipo: 'paso', clave: cl, fecha: '2027-01-01', paso: 'Puertas', v: true })).estado === 'error', 'quien no tiene el show no tilda');
+  ok(B.api(B.links.tano, { op: 'datos' }).datos.pasos[cl]['2027-01-01']['prueba de sonido'].hecho, 'los pasos bajan a la app');
+  ok(B.api(B.links.tano, { op: 'bandaBaja', artista: art, nombre: 'Integrante Inventado' }).ok && !B.api(k, { op: 'datos' }).ok, 'sacar a un integrante: su link deja de andar');
+});
+
 if (tiene('opPago_')) intento('pago a todos', () => {
   const v = () => B.api(B.links.tano, { op: 'pagoTodos', show: 'S02' });
   const enShows = B.tabla('Shows').some(x => x.ID === 'S02');

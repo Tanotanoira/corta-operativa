@@ -13,7 +13,7 @@ const AVISO = {
   huella: '110404e09ffe2bc7cd717de8da82c092750400f6d94df36810e124f9d56af98c',
   hojaSub: 'Avisos', encSub: ['Persona', 'Endpoint', 'p256dh', 'auth', 'Tipos', 'Aparato', 'Alta', 'Último envío'],
   hojaCola: 'Avisos cola', encCola: ['ID', 'Persona', 'Tipo', 'Título', 'Texto', 'URL', 'Creado', 'Estado', 'Enviado'],
-  tipos: ['asignado', 'hoja', 'pendiente', 'posteo', 'cobro'],
+  tipos: ['asignado', 'hoja', 'pendiente', 'posteo', 'cobro', 'gira'],
   okReq: ['Sí', 'Resuelto', 'N/A'], cadaMin: 15, maxEnvio: 150, diasCola: 30
 };
 
@@ -154,6 +154,7 @@ function revisarAvisos_(ss) {
   if (hora >= 9 && pr.getProperty('avDia') !== hoy) {
     pr.setProperty('avDia', hoy);
     try { avisosPendientes_(ss, vivos, tano, desc, url); } catch (e) { console.error('avisos pendientes: ' + e); }
+    try { avisosPasos_(ss); } catch (e) { console.error('avisos pasos: ' + e); } // GiraDia.js: modo gira
     try {
       vencimientosPlata_(ss).filter(x => x.dias < 0).forEach(x => {
         const s = vivos.concat(shows).find(y => y.id === x.id);
