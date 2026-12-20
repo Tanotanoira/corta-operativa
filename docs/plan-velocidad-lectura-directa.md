@@ -41,7 +41,15 @@ Leer antes: `docs/traspaso-agente.md` (reglas de trabajo, commits, pruebas), `CL
   - Convocatorias: 0,4–0,6 s.
   - Seña y saldo: 0,4–0,5 s.
 - Pedidos reales: `datos` 18,3 s (solo 2 medidos todavía). `pushCola` (el Worker, cada 5 min) 9,6 s por pedido: ocupa la Base todo el día.
-- **Arreglo rápido (punto 4):** `datosBase_` y `datosHoja_` leían formato y fórmulas (`getRichTextValues` + `getFormulas`) de TODAS las columnas de Shows y Giras. Ahora `urlsFilas_` (Personas.js) lee solo las columnas de links. El simulador comprueba que los links salen idénticos. El "después" se anota acá cuando corra la medición.
+- **Arreglo rápido (punto 4):** `datosBase_` y `datosHoja_` leían formato y fórmulas (`getRichTextValues` + `getFormulas`) de TODAS las columnas de Shows y Giras. Ahora `urlsFilas_` (Personas.js) lee solo las columnas de links. El simulador comprueba que los links salen idénticos. **Después del arreglo (20/12 17:55): no mejoró** (shows y giras 3,4–3,5 s). El cuello no es el formato de los links, sino la lectura de valores misma; eso lo ataca la Fase 2.
+- **Hallazgo clave para la Fase 1**: con la caché vencida (dura 30 min), la misma lectura tardó **22,6 s**: finalizados 10,5 s y gastos de los road managers 4,3 s. Con la caché caliente, 9,9 s.
+- Pedidos reales hasta ahora (n = 18): `datos` **mediana 9,3 s, p90 18,3 s**. Los lentos son los que encuentran la caché vencida.
+- `pushCola` (n = 11): mediana 0,4 s, p90 7 s.
+
+**Prioridades de la Fase 1, según los números:**
+1. Que finalizados y gastos **no vuelvan a calcularse en el pedido de un usuario**: recalcular en segundo plano antes de que venzan (disparador de tiempo cada 20–25 min, o recalcular al subir un cambio que los toque) y, cuando vencen, devolver la copia vieja mientras se recalcula.
+2. Shows y giras (3,5 s, todas las veces): caché de los datos crudos con la regla del plan (10 min, borrar en `syncApp_` y `onEdit`), filtrando por persona en cada pedido.
+3. "Antes de leer" (0,7–1,2 s): ver qué cuesta (`respaldoSiNuevaVersion_`, propiedades, abrir la Base).
 
 ## Fase 1: guardar en caché lo que no cambia (dentro de Apps Script, riesgo bajo)
 - Usar `CacheService.getScriptCache()` para las partes estables: shows terminados y pagados, giras terminadas, Base de staff y contactos. Duración: 10 min, con un máximo de 100 KB por clave; partir en trozos si hace falta.
