@@ -38,3 +38,24 @@ Pestañas nuevas que se crean solas en la Base la primera vez que se usan: **Inv
 - **Instagram (publicar desde la app, etiquetas, colaboradores)**: hace falta una app de Meta y una cuenta profesional conectada. Lo que permite la API: etiquetar personas y colaboradores, sí; elegir música, no (solo se puede en la app de Instagram).
 - Simulador: la copia de la plantilla de liquidación de gira todavía no se simula (aparecen avisos "liquidación G0x" en la prueba, atrapados; ya pasaba antes).
 - PDF de la hoja de ruta: todavía no muestra los tramos de viaje nuevos.
+
+## 5. Lo que sumó el agente de Tano (19/12, a la noche)
+Los pedidos de `PEDIDOS-TANO.md` y los que Tano pidió aparte, cada uno con su PR, pruebas en el simulador y en la app (PC, iPhone y Android).
+| PR | Qué | Dónde |
+|---|---|---|
+| #16 #17 | **Avisos push** (B1): asignaciones, hoja de ruta, posteos, pendientes y cobros. El cron del Worker manda la cola cada 5 min | `Avisos.js`, `app-corta/push.js`, `avisos.js` |
+| #18 | **Setlist** por show con PDF (B2) | `Setlists.js`, `setlist.js` |
+| #19 | **Responsables** desde la app: Responsable, 2° y **3° (reemplazo)**, por fecha o para toda la gira | `Responsables.js`, `responsables.js` |
+| #20 | **Liquidación en la app** (estilo Bandit): Balance, Gastos, Ingresos y Reparto, **Pago a todos**, exportar a Sheets. El cobro se carga antes del show (seña) | `Liquidacion.js`, `liquidacion.js` |
+| #21 | **Convocatorias, festivales y mercados**, con búsqueda semanal automática en GitHub Actions, sin Claude (lunes 9 hs) | `Convocatorias.js`, `scripts/convocatorias.mjs`, `convocatorias.js` |
+| #22 | B10: PDF de la hoja de ruta con tramos de viaje y hotel; simulador sin avisos de liquidación de gira | `hdrpdf.js`, `pruebas/simulador/gas.js` |
+| #23 | **Hospitality** por show (B5): comidas y restricciones, copiar para el venue, exportar a Sheets | `Hospitality.js`, `hospitality.js` |
+| #24 | **Posteo de anuncio ↔ Anunciado** (B6), con Deshacer y "Programar anuncio" desde el show | `Posteos.js` (columna Anuncio), `posteos.js` |
+| #25 | **Choques al asignar** staff y **ficha del freelancer** con historial y notas internas (B8) | `Historial.js`, `ficha.js` |
+| #26 | **Recibos** de pago y comprobantes de cobro en PDF, numerados por año (B7). No son factura electrónica | `Recibos.js`, `recibos.js` |
+| #27 | **Panel de Tano** (B3) | `Panel.js`, `panel.js` |
+| #28 | **Grilla de Instagram** (B4) | `grilla.js` |
+
+Pestañas nuevas que se crean solas: **Avisos**, **Avisos cola**, **Setlists**, **Reemplazos (app)**, **Liquidación (app)**, **Convocatorias**, **Staff notas (app)**, **Recibos**, **Datos de Corta** (la completa Tano: razón social, CUIT, domicilio, IVA) y **Problemas app**. Columna nueva: **Posteos** → Anuncio (al final).
+
+Pendiente: **B9 Instagram** (espera A4: cuenta profesional, app de Meta, `IG_TOKEN` e `IG_USER_ID`).

@@ -1,5 +1,7 @@
 # Pedidos para Tano y su agente · 19/12/2026
 
+> **Estado 19/12 a la noche:** A1 y A3 hechos. B1–B8 y B10 hechos (ver NOVEDADES, sección 5). Falta B9, que espera A4. Siguen pendientes A2, A4 y A5.
+
 Dos partes:
 - **A.** Lo que Tano tiene que hacer **a mano**. Son cosas que ningún agente puede hacer, porque piden sus claves o sus cuentas.
 - **B.** Pedidos para **pegarle a su agente**, uno por vez.
