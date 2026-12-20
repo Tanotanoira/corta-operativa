@@ -4,7 +4,7 @@ ICO.fin = svg('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>');
 ICO.conta = svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>');
 ICO.mas = svg('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>');
 const COBROS = ['Sin cobrar', 'Parcial', 'Cobrado'], NIVEL_COBRO = { 'Sin cobrar': 'bad', Parcial: 'warn', Cobrado: 'ok' };
-const TITULOS = { hoy: 'Hoy', tareas: 'Pendientes', fechas: 'Fechas', fin: 'Finalizados', conta: 'Contabilidad', gastos: 'Gastos', equipo: 'Equipo', pend: 'Por subir', mas: 'Más', posteos: 'Posteos', buscar: 'Buscar', calsus: 'Calendario', avisos: 'Avisos', liq: 'Liquidación', conv: 'Convocatorias', panel: 'Panel' };
+const TITULOS = { hoy: 'Hoy', tareas: 'Pendientes', fechas: 'Fechas', fin: 'Finalizados', conta: 'Contabilidad', gastos: 'Gastos', equipo: 'Equipo', pend: 'Por subir', mas: 'Más', posteos: 'Posteos', buscar: 'Buscar', calsus: 'Calendario', avisos: 'Avisos', liq: 'Liquidación', conv: 'Convocatorias', pagos: 'Pago a todos', panel: 'Panel' };
 
 /* ---------- Avisos de error junto al campo ---------- */
 function marcarFalta(sels, msg) {
@@ -32,7 +32,7 @@ function panelCobro(x) {
   const c = cobroVista(x);
   return '<div class="panel"><label id="lc' + esc(x.id) + '">Cobro</label><div class="seg" role="radiogroup" aria-labelledby="lc' + esc(x.id) + '">' + COBROS.map(v => '<button role="radio" aria-checked="' + (S.finV === v) + '" data-c="finV" data-x="' + v + '" class="' + (S.finV === v ? 'on' : '') + '">' + v + '</button>').join('') + '</div>' +
     (S.finV !== 'Sin cobrar' || c.notas ? '<label for="finNota">' + (S.finV === 'Parcial' ? 'Qué se pagó y qué falta' : 'Notas') + '</label><textarea id="finNota" placeholder="Ej.: cobramos la seña de $ 500.000; falta el saldo, lo paga el lunes por transferencia">' + esc(c.notas) + '</textarea>' : '') +
-    ((x.conta || x.url) ? '<div class="links"><a href="' + esc(x.conta || x.url) + '" target="_blank" rel="noopener">Liquidación</a>' + (x.pago ? '<span class="chip">Pago a todos: ' + esc(x.pago) + '</span>' : '') + '</div>' : '') +
+    ((x.conta || x.url) ? '<div class="links"><a href="' + esc(x.conta || x.url) + '" target="_blank" rel="noopener">Liquidación</a>' + botonPT(x.id, 'Pago a todos' + (x.pago ? ': ' + x.pago : '')) + '</div>' : '<div class="links">' + botonPT(x.id) + '</div>') +
     (puedeLiqId(x.id) ? '<div class="links">' + botonLiq(x.id) + '</div>' : '') +
     '<div class="accesos"><button data-c="cerrarFin">Cancelar</button><button class="pri" data-c="guardarFin" data-x="' + esc(x.id) + '">Guardar</button></div></div>';
 }
@@ -108,7 +108,7 @@ function vistaConta() {
       '<div class="montos"><b>' + plata(tano ? x.corta : x.tuyo) + '</b><span>de ' + plata(x.total) + '</span></div></div>' +
       (cobroVista(y).notas && !abierto ? '<div class="t2 nota-c">' + esc(cobroVista(y).notas) + '</div>' : '') +
       '<div class="faltan">' + '<button class="chip ' + (x.paso ? NIVEL_COBRO[x.cobro] : x.cobro === 'Sin cobrar' ? '' : NIVEL_COBRO[x.cobro]) + '" data-c="abrirFin" data-x="' + esc(x.id) + '" aria-expanded="' + abierto + '">' + (x.paso ? '' : 'Antes del show (seña): ') + esc(x.cobro) + ' · cambiar</button>' + botonLiq(x.id, true) +
-      (x.pago ? '<span class="chip">Pago a todos: ' + esc(x.pago) + '</span>' : '') + (x.url ? '<a class="chip" href="' + esc(x.url) + '" target="_blank" rel="noopener">Liquidación</a>' : '') + '</div>' +
+      botonPT(x.id, 'Pago a todos' + (x.pago ? ': ' + x.pago : '')) + (x.url ? '<a class="chip" href="' + esc(x.url) + '" target="_blank" rel="noopener">Liquidación</a>' : '') + '</div>' +
       (abierto ? panelCobro(Object.assign({}, y, { url: x.url, pago: x.pago })) : '') + '</div>'; }).join('') : '<div class="vacio">No hay liquidaciones de ' + esc(S.anio) + '.</div>');
   return h + '<div class="t2" style="margin:14px 4px">Resumen de liquidaciones · actualizado ' + esc(S.conta.ts || '') + '. Se arma solo todos los días a las 7.</div>' +
     (tano ? '<div class="accesos"><button data-c="contaAct"' + (S.contaCargando ? ' disabled' : '') + '>' + (S.contaCargando ? 'Actualizando…' : 'Actualizar ahora') + '</button>' + (S.conta.url ? '<a href="' + esc(S.conta.url) + '" target="_blank" rel="noopener">Abrir en Sheets</a>' : '') + '</div>' : '');
