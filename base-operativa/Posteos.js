@@ -9,20 +9,24 @@
 const POST = {
   hoja: 'Posteos',
   carpeta: 'Posteos (app)',
-  enc: ['ID', 'Fecha', 'Hora', 'Cuenta', 'Formato', 'Copy', 'Colaboradores', 'Responsable', 'Estado', 'Show', 'Imágenes', 'Material', 'Link publicado', 'Notas', 'Cargado por', 'Creado', 'Última modificación', 'Rev', 'Miniatura'],
+  enc: ['ID', 'Fecha', 'Hora', 'Cuenta', 'Formato', 'Copy', 'Colaboradores', 'Responsable', 'Estado', 'Show', 'Imágenes', 'Material', 'Link publicado', 'Notas', 'Cargado por', 'Creado', 'Última modificación', 'Rev', 'Miniatura', 'Anuncio'], // Anuncio (Sí): al publicarlo se marca Anunciado en el show (va al final: columnas nuevas siempre al final)
   formatos: ['Post', 'Carrusel', 'Reel', 'Historia'],
   estados: ['Programado', 'Publicado', 'Cancelado'],
-  editables: ['Fecha', 'Hora', 'Cuenta', 'Formato', 'Copy', 'Colaboradores', 'Responsable', 'Show', 'Material', 'Notas'],
+  editables: ['Fecha', 'Hora', 'Cuenta', 'Formato', 'Copy', 'Colaboradores', 'Responsable', 'Show', 'Material', 'Notas', 'Anuncio'],
   maxImg: 10,
   diasAtras: 7,     // la app baja lo de la última semana y todo lo que viene
   diasMini: 45      // miniaturas: hasta 45 días para adelante
 };
 // campo de la app ↔ columna
-const POST_CAMPO = { fecha: 'Fecha', hora: 'Hora', cuenta: 'Cuenta', formato: 'Formato', copy: 'Copy', colab: 'Colaboradores', resp: 'Responsable', show: 'Show', material: 'Material', notas: 'Notas' };
+const POST_CAMPO = { fecha: 'Fecha', hora: 'Hora', cuenta: 'Cuenta', formato: 'Formato', copy: 'Copy', colab: 'Colaboradores', resp: 'Responsable', show: 'Show', material: 'Material', notas: 'Notas', anuncio: 'Anuncio' };
 
 function hojaPosteos_(ss) {
   let h = ss.getSheetByName(POST.hoja);
-  if (h) return h;
+  if (h) { // pestaña vieja: le faltan las columnas nuevas del final
+    const n = POST.enc.length, ya = h.getRange(1, 1, 1, Math.max(h.getLastColumn(), 1)).getDisplayValues()[0];
+    if (ya.length < n || !String(ya[n - 1] || '').trim()) { if (h.getMaxColumns() < n) h.insertColumnsAfter(h.getMaxColumns(), n - h.getMaxColumns()); h.getRange(1, n).setValue(POST.enc[n - 1]).setFontWeight('bold').setBackground('#111111').setFontColor('#ffffff'); }
+    return h;
+  }
   h = ss.insertSheet(POST.hoja);
   const n = POST.enc.length, c = nm => POST.enc.indexOf(nm) + 1;
   h.getRange(1, 1, 1, n).setValues([POST.enc]).setFontWeight('bold').setBackground('#111111').setFontColor('#ffffff');
@@ -52,7 +56,7 @@ function leerPosteos_(ss) {
       fila: k + 2, id: id, fecha: f instanceof Date ? Utilities.formatDate(f, APP.tz, 'yyyy-MM-dd') : '', hora: g('Hora'), cuenta: g('Cuenta'), formato: g('Formato'),
       copy: String(v[enc.indexOf('Copy')] || ''), colab: g('Colaboradores'), resp: g('Responsable'), estado: g('Estado') || 'Programado', show: g('Show'),
       imgs: g('Imágenes').split(/\s*\n\s*/).filter(Boolean), material: g('Material'), link: g('Link publicado'), notas: String(v[enc.indexOf('Notas')] || ''),
-      quien: g('Cargado por'), rev: Number(g('Rev')) || 0, mini: g('Miniatura')
+      quien: g('Cargado por'), rev: Number(g('Rev')) || 0, mini: g('Miniatura'), anuncio: g('Anuncio') === 'Sí'
     });
   });
   return out;
@@ -77,6 +81,7 @@ const puedeEditarPost_ = (yo, p) => yo.esTano || [p.quien, p.resp].some(n => n &
 function valorPost_(campo, v) {
   if (campo === 'fecha') return fechaAlta_(v);
   if (campo === 'hora') { const m = /^(\d{1,2}):(\d{2})/.exec(String(v || '')); return m ? String(+m[1]).padStart(2, '0') + ':' + m[2] : ''; }
+  if (campo === 'anuncio') return v === true || v === 'true' || v === 'Sí' ? 'Sí' : '';
   if (campo === 'copy' || campo === 'notas') return textoCelda_(String(v || '').slice(0, 5000));
   return textoCelda_(txtAlta_(v, 300));
 }

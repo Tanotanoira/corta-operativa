@@ -181,8 +181,12 @@ if (tiene('opPosteo_')) intento('posteos', () => {
   ok(e.estado === 'error', 'Beto no puede borrar un posteo de Ana');
   const pub = r0(B.sync(B.links.beto, { tipo: 'posteo', accion: 'estado', post: r.id, v: 'Publicado', link: 'https://instagram.com/p/x' }));
   ok(pub.estado === 'ok' && B.tabla('Posteos').find(x => x.ID === r.id).Estado === 'Publicado', 'cualquiera lo marca publicado');
+  const an = r0(B.sync(B.links.ana, { tipo: 'posteo', accion: 'crear', cid: 'nP2', datos: { fecha: '2027-01-06', cuenta: 'Banda Inventada', show: 'S02', anuncio: true } }));
+  ok(an.estado === 'ok' && B.tabla('Posteos').find(x => x.ID === an.id).Anuncio === 'Sí', 'posteo marcado como anuncio (columna Anuncio)');
+  ok(r0(B.sync(B.links.ana, { tipo: 'posteo', accion: 'editar', post: an.id, base: 1, cambios: { anuncio: false } })).estado === 'ok' && B.tabla('Posteos').find(x => x.ID === an.id).Anuncio === '', 'se puede destildar');
   const d = B.api(B.links.beto, { op: 'datos' });
   ok(d.datos.posteos.some(x => x.id === r.id) && d.datos.equipo.length >= 2, 'baja a la app con la lista del equipo');
+  ok(d.datos.posteos.find(x => x.id === an.id).anuncio === false && d.datos.posteos.find(x => x.id === r.id).anuncio === false, 'el campo anuncio baja a la app');
   B.ctx.recordatoriosPosteos_(B.ss, { 'ana prueba': 'ana.prueba@example.com' });
   ok(true, 'el mail diario de posteos corre (mails simulados: ' + B.g.registro.mails.length + ')');
 });

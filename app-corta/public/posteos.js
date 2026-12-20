@@ -114,7 +114,7 @@ function detallePost() {
   else h += '<div class="banner">Sin imagen cargada.' + (ed ? ' <button class="btn s" data-po="editar">Cargar</button>' : '') + '</div>';
   h += '<h2 class="sec">Copy</h2><div class="card"><div class="copy">' + (esc(p.copy) || '<span class="t2">Sin copy</span>') + '</div>' +
     (p.copy ? '<div class="t2" style="margin-top:8px">' + p.copy.length + ' / ' + MAX_COPY + ' caracteres</div><button class="btn ancho" data-po="copiar" style="margin-top:10px">Copiar copy</button>' : '') + '</div>';
-  h += '<div class="card">' + kv('Colaboradores', p.colab) + kv('Responsable', p.resp || 'Sin asignar') + kv('Show', f ? f.artista + ' · ' + (f.venue || 'a confirmar') + ' · ' + fechaCorta(f) : p.show) + kv('Cargó', p.quien) + kv('Notas', p.notas) + '</div>';
+  h += '<div class="card">' + kv('Colaboradores', p.colab) + kv('Responsable', p.resp || 'Sin asignar') + kv('Show', f ? f.artista + ' · ' + (f.venue || 'a confirmar') + ' · ' + fechaCorta(f) + (p.anuncio ? ' · es el anuncio' : '') : p.show) + kv('Cargó', p.quien) + kv('Notas', p.notas) + '</div>';
   if (p.colab) h += '<button class="btn ancho" data-po="copiarColab">Copiar colaboradores</button>';
   h += '<div class="links">' + (p.material ? '<a href="' + esc(p.material) + '" target="_blank" rel="noopener">Material</a>' : '') + (p.link ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener">Ver publicado</a>' : '') + (f ? '<button class="btn" data-show="' + esc(f.id) + '">Ir al show</button>' : '') + '</div>';
   h += '<div class="guardar">' + (p.estado === 'Programado' ? '<button class="btn p" data-po="publicado">Marcar publicado</button>' : '<button class="btn" data-po="reprogramar">Volver a programado</button>') + (ed ? '<button class="btn" data-po="editar">Editar</button>' : '') + '</div>';
@@ -124,8 +124,8 @@ function detallePost() {
 
 /* ---------- Formulario ---------- */
 function abrirFormPost(p) {
-  const d = p ? { fecha: p.fecha, hora: p.hora, cuenta: p.cuenta, formato: p.formato, copy: p.copy, colab: p.colab, resp: p.resp, show: p.show, material: p.material, notas: p.notas }
-    : { fecha: S.pDia || hoyISO(), hora: '', cuenta: '', formato: 'Post', copy: '', colab: '', resp: S.datos.yo.nombre, show: '', material: '', notas: '' };
+  const d = p ? { fecha: p.fecha, hora: p.hora, cuenta: p.cuenta, formato: p.formato, copy: p.copy, colab: p.colab, resp: p.resp, show: p.show, material: p.material, notas: p.notas, anuncio: !!p.anuncio }
+    : { fecha: S.pDia || hoyISO(), hora: '', cuenta: '', formato: 'Post', copy: '', colab: '', resp: S.datos.yo.nombre, show: '', material: '', notas: '', anuncio: false };
   S.ped = { id: p ? p.id : '', base: p ? p.rev : null, orig: Object.assign({}, d), v: d, nuevas: [], quitar: [], imgs: p ? p.imgs.slice() : [], rev: 1 };
   const b = !p && borradorLeer('borradorPost');
   if (b && Object.keys(b).some(k => k !== 'fecha' && k !== 'formato' && k !== 'resp' && String(b[k] || '').trim())) {
@@ -137,6 +137,7 @@ function abrirFormPost(p) {
 function leerFormPost() {
   const v = S.ped.v, q = id => $('#' + id);
   [['fecha', 'pF'], ['hora', 'pH'], ['cuenta', 'pC'], ['formato', 'pFo'], ['copy', 'pCo'], ['colab', 'pCl'], ['resp', 'pR'], ['show', 'pS'], ['material', 'pM'], ['notas', 'pN']].forEach(x => { if (q(x[1])) v[x[0]] = q(x[1]).value; });
+  if (q('pAn')) v.anuncio = !!v.show && q('pAn').checked;
 }
 function formPost() {
   const e = S.ped, v = e.v, cuentas = [...new Set(['Corta Producciones'].concat(S.datos.fechas.map(f => f.artista), posteosVista().map(p => p.cuenta)).filter(Boolean))];
@@ -151,7 +152,8 @@ function formPost() {
     '<div><label for="pR">Responsable</label><select id="pR">' + op('', 'Sin asignar', !v.resp) + eq.map(n => op(n, n, n === v.resp)).join('') + '</select></div></div>' +
     '<label for="pCo">Copy <span class="opc" id="pCuenta">' + (v.copy || '').length + ' / ' + MAX_COPY + '</span></label><textarea id="pCo" rows="7" maxlength="' + MAX_COPY + '" placeholder="Texto del posteo, con hashtags y menciones">' + esc(v.copy) + '</textarea>' +
     '<label for="pCl">Colaboradores</label><input id="pCl" value="' + esc(v.colab) + '" placeholder="@cuenta1, @cuenta2" autocomplete="off" autocapitalize="off">' +
-    '<label for="pS">Show relacionado <span class="opc">(opcional)</span></label><select id="pS">' + op('', 'Ninguno', !v.show) + fs.map(f => op(f.id, f.artista + ' · ' + (f.venue || 'a confirmar') + ' · ' + fechaCorta(f), v.show === f.id)).join('') + '</select></div>';
+    '<label for="pS">Show relacionado <span class="opc">(opcional)</span></label><select id="pS">' + op('', 'Ninguno', !v.show) + fs.map(f => op(f.id, f.artista + ' · ' + (f.venue || 'a confirmar') + ' · ' + fechaCorta(f), v.show === f.id)).join('') + '</select>' +
+    '<label class="tilde"><input type="checkbox" id="pAn"' + (v.anuncio ? ' checked' : '') + '> Es el anuncio de este show <span class="opc">(al publicarlo se marca Anunciado)</span></label></div>';
   h += '<h2 class="sec">Imágenes</h2><div class="card"><div class="tiras">' +
     imgs.map(u => '<span class="tim">' + (/^local:/.test(u) ? '<span class="mini vacia">⏳</span>' : '<a class="mini vacia" href="' + esc(urlImg(u)) + '" target="_blank" rel="noopener">Ver</a>') + '<button class="btn s peligro" data-po="sacarImg" data-u="' + esc(u) + '" aria-label="Sacar imagen">✕</button></span>').join('') +
     e.nuevas.map((x, k) => '<span class="tim"><img class="mini" alt="" src="data:image/jpeg;base64,' + x.mini + '"><button class="btn s peligro" data-po="sacarNueva" data-k="' + k + '" aria-label="Sacar imagen">✕</button></span>').join('') +
@@ -178,6 +180,8 @@ async function guardarPost(btn) {
   const e = S.ped, v = Object.assign({}, e.v);
   ['cuenta', 'colab', 'material', 'notas', 'hora'].forEach(k => { v[k] = String(v[k] || '').trim(); });
   if (!v.cuenta) { marcarFalta(['#pC'], 'Poné en qué cuenta se publica.'); return; }
+  const fA = v.anuncio && S.datos.fechas.find(f => f.id === v.show);
+  if (fA && fA.estado !== 'Confirmado') toast('Ojo: ' + (fA.venue || fA.id) + ' todavía está ' + (fA.estado || 'a confirmar').toLowerCase() + '. No anuncies antes de que se confirme.');
   if (btn) btn.disabled = true;
   let ref = e.id;
   const titulo = (v.cuenta || '') + ' · ' + (v.fecha ? diaLargo(v.fecha) : 'sin fecha') + (v.hora ? ' ' + v.hora : '');
@@ -229,6 +233,11 @@ document.addEventListener('click', async ev => {
   }
   else if (a === 'cerrar') history.back();
   else if (a === 'nuevo') { history.pushState({ post: 1 }, ''); abrirFormPost(null); }
+  else if (a === 'anuncio') { // desde el pendiente Anunciado de un show
+    const f = S.datos.fechas.find(x => x.id === t.dataset.x); if (!f) return;
+    S.vista = 'posteos'; S.post = null; history.pushState({ post: 1 }, ''); abrirFormPost(null);
+    Object.assign(S.ped.v, { show: f.id, anuncio: true, cuenta: S.ped.v.cuenta || f.artista }); S.ped.rev++; render();
+  }
   else if (a === 'editar' && p) abrirFormPost(p);
   else if (a === 'cancelar') { if (!S.post) { borradorGuardar('borradorPost', null); history.back(); } else { S.ped = null; render(); } } // nuevo: Atrás lo cierra
   else if (a === 'guardar') await guardarPost(t);
@@ -238,7 +247,14 @@ document.addEventListener('click', async ev => {
     const link = prompt('Link del posteo publicado (opcional):', '');
     if (link === null) return;
     await encolar({ uid: uid(), tipo: 'posteo', accion: 'estado', post: p.id, v: 'Publicado', link: link.trim() }, p.id.replace(/^n.*/, 'Posteo') + ' publicado · ' + (p.cuenta || ''));
-    toast('Marcado como publicado.');
+    const fA = p.anuncio && p.show && S.datos.fechas.find(f => f.id === p.show), xA = fA && pendientes(fA).find(x => x.r === 'Anunciado');
+    if (xA && !xA.ok) {
+      await cambiarPend(fA, xA, { v: 'Resuelto', d: xA.d || 'Posteo ' + (p.cuenta || '') + (link.trim() ? ': ' + link.trim() : ''), resp: xA.resp, vence: xA.vence });
+      toast('Publicado. ' + (fA.venue || fA.id) + ' quedó como Anunciado.', async () => {
+        const y = pendientes(fA).find(x => x.r === 'Anunciado'); if (y && y.ok) await cambiarPend(fA, y, { v: 'No', d: xA.d, resp: y.resp, vence: y.vence });
+        await encolar({ uid: uid(), tipo: 'posteo', accion: 'estado', post: p.id, v: 'Programado' }, (p.nuevo ? 'Posteo' : p.id) + ' vuelve a programado');
+      });
+    } else toast('Marcado como publicado.');
   }
   else if (a === 'reprogramar' && p) await encolar({ uid: uid(), tipo: 'posteo', accion: 'estado', post: p.id, v: 'Programado' }, (p.nuevo ? 'Posteo' : p.id) + ' vuelve a programado');
   else if (a === 'borrar' && p) {

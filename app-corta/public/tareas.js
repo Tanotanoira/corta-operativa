@@ -158,6 +158,8 @@ function notaPen(x) {
 }
 function extrasPen(f, x) {
   if (x.r === 'Comidas') return cardHosp(f, true) + alimHtml(f);
+  if (x.r === 'Anunciado' && !x.ok) { const ya = posteosVista().find(p => p.show === f.id && p.anuncio && p.estado === 'Programado');
+    return '<div class="adj">' + (ya ? '<div class="t2">Anuncio programado: ' + esc(ya.cuenta + ' · ' + diaLargo(ya.fecha)) + '. Al marcarlo publicado se tilda solo.</div><button class="btn s" data-po="ver" data-id="' + esc(ya.id) + '">Ver posteo</button>' : '<button class="btn s" data-po="anuncio" data-x="' + esc(f.id) + '">Programar anuncio</button>') + '</div>'; }
   if (!ADJ_ITEMS[x.r] || !S.datos.adj) return '';
   const xs = adjVista(f, x.r), r = esc(x.r);
   return (x.r === 'Seguros' ? segHtml(f) : '') + '<div class="adj"><label>' + ADJ_ITEMS[x.r] + ' · archivos y links</label>' + (xs.length ? xs.map(a =>
