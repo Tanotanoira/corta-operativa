@@ -6,7 +6,11 @@ const { armar } = require('./base-prueba');
 const B = armar();
 const res = [];
 const ok = (c, m) => { res.push((c ? 'OK    ' : 'FALLA ') + m); };
-const intento = (m, fn) => { try { fn(); } catch (e) { res.push('FALLA ' + m + ' → ' + (e.stack || e).toString().split('\n').slice(0, 3).join(' | ')); } };
+// Fase 1: Shows/Giras/Contactos viven 10 min en la caché y se renuevan con los cambios de la app y las ediciones a mano.
+// Varias pruebas escriben la Base directo (como un menú o un script), que en la real aparece en la app a más tardar en 10 min:
+// cada grupo de pruebas arranca con la caché de lo crudo limpia. La Fase 1 tiene su propio grupo que prueba la caché.
+const cacheLimpia = () => { try { require('vm').runInContext("typeof subirVer_ === 'function' && subirVer_('base')", B.ctx); } catch (e) {} };
+const intento = (m, fn) => { cacheLimpia(); try { fn(); } catch (e) { res.push('FALLA ' + m + ' → ' + (e.stack || e).toString().split('\n').slice(0, 3).join(' | ')); } };
 const tiene = nombre => typeof B.ctx[nombre] === 'function' || (() => { try { return typeof require('vm').runInContext('typeof ' + nombre, B.ctx) === 'string' && require('vm').runInContext('typeof ' + nombre, B.ctx) === 'function'; } catch (e) { return false; } })();
 const r0 = x => (x.res || [])[0] || x;
 const ids = nombre => B.tabla(nombre).map(f => f['ID']).filter(Boolean);
@@ -110,11 +114,11 @@ if (tiene('registrarTiempos_')) intento('Fase 0: medir tiempos', () => {
   ok(t.ok && t.tiempos.pedidos.datos && t.tiempos.pedidos.datos.n >= 3 && t.tiempos.pedidos.datos.partes['shows y giras'].mediana >= 0, 'resumen con mediana y p90 por parte');
   ok(B.api(B.links.tano, { op: 'tiempos' }).ok === true && B.api(B.links.ana, { op: 'tiempos' }).ok === false, 'Tano lo ve desde su link; el resto no');
   const m = B.api('', { op: 'medir', token: 'claveDePrueba123' });
-  ok(m.ok && m.tiempos.fechas > 0 && m.tiempos.kb > 0 && 'shows y giras' in m.tiempos.partes, 'medir: lectura completa como Tano (' + m.tiempos.fechas + ' fechas, ' + m.tiempos.kb + ' KB)');
+  ok(m.ok && m.tiempos.fechas > 0 && m.tiempos.kb > 0 && Object.keys(m.tiempos.partes).some(k => /^shows y giras/.test(k)), 'medir: lectura completa como Tano (' + m.tiempos.fechas + ' fechas, ' + m.tiempos.kb + ' KB)');
   const filas = B.tabla('Shows').length; B.api('', { op: 'medir', token: 'claveDePrueba123' });
   ok(B.tabla('Shows').length === filas && !B.g.registro.mails.some(x => /medir/i.test(JSON.stringify(x))), 'medir no escribe en la Base ni manda mails');
   const dd = B.api(B.links.ana, { op: 'datos' });
-  ok(dd.tiempos && dd.tiempos.total >= 0 && 'shows y giras' in dd.tiempos.partes, 'la respuesta de datos trae los tiempos (para el Panel)');
+  ok(dd.tiempos && dd.tiempos.total >= 0 && Object.keys(dd.tiempos.partes).some(k => /^shows y giras/.test(k)), 'la respuesta de datos trae los tiempos (para el Panel)');
   require('vm').runInContext('TIEMPOS.lento = -1', B.ctx);
   B.api(B.links.ana, { op: 'datos' }); B.api('', { op: 'medir', token: 'claveDePrueba123' });
   require('vm').runInContext('TIEMPOS.lento = 5000', B.ctx);
@@ -131,6 +135,30 @@ if (tiene('registrarTiempos_')) intento('Fase 0: medir tiempos', () => {
   });
   for (let i = 0; i < 160; i++) B.api('x'.repeat(24), { op: 'datos' });
   ok(JSON.parse(B.g.registro.cache.get('tiempos_log')).length === 150, 'el registro guarda los últimos 150');
+});
+
+if (tiene('crudoApp_')) intento('Fase 1: caché', () => {
+  const vm = require('vm'), sinTs = x => { const d = JSON.parse(JSON.stringify(x.datos)); delete d.ts; return JSON.stringify(d); };
+  vm.runInContext("subirVer_('base')", B.ctx);
+  const a = B.api(B.links.ana, { op: 'datos' }), b = B.api(B.links.ana, { op: 'datos' });
+  ok('shows y giras' in a.tiempos.partes && 'shows y giras (caché)' in b.tiempos.partes, 'la segunda lectura sale de la caché');
+  ok(sinTs(a) === sinTs(b), 'con caché la respuesta es idéntica a leer la Base (fechas incluidas)');
+  const t1 = B.api(B.links.tano, { op: 'datos' }), t2 = B.api(B.links.tano, { op: 'datos' }), e1 = B.api(B.links.beto, { op: 'datos' });
+  ok(sinTs(t1) === sinTs(t2) && sinTs(e1) !== sinTs(t1) && !e1.datos.fechas.some(f => f.arreglo !== undefined), 'lo crudo se comparte, pero cada uno sigue viendo solo lo suyo (Beto sin arreglo ni pago)');
+  const r = B.sync(B.links.tano, { tipo: 'invitado', accion: 'crear', id: 'I-fase1cache0', show: 'S01', datos: { lista: 'Invitados', nombre: 'Prueba Caché' } });
+  const c = B.api(B.links.ana, { op: 'datos' });
+  ok('shows y giras' in c.tiempos.partes, 'un cambio desde la app renueva la caché');
+  B.api(B.links.ana, { op: 'datos' });
+  const sh = B.ss.getSheetByName('Shows');
+  vm.runInContext('alEditarShows', B.ctx)({ range: sh.getRange(5, 2), source: B.ss, value: 'x', oldValue: 'x' });
+  ok('shows y giras' in B.api(B.links.ana, { op: 'datos' }).tiempos.partes, 'editar la Base a mano renueva la caché');
+  const big = 'ñ'.repeat(130000), cache = B.ctx.CacheService.getScriptCache();
+  vm.runInContext('guardarTrozos_', B.ctx)(cache, 'prueba_trozos', big, 600);
+  ok(vm.runInContext('leerTrozos_', B.ctx)(cache, 'prueba_trozos') === big && cache.get('prueba_trozos_n') === '4', 'lo grande se guarda en trozos y vuelve entero');
+  cache.remove('prueba_trozos_2');
+  ok(vm.runInContext('leerTrozos_', B.ctx)(cache, 'prueba_trozos') === '', 'si falta un trozo, se vuelve a leer la Base');
+  cache.remove('v_xyz'); const v = vm.runInContext("verCache_('xyz')", B.ctx);
+  ok(v !== '0' && vm.runInContext("verCache_('xyz')", B.ctx) === v, 'la versión de la caché nunca vuelve a "0"');
 });
 
 intento('datos', () => {

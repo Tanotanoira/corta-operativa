@@ -162,7 +162,11 @@ let PERF_ = null;
 const marca_ = n => { if (!PERF_) return; const t = Date.now(); PERF_.p.push([n, t - PERF_.ult]); PERF_.ult = t; };
 
 /** Versión de una familia de cachés: cambiarla invalida todas sus claves de una vez (cobros, gastos). */
-const verCache_ = n => CacheService.getScriptCache().get('v_' + n) || '0';
+const verCache_ = n => { // si la versión se perdió (vence a las 6 h), arranca una nueva: nunca vuelve a "0" y a datos viejos
+  const c = CacheService.getScriptCache(); let v = c.get('v_' + n);
+  if (!v) { v = String(Date.now()); c.put('v_' + n, v, 21600); }
+  return v;
+};
 const subirVer_ = n => CacheService.getScriptCache().put('v_' + n, String(Date.now()), 21600);
 
 function cacheJson_(clave, fn, seg) {
@@ -204,7 +208,7 @@ function staffApp_(fid) {
 function hojaRutaApp_(docId) {
   return cacheJson_('hdr_' + docId, () => {
     try { return sinCopiaHdr_(DocumentApp.openById(docId).getBody().getText()).slice(0, 30000); } catch (e) { return ''; }
-  }, 3600);
+  }, 21600); // Fase 1: 6 h (antes 1 h). Si alguien edita el doc a mano, limpiarEditados_ la borra; si se edita desde la app, también
 }
 
 function datosApp_(yo) {
@@ -213,8 +217,8 @@ function datosApp_(yo) {
   const hoy = soloDia_(new Date()), desde = new Date(hoy.getTime() - APP.diasAtras * 86400000);
   marca_('antes de leer (link, respaldo)');
   try { limpiarEditados_(); } catch (e) { console.error('editados: ' + e); } marca_('editados');
-  const dS = datosBase_(), dG = datosHoja_(ss, GIRA.hoja); marca_('shows y giras');
-  const dc = datosContactos_(ss), cont = porId_(dc); marca_('contactos');
+  const cr = crudoApp_(ss), dS = cr.dS, dG = cr.dG; marca_(cr.cache ? 'shows y giras (caché)' : 'shows y giras');
+  const dc = cr.dc, cont = porId_(dc); marca_('contactos');
   const fechas = [], giras = {}, hojas = {}, tano = yo.esTano ? yo.nombre : tanoP_(ss).nombre;
   const tomar = (d, i, esGira) => {
     const g = nm => { const c = d.enc.indexOf(nm); return c < 0 ? '' : String(d.disp[i][c] || '').trim(); };
@@ -266,11 +270,11 @@ function datosApp_(yo) {
   Object.keys(rms).forEach(k => {
     const x = rms[k]; if (!yo.esTano && x.rm.toLowerCase() !== nom) return;
     // 30 min en caché; cada gasto cargado desde la app la renueva
-    gastos.push(cacheJson_('gst_' + verCache_('gst') + '_' + x.rm + '_' + x.art, () => ({ art: x.art, rm: x.rm, opciones: opcionesGastos_(ss, x.art), lista: listaGastosApp_(ss, x) }), 1800));
+    gastos.push(cacheJson_('gst_' + verCache_('gst') + '_' + x.rm + '_' + x.art, () => ({ art: x.art, rm: x.rm, opciones: opcionesGastos_(ss, x.art), lista: listaGastosApp_(ss, x) }), 21600)); // Fase 1: 6 h; se renueva al cargar un gasto (app o planilla)
   });
   marca_('gastos (planillas de los road managers)');
   // finalizados: 30 min en caché por persona; un cobro marcado desde la app la renueva
-  const fin = cacheJson_('fin_' + verCache_('fin') + '_' + nom, () => finalizadosApp_(ss, yo, { dS: dS, dG: dG }), 1800); marca_('finalizados');
+  const fin = cacheJson_('fin_' + verCache_('fin') + '_' + nom, () => finalizadosApp_(ss, yo, { dS: dS, dG: dG }), 21600); // Fase 1: 6 h; se renueva con cada cambio de la app y cada edición a mano de la Base marca_('finalizados');
   let posteos = []; try { posteos = posteosApp_(ss); } catch (e) { console.error('posteos: ' + e); } marca_('posteos');
   try { plataApp_(ss, yo, fechas); } catch (e) { console.error('plata: ' + e); } marca_('plata'); // Plata.js: seña y saldo (Tano y producciones propias)
   let invitados = {}; try { invitados = invitadosApp_(ss, fechas); } catch (e) { console.error('invitados: ' + e); } marca_('invitados');
@@ -350,6 +354,7 @@ function syncApp_(yo, ops) {
       if (r.tocado) tocados.push(r.tocado);
       if (r.contacto) contactos.push(r.contacto);
       delete r.tocado; delete r.contacto;
+      if (r.estado === 'ok') { subirVer_('base'); subirVer_('fin'); } // Fase 1: lo crudo y los finalizados se vuelven a leer después de cualquier cambio
       if (r.estado === 'ok' && op.tipo === 'gasto') subirVer_('gst');
       if (r.estado === 'ok' && op.tipo === 'cobro') subirVer_('fin');
       if (r.estado === 'ok' && (op.tipo === 'fecha' || op.tipo === 'gira')) { subirVer_('fin'); subirVer_('gst'); } // cambian las opciones de gastos y los finalizados
@@ -486,4 +491,45 @@ function opPersona_(yo, op) {
   bs.getRange(destino, 2).setNumberFormat('@');
   bs.getRange(destino, 1, 1, 9).setValues([[nombre, dni, nac, op.rol || '', op.tel || '', op.mail || '', 'Freelance', 'Cargado desde la app por ' + yo.nombre, new Date()]]);
   return { estado: 'ok', resumen: 'Base de staff: ' + nombre + (op.rol ? ' (' + op.rol + ')' : '') };
+}
+
+/* ---------- Fase 1 del plan de velocidad: caché de lo crudo ---------- */
+/** Shows, Giras y Contactos tal cual están en la Base (sin filtrar por persona: el filtro se hace en cada pedido),
+ *  10 minutos en la caché del script. Se renueva sola con cualquier cambio desde la app (syncApp_) y con cada
+ *  edición a mano de la Base (alEditarShows). Lo que escriban otros scripts aparece a más tardar en 10 min.
+ *  Solo para leer: las funciones que escriben siguen usando datosBase_ / datosHoja_ directo. */
+const CRUDO = { seg: 600, trozo: 40000 };
+
+function crudoApp_(ss) {
+  const c = CacheService.getScriptCache(), clave = 'crudo_' + verCache_('base');
+  const txt = leerTrozos_(c, clave);
+  if (txt) { try { return Object.assign(revivirCrudo_(JSON.parse(txt), ss), { cache: true }); } catch (e) { console.error('crudo: ' + e); } }
+  const x = { dS: datosBase_(), dG: datosHoja_(ss, GIRA.hoja), dc: datosContactos_(ss) };
+  try { guardarTrozos_(c, clave, JSON.stringify(serCrudo_(x)), CRUDO.seg); } catch (e) { console.error('crudo guardar: ' + e); }
+  return x;
+}
+
+function serCrudo_(x) {
+  const d = o => o && { enc: o.enc, disp: o.disp, urls: o.urls, vals: o.vals.map(r => r.map(v => v instanceof Date ? { $d: v.getTime() } : v)) };
+  return { dS: d(x.dS), dG: d(x.dG), dc: x.dc && { enc: x.dc.enc, filas: x.dc.filas } };
+}
+
+function revivirCrudo_(o, ss) {
+  const hoja = (d, nombre) => { if (!d) return null; let sh = null; Object.defineProperty(d, 'sh', { get: () => sh || (sh = ss.getSheetByName(nombre)), enumerable: false }); return d; };
+  const d = (x, nombre) => { if (!x) return null; x.ss = ss; x.vals = x.vals.map(r => r.map(v => v && typeof v === 'object' && '$d' in v ? new Date(v.$d) : v)); return hoja(x, nombre); };
+  return { dS: d(o.dS, 'Shows'), dG: d(o.dG, GIRA.hoja), dc: o.dc ? hoja(o.dc, CONT.hoja) : null };
+}
+
+/** La caché guarda hasta 100 KB por clave: lo grande va en trozos. */
+function guardarTrozos_(c, clave, s, seg) {
+  const n = Math.ceil(s.length / CRUDO.trozo), o = { [clave + '_n']: String(n) };
+  if (n > 20) return; // más de ~800 KB: no vale la pena
+  for (let i = 0; i < n; i++) o[clave + '_' + i] = s.slice(i * CRUDO.trozo, (i + 1) * CRUDO.trozo);
+  c.putAll(o, seg);
+}
+function leerTrozos_(c, clave) {
+  const n = +(c.get(clave + '_n') || 0); if (!n) return '';
+  const ks = Array.from({ length: n }, (_, i) => clave + '_' + i), o = c.getAll(ks);
+  if (ks.some(k => o[k] == null)) return ''; // falta un trozo: se vuelve a leer
+  return ks.map(k => o[k]).join('');
 }

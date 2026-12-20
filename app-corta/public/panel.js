@@ -71,7 +71,7 @@ function anotarTiempoDatos(ms, srv) {
 function cardVelocidad() {
   let l = []; try { l = JSON.parse(localStorage.getItem('tiemposDatos') || '[]'); } catch (e) {}
   if (!l.length) return '<h2 class="sec">Velocidad</h2><div class="card"><div class="t2">Todavía no hay mediciones en este dispositivo: se anotan cada vez que la app abre o actualiza.</div></div>';
-  const s = ms => (ms / 1000).toFixed(1).replace('.', ',') + ' s', med = xs => { const o = xs.slice().sort((a, b) => a - b); return o[Math.floor(o.length / 2)]; };
+  const s = ms => (ms / 1000).toFixed(1).replace('.', ',') + ' s', med = xs => { const o = xs.slice().sort((a, b) => a - b), m = o.length >> 1; return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2; };
   const u = l[0], partes = Object.entries(u.partes || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
   return '<h2 class="sec">Velocidad</h2><div class="card">' +
     '<div class="kv"><span>Abrir o actualizar (mediana de ' + l.length + ')</span><span class="num">' + s(med(l.map(x => x.ms))) + '</span></div>' +

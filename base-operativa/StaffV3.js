@@ -424,6 +424,7 @@ function recalcularGastos_(pss, sh, art, rm) {
 
 /** onEdit de la pestaña "Gastos <Artista>" en la planilla del road manager. */
 function alEditarGastos_(e) {
+  try { subirVer_('gst'); } catch (err) {} // Fase 1: los gastos viven 6 h en la caché; editar la planilla a mano la renueva
   const sh = e.range.getSheet(), art = sh.getName().slice(RM.prefijo.length), rm = rmDe_(art);
   if (!rm || e.range.getLastRow() < 4) return;
   const lock = lockEspera_(e.source); if (!lock) return;

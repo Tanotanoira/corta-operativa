@@ -56,6 +56,13 @@ Leer antes: `docs/traspaso-agente.md` (reglas de trabajo, commits, pruebas), `CL
 - Borrar esas claves en `syncApp_` cuando una operación toca esa parte, y en `onEdit` si la Base se edita a mano.
 - Nunca guardar en el caché algo ya filtrado para una persona con una clave que otro pueda usar: guardar los datos crudos y filtrar por persona en cada pedido.
 
+### Resultado de la Fase 1 (20/12, agente del otro integrante)
+- **Lo que vence ya no vence a los 10–30 min.** Hojas de ruta (antes 1 h), finalizados y gastos (antes 30 min) pasan a 6 h, el máximo de Google. Planillas de staff ya estaban en 6 h. Siguen renovándose con cada cambio: desde la app (`syncApp_`), a mano en la Base (`alEditarShows`), a mano en un doc o planilla (`limpiarEditados_`, por fecha de modificación en Drive) y en las planillas de gastos (`alEditarGastos_`).
+- **Lo crudo de Shows, Giras y Contactos** queda 10 min en caché (`crudoApp_`, en trozos de 40 KB, con las fechas reconstruidas), sin filtrar por persona. Se renueva con cualquier cambio desde la app y con cualquier edición a mano. **Lo que escriban otros scripts o menús de la planilla aparece en la app a más tardar en 10 min** (lo acepta el plan).
+- `verCache_` ya no vuelve a "0" cuando se pierde la versión (antes podía devolver datos viejos de esa clave).
+- Simulador: la respuesta con caché es **idéntica** a leer la Base; cada uno sigue viendo solo lo suyo.
+- Números: ver abajo (antes / después).
+
 ## Fase 2: lectura directa desde Cloudflare (el cambio grande)
 **Lo hace Tano, guiado; nunca pasa por el chat:**
 1. En Google Cloud: crear un proyecto, activar la API de Google Sheets y crear una cuenta de servicio con su clave JSON.

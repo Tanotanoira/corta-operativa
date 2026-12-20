@@ -59,7 +59,7 @@ function registrarTiempos_() {
   } catch (e) { console.error('tiempos: ' + e); }
 }
 
-const percentil_ = (xs, q) => { if (!xs.length) return 0; const s = xs.slice().sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
+const percentil_ = (xs, q) => { if (!xs.length) return 0; const s = xs.slice().sort((a, b) => a - b); if (q === 0.5 && !(s.length % 2)) return (s[s.length / 2 - 1] + s[s.length / 2]) / 2; return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
 
 /** Resumen de lo medido: {pedidos: {op: {n, mediana, p90, max, partes: {parte: {n, mediana, p90, max}}}}, ultimos: [...]} */
 function resumenTiempos_() {
