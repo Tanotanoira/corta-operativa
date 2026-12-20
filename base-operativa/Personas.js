@@ -70,9 +70,18 @@ function datosBase_() {
   const n = Math.max(0, sh.getLastRow() - CFG.filaEncabezados);
   const r = n ? sh.getRange(CFG.filaEncabezados + 1, 1, n, enc.length) : null;
   const vals = r ? r.getValues() : [], disp = r ? r.getDisplayValues() : [];
-  const rich = r ? r.getRichTextValues() : [], forms = r ? r.getFormulas() : [];
-  const urls = vals.map((_, i) => { const o = {}; PERS.links.concat(['Contabilidad']).forEach(nm => { const c = enc.indexOf(nm); if (c >= 0) o[nm] = urlCelda_(rich[i][c], forms[i][c]); }); return o; });
-  return { ss: ss, sh: sh, enc: enc, vals: vals, disp: disp, urls: urls };
+  return { ss: ss, sh: sh, enc: enc, vals: vals, disp: disp, urls: urlsFilas_(sh, enc, n) };
+}
+
+/** Links de las columnas de links (Hoja de ruta, Staff y seguro, Contabilidad…) de las n filas de datos.
+ *  Lee formato y fórmulas SOLO de esas columnas (desde la primera hasta la última de ellas), no de toda la planilla:
+ *  getRichTextValues de todas las columnas era lo más caro de leer Shows y Giras (Fase 0 del plan de velocidad). */
+function urlsFilas_(sh, enc, n) {
+  const nombres = PERS.links.concat(['Contabilidad']).filter(nm => enc.indexOf(nm) >= 0);
+  if (!n || !nombres.length) return Array.from({ length: n }, () => ({}));
+  const cols = nombres.map(nm => enc.indexOf(nm)), c0 = Math.min.apply(null, cols), c1 = Math.max.apply(null, cols);
+  const r = sh.getRange(CFG.filaEncabezados + 1, c0 + 1, n, c1 - c0 + 1), rich = r.getRichTextValues(), forms = r.getFormulas();
+  return rich.map((_, i) => { const o = {}; nombres.forEach((nm, k) => { const c = cols[k] - c0; o[nm] = urlCelda_(rich[i][c], forms[i][c]); }); return o; });
 }
 
 function idFila_(d, i) { return String(d.disp[i][d.enc.indexOf('ID')] || '').trim(); }

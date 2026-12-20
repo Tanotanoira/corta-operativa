@@ -29,6 +29,20 @@ Leer antes: `docs/traspaso-agente.md` (reglas de trabajo, commits, pruebas), `CL
 3. PR, publicar, y pedirle a Tano que abra la app 3 o 4 veces desde el celu. Anotar en este doc qué bloques pesan más.
 4. Arreglo rápido si aparece algo obvio: leer cada pestaña una sola vez por pedido (pasar `ss` y los valores ya leídos en vez de volver a leer), con `getValues` en bloque, nunca celda por celda.
 
+### Resultado de la Fase 0 (20/12, agente del otro integrante; PR #36 y el de este arreglo)
+- Medición: `Tiempos.js`. Cada pedido queda medido sin nombres; la respuesta de `datos` trae `tiempos`; lo que pasa de 5 s deja una fila en "Historial app" (Tipo "tiempo"); el Panel de Tano tiene la tarjeta "Velocidad" con lo medido en el celu.
+- Medición automática: `corta-respaldos` corre cada 6 h una lectura completa como Tano (solo lectura) y guarda `tiempos/AAAA-MM-DD-HHMM.json`. Para medir en el momento: Actions de corta-respaldos → Respaldo → Run workflow.
+- **Línea de base** (lectura como Tano, 18 fechas, 138 KB): **7,8 s / 8,4 s** (1ª y 2ª lectura seguidas).
+  - Shows y giras: 3,0–3,8 s.
+  - Antes de leer (link, chequeo de respaldo): 0,8–1,0 s.
+  - Hojas de ruta (14 docs): 0,4–0,7 s.
+  - Planillas de staff (17): 0,4–0,5 s.
+  - Contactos: 0,6 s.
+  - Convocatorias: 0,4–0,6 s.
+  - Seña y saldo: 0,4–0,5 s.
+- Pedidos reales: `datos` 18,3 s (solo 2 medidos todavía). `pushCola` (el Worker, cada 5 min) 9,6 s por pedido: ocupa la Base todo el día.
+- **Arreglo rápido (punto 4):** `datosBase_` y `datosHoja_` leían formato y fórmulas (`getRichTextValues` + `getFormulas`) de TODAS las columnas de Shows y Giras. Ahora `urlsFilas_` (Personas.js) lee solo las columnas de links. El simulador comprueba que los links salen idénticos. El "después" se anota acá cuando corra la medición.
+
 ## Fase 1: guardar en caché lo que no cambia (dentro de Apps Script, riesgo bajo)
 - Usar `CacheService.getScriptCache()` para las partes estables: shows terminados y pagados, giras terminadas, Base de staff y contactos. Duración: 10 min, con un máximo de 100 KB por clave; partir en trozos si hace falta.
 - Borrar esas claves en `syncApp_` cuando una operación toca esa parte, y en `onEdit` si la Base se edita a mano.

@@ -11,6 +11,7 @@ const log = [], errs = []; const ok = (c, m) => log.push((c ? 'OK   ' : 'FALLA '
   ok(/\$ 4\.200\.000/.test(t) && /resultado Corta 2026/.test(t), 'resultado del año desde el Resumen');
   ok(/pendientes vencidos/.test(t) && /staff sin cubrir/.test(t) && /cobros vencidos o por vencer/.test(t) && /listo en promedio/.test(t), 'los números de la operativa');
   ok((await p.$$('.pbar')).length >= 3, 'barras de shows por mes y por artista');
+  ok(/VELOCIDAD|Velocidad/.test(t) && /Abrir o actualizar \(mediana de \d+\)/.test(t), "Panel: velocidad de abrir/actualizar medida en este dispositivo");
   await p.click('[data-pn="prob"]'); await p.waitForTimeout(200);
   ok(/Conflicto · staff/.test(await p.innerText('#main')), 'tocar el número abre el detalle (problemas de sincronización)');
   await p.click('[data-pn="staff"]'); await p.waitForTimeout(200);

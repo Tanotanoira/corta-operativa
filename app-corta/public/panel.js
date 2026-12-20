@@ -37,6 +37,7 @@ function vistaPanel() {
   };
   const tit = { pct: '% listo · próximos 30 días', venc: 'Pendientes vencidos por responsable', staff: 'Staff sin cubrir · próximos 15 días', cob: 'Cobros vencidos o por vencer', anio: 'Resultado del año', prob: 'Problemas de sincronización' };
   if (S.panAb && det[S.panAb]) h += '<h2 class="sec">' + tit[S.panAb] + '</h2><div class="card pdet">' + det[S.panAb] + '</div>';
+  h += cardVelocidad();
   const meses = Object.keys(d.porMes).sort().slice(0, 12);
   h += '<h2 class="sec">Shows por mes</h2><div class="card">' + (meses.length ? barras(meses.map(m => { const xs = d.porMes[m], arts = {}; xs.forEach(f => { arts[f.artista] = (arts[f.artista] || 0) + 1; });
     return [mesTxt(m), xs.length, '<div class="t2">' + esc(Object.entries(arts).map(([a, n]) => a + ' ' + n).join(' · ')) + '</div>' + xs.map(f => lnShow(f)).join('')]; }), 'm') : '<div class="t2">Sin fechas cargadas.</div>') + '</div>';
@@ -59,3 +60,22 @@ document.addEventListener('click', async ev => {
   if (t.dataset.pn === 'actualizar') { await cargarPanel(); return; }
   S.panAb = S.panAb === t.dataset.pn ? '' : t.dataset.pn; render();
 });
+
+/* Velocidad (Fase 0 del plan de velocidad): cuánto tarda abrir/actualizar en este celu, de punta a punta,
+ * cuánto de eso es la Base (Apps Script) y qué partes pesan más. Se guardan las últimas 10 en el dispositivo. */
+function anotarTiempoDatos(ms, srv) {
+  let l = []; try { l = JSON.parse(localStorage.getItem('tiemposDatos') || '[]'); } catch (e) {}
+  l.unshift({ t: new Date().toISOString(), ms: ms, base: srv && srv.total || 0, partes: srv && srv.partes || {} });
+  try { localStorage.setItem('tiemposDatos', JSON.stringify(l.slice(0, 10))); } catch (e) {}
+}
+function cardVelocidad() {
+  let l = []; try { l = JSON.parse(localStorage.getItem('tiemposDatos') || '[]'); } catch (e) {}
+  if (!l.length) return '<h2 class="sec">Velocidad</h2><div class="card"><div class="t2">Todavía no hay mediciones en este dispositivo: se anotan cada vez que la app abre o actualiza.</div></div>';
+  const s = ms => (ms / 1000).toFixed(1).replace('.', ',') + ' s', med = xs => { const o = xs.slice().sort((a, b) => a - b); return o[Math.floor(o.length / 2)]; };
+  const u = l[0], partes = Object.entries(u.partes || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  return '<h2 class="sec">Velocidad</h2><div class="card">' +
+    '<div class="kv"><span>Abrir o actualizar (mediana de ' + l.length + ')</span><span class="num">' + s(med(l.map(x => x.ms))) + '</span></div>' +
+    '<div class="kv"><span>De eso, la Base</span><span class="num">' + s(med(l.map(x => x.base))) + '</span></div>' +
+    '<div class="t2" style="margin:10px 0 4px">Lo que más pesó la última vez</div>' + partes.map(([k, v]) => '<div class="kv"><span>' + esc(k) + '</span><span class="num">' + s(v) + '</span></div>').join('') +
+    '<div class="t2" style="margin:10px 0 4px">Últimas veces</div>' + l.map(x => '<div class="kv"><span class="num">' + esc(new Date(x.t).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) + '</span><span class="num">' + s(x.ms) + ' · Base ' + s(x.base) + '</span></div>').join('') + '</div>';
+}
