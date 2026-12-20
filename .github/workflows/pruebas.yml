@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: '22'
       - run: node pruebas/simulador/prueba-base.js
-      - run: node pruebas/worker/prueba-worker.mjs
+      - run: for f in pruebas/worker/*.mjs; do echo "== $f"; node "$f" || exit 1; done
       - run: node pruebas/worker/prueba-push.mjs
       - run: node pruebas/worker/prueba-convocatorias.mjs
 
