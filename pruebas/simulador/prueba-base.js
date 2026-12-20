@@ -251,6 +251,13 @@ if (tiene('emitirRecibo_')) intento('recibos', () => {
   ok(/No hay seña/.test(B.api(B.links.tano, { op: 'recibo', show: 'S02', tipo: 'cobro', ref: 'sena' }).msg), 'comprobante de cobro sin seña cargada: avisa');
 });
 
+if (tiene('panelApp_')) intento('panel de Tano', () => {
+  const r = B.sync(B.links.ana, { uid: 'panel-x1', tipo: 'inventado' });
+  const x = B.api(B.links.tano, { op: 'panel' });
+  ok(x.ok && x.problemas.some(p => p.quien === 'Ana Prueba' && p.estado === 'error' && /desconocido/.test(p.msg)), 'los errores de sincronización de todos llegan al panel');
+  ok(!B.api(B.links.ana, { op: 'panel' }).ok, 'el panel es solo para Tano');
+});
+
 if (tiene('planillaHosp_')) intento('hospitality', () => {
   const c = require('vm').runInContext("cuentaHosp_([{ nombre: 'Uno', puesto: 'Sonidista' }, { nombre: 'Dos', puesto: 'Luces' }, { nombre: 'Tres', puesto: 'Stage' }, { nombre: 'Cuatro', puesto: 'Stage' }], { uno: { r: 'Celíaco', d: '' }, dos: { r: '', d: '' }, tres: { r: 'Otro', d: 'sin lactosa' } })", B.ctx);
   ok(c.total === 4 && c.comunes === 1 && c.grupos.find(g => g.r === 'Celíaco').n === 1 && c.grupos.find(g => g.r === 'Otro').detalle[0] === 'sin lactosa', 'cuenta: comunes, sin TACC y otra con detalle');
