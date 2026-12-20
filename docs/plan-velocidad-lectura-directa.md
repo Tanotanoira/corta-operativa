@@ -1,0 +1,75 @@
+# Plan: app más rápida, con lectura directa de Sheets (para otro agente) — 20/12/2026
+
+> Copia del doc del proyecto de Claude "Corta Operativa" (claude/plan-velocidad-lectura-directa.md). Si cambian, manda el del proyecto.
+
+**Objetivo.** Hoy cada pedido de la app pasa por Apps Script, que tarda varios segundos. Pasar la LECTURA (`op: 'datos'`, abrir y actualizar) al servidor de Cloudflare: que lea la Base con la API de Google Sheets y guarde una copia rápida. Los CAMBIOS (`op: 'sync'`) siguen por Apps Script. No se migra todo.
+
+Leer antes: `docs/traspaso-agente.md` (reglas de trabajo, commits, pruebas), `CLAUDE.md` y `NOVEDADES.md`.
+
+## Dónde está cada cosa hoy
+- App: `app-corta/public/app.js`.
+  - Línea 6: `const API = …/exec` (la URL del web app de Apps Script).
+  - Línea 58: `async function api(cuerpo, ms)`.
+  - Línea 118: `api({ op: 'datos' }, 90000)`.
+- Servidor Cloudflare: `app-corta/worker.js` (hoy sirve archivos, `/push/*` y `/avance/<clave>`) y `app-corta/wrangler.toml`.
+- Script de la Base: `base-operativa/Api.js`.
+  - `doPost`, línea 30.
+  - `datosApp_(yo)`, línea 196: arma todo lo que ve cada uno.
+  - `syncApp_`, línea 290.
+- Datos de cada parte: Personas.js, StaffV3.js, GiraDia.js, PagoTodos.js, Convocatorias.js, Liquidacion.js, Cierre.js (`contaApp_`) y otros. `datosApp_` llama a todos.
+- Quién es cada uno: los tokens viven en las propiedades del script (`tok_<k>` → `{nombre, mail, banda?}`). Permisos:
+  - Tano ve todo.
+  - Responsable, 2° responsable y road ven sus shows.
+  - Banda: solo lo suyo (`datosBandaApp_`).
+  - Contabilidad: solo Tano y el responsable de Producción.
+
+## Fase 0: medir (hacer primero; chico y sin riesgo)
+1. En `datosApp_`, cronometrar cada bloque (`Date.now()` antes y después) y devolver `tiempos: {bloque: ms}` en la respuesta. Si la respuesta tarda más de 5 s, guardar también una fila en "Historial app".
+2. En `app.js`, medir el `api({op:'datos'})` de punta a punta y mostrarlo en Más → Panel (solo Tano).
+3. PR, publicar, y pedirle a Tano que abra la app 3 o 4 veces desde el celu. Anotar en este doc qué bloques pesan más.
+4. Arreglo rápido si aparece algo obvio: leer cada pestaña una sola vez por pedido (pasar `ss` y los valores ya leídos en vez de volver a leer), con `getValues` en bloque, nunca celda por celda.
+
+## Fase 1: guardar en caché lo que no cambia (dentro de Apps Script, riesgo bajo)
+- Usar `CacheService.getScriptCache()` para las partes estables: shows terminados y pagados, giras terminadas, Base de staff y contactos. Duración: 10 min, con un máximo de 100 KB por clave; partir en trozos si hace falta.
+- Borrar esas claves en `syncApp_` cuando una operación toca esa parte, y en `onEdit` si la Base se edita a mano.
+- Nunca guardar en el caché algo ya filtrado para una persona con una clave que otro pueda usar: guardar los datos crudos y filtrar por persona en cada pedido.
+
+## Fase 2: lectura directa desde Cloudflare (el cambio grande)
+**Lo hace Tano, guiado; nunca pasa por el chat:**
+1. En Google Cloud: crear un proyecto, activar la API de Google Sheets y crear una cuenta de servicio con su clave JSON.
+2. Compartir la Base solo con el mail de la cuenta de servicio, **como Lector**.
+3. Cargar la clave con `npx wrangler secret put GSHEETS_SA` (pegando el archivo él mismo) y borrar el archivo.
+
+**Lo hace el agente:**
+1. En `worker.js`, nueva ruta `POST /api/datos`:
+   - firmar un JWT con la clave (WebCrypto RS256) y pedir el token de acceso a Google (guardarlo hasta 55 min);
+   - leer con `spreadsheets.values:batchGet` todas las pestañas necesarias en UN pedido;
+   - usar `valueRenderOption=UNFORMATTED_VALUE` y `dateTimeRenderOption=SERIAL_NUMBER`, y convertir las fechas igual que Apps Script. Ojo: Shows tiene los encabezados en la fila 3, y Convocatorias usa los valores como se muestran.
+2. Identidad y permisos:
+   - el Worker NO tiene las propiedades `tok_*`. Agregar en Apps Script una op `tokens` (protegida con una clave compartida guardada como secret en los dos lados, guardando solo la huella como en CONVOCATORIAS) que devuelva la lista de huellas de token → `{nombre, banda, esTano}`;
+   - el Worker la guarda 10 min en Cloudflare KV;
+   - el token del usuario nunca se guarda en claro.
+3. Portar `datosApp_` a un módulo `app-corta/datos.js` que reciba las filas crudas y `yo` y devuelva exactamente el mismo JSON que hoy. Es lo delicado: copiar la lógica de permisos tal cual, sin "mejorarla".
+4. **Prueba de igualdad (obligatoria antes de usarlo):**
+   - en `pruebas/worker/`, armar una Base de prueba con el simulador (`pruebas/simulador`) y comparar la salida de `datosApp_` del simulador contra `datos.js` para Tano, Ana, Beto, un road y un integrante de banda;
+   - tienen que ser idénticas (ordenar las listas antes de comparar).
+   - Probar sobre todo que la banda y el staff NO reciban montos, DNI, teléfonos ajenos ni contabilidad.
+5. Copia rápida: guardar el resultado crudo en KV por 60 s. Cuando la app sube cambios (`sync` por Apps Script), llamar a `/api/datos?fresco=1` para saltear la copia.
+6. Activación gradual:
+   - en `app.js`, usar `/api/datos` solo si `localStorage.lecturaDirecta === '1'`, o para Tano primero;
+   - si falla o tarda más de 8 s, volver a Apps Script;
+   - una semana en paralelo comparando las dos respuestas (que el Worker registre las diferencias en "Problemas app" mediante una op de Apps Script). Recién ahí dejarlo para todos.
+7. Subir la versión de `sw.js`, correr todas las suites de la app y el worker, PR, CI verde, merge.
+
+## Fase 3 (después): mandar solo lo que cambió
+- `datos` con `desde=<marca de tiempo>`: devolver solo filas con "Última modificación" posterior, más las bajas. Requiere marcar fecha de modificación en todas las pestañas que la app lee.
+
+## No hacer
+- No embeber la planilla en la app (expone todo, no anda sin señal).
+- No darle permiso de Editor a la cuenta de servicio en esta etapa.
+- No mover las escrituras (`sync`) fuera de Apps Script.
+- No tocar datos reales de la Base sin OK de Tano.
+- No pasar claves ni tokens por el chat ni dejarlos en archivos del repo.
+
+## Cómo avisarle a Tano
+Al terminar cada fase: qué cambió, cuánto bajó el tiempo de abrir y actualizar (antes y después, con los números de la Fase 0) y qué tiene que probar él.
