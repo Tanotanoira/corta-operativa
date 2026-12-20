@@ -27,11 +27,25 @@ function doGet(e) {
   return jsonOut_({ ok: true, app: 'corta' });
 }
 
+/** Cada pedido queda medido (Tiempos.js, Fase 0 del plan de velocidad). */
 function doPost(e) {
+  PERF_ = null;
+  const r = doPostApp_(e);
+  try { registrarTiempos_(); } catch (err) { console.error('tiempos: ' + err); }
+  return r;
+}
+
+function doPostApp_(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return jsonOut_({ ok: false, error: 'pedido' }); }
+  nuevoPerf_(req.op);
   try { respaldoSiNuevaVersion_(); } catch (err) { console.error(err); } // Respaldo.js: copia antes de que el código nuevo escriba
   try {
+    if (req.op === 'tiempos' || req.op === 'medir') { // Tiempos.js: GitHub (corta-respaldos) con la clave del respaldo, o Tano
+      const ok = respaldoClaveOk_(req.token) || ((quienApp_(req.k) || {}).esTano);
+      if (!ok) return jsonOut_({ ok: false, error: 'auth' });
+      return jsonOut_({ ok: true, tiempos: req.op === 'medir' ? medirApp_() : resumenTiempos_() });
+    }
     if (req.op === 'respaldo') { // GitHub Actions, con su propia clave (Respaldo.js); no usa links personales
       const r = respaldoApp_(req.token);
       return jsonOut_(r ? { ok: true, respaldo: r } : { ok: false, error: 'auth' });
@@ -45,13 +59,14 @@ function doPost(e) {
       return jsonOut_(r ? Object.assign({ ok: true }, r) : { ok: false, error: 'auth' });
     }
     const yo = quienApp_(req.k);
+    if (yo) PERF_.rol = yo.banda ? 'banda' : yo.esTano ? 'tano' : 'equipo';
     if (!yo) return jsonOut_({ ok: false, error: 'auth', msg: 'Este link no es válido. Pedile a Tano el tuyo.' });
     // integrantes de banda (GiraDia.js): solo leen sus datos y reciben avisos
     if (yo.banda && ['datos', 'sync', 'pushSub', 'pushProbar'].indexOf(req.op) < 0) return jsonOut_({ ok: false, msg: 'Tu link es de solo lectura.' });
     if (req.op === 'datos') {
-      if (req.perf && yo.esTano) PERF_ = { t0: Date.now(), push: function (x) { (this.l = this.l || []).push(x); } };
       const datos = datosApp_(yo);
-      return jsonOut_(PERF_ ? { ok: true, datos: datos, perf: PERF_.l } : { ok: true, datos: datos });
+      const salida = jsonOut_({ ok: true, datos: datos }); marca_('armar respuesta');
+      return salida;
     }
     if (req.op === 'bandaLink') return jsonOut_(bandaLinkApp_(yo, req));
   if (req.op === 'bandaLista') return jsonOut_(bandaListaApp_(yo, String(req.artista || '')));
@@ -143,9 +158,9 @@ function renovarLinkApp() {
 
 /* ---------- Lectura para la app ---------- */
 
-/** Tiempos de cada parte de "datos" (solo cuando Tano pide perf: true). */
+/** Medición del pedido en curso (Tiempos.js): marca_ anota cuánto tardó la parte desde la marca anterior. */
 let PERF_ = null;
-const marca_ = n => { if (PERF_) PERF_.push(n + ' ' + (Date.now() - PERF_.t0) + ' ms'); };
+const marca_ = n => { if (!PERF_) return; const t = Date.now(); PERF_.p.push([n, t - PERF_.ult]); PERF_.ult = t; };
 
 /** Versión de una familia de cachés: cambiarla invalida todas sus claves de una vez (cobros, gastos). */
 const verCache_ = n => CacheService.getScriptCache().get('v_' + n) || '0';
@@ -197,7 +212,8 @@ function datosApp_(yo) {
   if (yo.banda) return datosBandaApp_(yo); // GiraDia.js
   const ss = base_(), nom = yo.nombre.toLowerCase();
   const hoy = soloDia_(new Date()), desde = new Date(hoy.getTime() - APP.diasAtras * 86400000);
-  try { limpiarEditados_(); } catch (e) { console.error('editados: ' + e); }
+  marca_('antes de leer (link, respaldo)');
+  try { limpiarEditados_(); } catch (e) { console.error('editados: ' + e); } marca_('editados');
   const dS = datosBase_(), dG = datosHoja_(ss, GIRA.hoja); marca_('shows y giras');
   const dc = datosContactos_(ss), cont = porId_(dc); marca_('contactos');
   const fechas = [], giras = {}, hojas = {}, tano = yo.esTano ? yo.nombre : tanoP_(ss).nombre;
@@ -234,16 +250,18 @@ function datosApp_(yo) {
     if (yo.esTano) { o.arreglo = g('Arreglo') || ''; o.pago = g(PAGO.col); o.conta = d.urls[i]['Contabilidad'] || ''; }
     else if (liquidacionVisible_(d, i, yo, tano.toLowerCase())) o.conta = d.urls[i]['Contabilidad'] || ''; // responsable de una producción (no management): ve su liquidación
     const sf = fidDe_(o.staffUrl);
-    if (sf) { try { o.staff = staffApp_(sf); } catch (e) { console.error('staff ' + id + ': ' + e); } }
-    if (hdrId && !hojas[hdrId]) hojas[hdrId] = hojaRutaApp_(hdrId);
+    if (sf) { const t0 = Date.now(); try { o.staff = staffApp_(sf); } catch (e) { console.error('staff ' + id + ': ' + e); } cronoSuma_('planillas de staff', t0); }
+    if (hdrId && !hojas[hdrId]) { const t0 = Date.now(); hojas[hdrId] = hojaRutaApp_(hdrId); cronoSuma_('hojas de ruta (docs)', t0); }
     fechas.push(o);
   };
   dS.vals.forEach((_, i) => tomar(dS, i, false));
   if (dG) dG.vals.forEach((_, i) => tomar(dG, i, true));
-  marca_('fechas + staff + hojas (' + fechas.length + ')');
+  marca_('fechas (' + fechas.length + ') sin staff ni hojas');
+  if (PERF_) Object.keys(PERF_.suma).forEach(n => { const x = PERF_.p[PERF_.p.length - 1]; x[1] -= PERF_.suma[n].ms; }); // las sumas van aparte
   fechas.sort((a, b) => (a.fecha || '9999') < (b.fecha || '9999') ? -1 : (a.fecha || '9999') > (b.fecha || '9999') ? 1 : numId_(a.id) - numId_(b.id));
   const staffDir = staffBase_(ss).filter(r => String(r[0]).trim()).map(r => ({ n: String(r[0]).trim(), rol: String(r[3] || ''), tel: String(r[4] || '') }))
     .sort((a, b) => a.n.localeCompare(b.n, 'es'));
+  marca_('directorio de staff');
   const gastos = [];
   const rms = roadManagers_();
   Object.keys(rms).forEach(k => {
@@ -251,16 +269,21 @@ function datosApp_(yo) {
     // 30 min en caché; cada gasto cargado desde la app la renueva
     gastos.push(cacheJson_('gst_' + verCache_('gst') + '_' + x.rm + '_' + x.art, () => ({ art: x.art, rm: x.rm, opciones: opcionesGastos_(ss, x.art), lista: listaGastosApp_(ss, x) }), 1800));
   });
-  marca_('staff y gastos');
+  marca_('gastos (planillas de los road managers)');
   // finalizados: 30 min en caché por persona; un cobro marcado desde la app la renueva
   const fin = cacheJson_('fin_' + verCache_('fin') + '_' + nom, () => finalizadosApp_(ss, yo, { dS: dS, dG: dG }), 1800); marca_('finalizados');
   let posteos = []; try { posteos = posteosApp_(ss); } catch (e) { console.error('posteos: ' + e); } marca_('posteos');
-  try { plataApp_(ss, yo, fechas); } catch (e) { console.error('plata: ' + e); } // Plata.js: seña y saldo (Tano y producciones propias)
+  try { plataApp_(ss, yo, fechas); } catch (e) { console.error('plata: ' + e); } marca_('plata'); // Plata.js: seña y saldo (Tano y producciones propias)
   let invitados = {}; try { invitados = invitadosApp_(ss, fechas); } catch (e) { console.error('invitados: ' + e); } marca_('invitados');
-  let setlists = {}; try { setlists = setlistsApp_(ss, fechas); } catch (e) { console.error('setlists: ' + e); } // Setlists.js
-  let conv = []; try { conv = convocatoriasApp_(ss); } catch (e) { console.error('convocatorias: ' + e); } // Convocatorias.js
+  let setlists = {}; try { setlists = setlistsApp_(ss, fechas); } catch (e) { console.error('setlists: ' + e); } marca_('setlists'); // Setlists.js
+  let conv = []; try { conv = convocatoriasApp_(ss); } catch (e) { console.error('convocatorias: ' + e); } marca_('convocatorias'); // Convocatorias.js
   let liq = {}; try { liq = liqApp_(ss, yo, fechas.filter(f => f.conta).map(f => f.id).concat(fin.shows.filter(x => x.liq).map(x => x.id))); } catch (e) { console.error('liquidación app: ' + e); } // Liquidacion.js
-  const hdrs = hdrsApp_(ss, fechas, giras), pend = pendApp_(ss, yo, fechas), lugares = lugaresApp_(ss, fechas), adj = adjApp_(ss, fechas), alim = alimApp_(ss); marca_('hojas, pendientes, lugares, adjuntos');
+  marca_('liquidaciones');
+  const hdrs = hdrsApp_(ss, fechas, giras); marca_('hojas de ruta (app)');
+  const pend = pendApp_(ss, yo, fechas); marca_('pendientes');
+  const lugares = lugaresApp_(ss, fechas); marca_('lugares');
+  const adj = adjApp_(ss, fechas); marca_('adjuntos');
+  const alim = alimApp_(ss); marca_('alimentación');
   return { yo: { nombre: yo.nombre, esTano: !!yo.esTano, conta: !!yo.esTano || fechas.some(f => f.conta) || fin.shows.some(x => x.liq) }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrs, pendCfg: pendCfg_(yo), pend: pend, lugares: lugares, staffDir: staffDir, gastos: gastos, adj: adj, alim: alim, fin: fin, posteos: posteos, invitados: invitados, setlists: setlists, liq: liq, conv: conv, equipo: equipo_(ss).map(p => p.nombre).filter(Boolean), tano: tano, pasos: (() => { try { return pasosApp_(ss, [...new Set(fechas.map(f => f.gira || f.id))]); } catch (e) { console.error('pasos: ' + e); return {}; } })(),
     puestos: STF.puestos, conf: STF.conf, roles: CONT.roles, ts: new Date().toISOString() };
 }
