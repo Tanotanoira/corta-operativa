@@ -95,6 +95,33 @@ Leer antes: `docs/traspaso-agente.md` (reglas de trabajo, commits, pruebas), `CL
    - una semana en paralelo comparando las dos respuestas (que el Worker registre las diferencias en "Problemas app" mediante una op de Apps Script). Recién ahí dejarlo para todos.
 7. Subir la versión de `sw.js`, correr todas las suites de la app y el worker, PR, CI verde, merge.
 
+### Avance de la Fase 2 (20/12, agente del otro integrante)
+Antes de la Fase 2 se hizo la **"B"** (PR #42): la copia de una versión nueva va aparte en las lecturas, "editados" corre 1 vez por minuto, y directorio de staff, convocatorias y seña/saldo pasan a caché.
+
+**Paso 1 hecho: `app-corta/google.js`** (módulo del Worker, todavía sin usar):
+- JWT RS256 con WebCrypto y token de Google guardado 55 min.
+- `leerRangos`: batchGet en un pedido, crudo y como se ve.
+- `leerLinks`: links de celdas, lo que Apps Script saca de RichText o `=HYPERLINK`.
+- `fechaDeSerie`: número de serie → fecha en la zona de la Base.
+- Prueba: `pruebas/worker/prueba-google.mjs`, con una clave RSA de prueba y Google simulado. El CI ahora corre todas las pruebas de `pruebas/worker/`.
+
+**Lo que tiene que hacer Tano** (la clave privada nunca pasa por el chat ni por un agente en la nube). Si la cuenta ya está creada, saltear 1–3.
+1. https://console.cloud.google.com → elegir o crear el proyecto (ej. "corta-app") → **APIs y servicios → Biblioteca → Google Sheets API → Habilitar**.
+2. **IAM y administración → Cuentas de servicio → Crear cuenta de servicio**: nombre `lector-base`. **Sin roles**: no hace falta ninguno, el acceso lo da compartir la planilla.
+3. En la cuenta creada: **Claves → Agregar clave → Crear clave nueva → JSON**. Se descarga un archivo `.json`.
+4. Abrir la Base Operativa → **Compartir** → pegar el mail de la cuenta (termina en `iam.gserviceaccount.com`) → **Lector** → sin notificar.
+5. Cargar la clave en Cloudflare, en la compu de Tano, en la carpeta `app-corta`:
+   - `npx wrangler secret put GSHEETS_SA < ruta\al\archivo.json`
+   - o en dash.cloudflare.com → Workers → corta-app → Settings → Variables and Secrets → Add → tipo Secret, nombre `GSHEETS_SA`, pegar el contenido del archivo.
+6. **Borrar el archivo `.json`** de la compu (y de la papelera).
+7. Pasarle al agente **solo el mail** de la cuenta de servicio, no la clave. Con eso se arma la verificación.
+
+**Próximos pasos del agente:**
+- (2) op `tokens` en Apps Script y su secreto compartido.
+- (3) `datos.js`, portado parte por parte con prueba de igualdad contra el simulador.
+- (4) Copia rápida en KV.
+- (5) Activación gradual, primero Tano, con vuelta a Apps Script si falla.
+
 ## Fase 3 (después): mandar solo lo que cambió
 - `datos` con `desde=<marca de tiempo>`: devolver solo filas con "Última modificación" posterior, más las bajas. Requiere marcar fecha de modificación en todas las pestañas que la app lee.
 
