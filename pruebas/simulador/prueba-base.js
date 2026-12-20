@@ -93,6 +93,30 @@ if (tiene('limpiarParteHdr_')) intento('hoja de ruta: viajes y hotel como datos'
   ok(d.hotel.checkin === '14:00' && d.hotel.reserva === 'H1', 'hotel con check-in y reserva');
 });
 
+if (tiene('registrarTiempos_')) intento('Fase 0: medir tiempos', () => {
+  B.api(B.links.ana, { op: 'datos' }); B.api(B.links.beto, { op: 'datos' }); B.api('noexiste'.repeat(4), { op: 'datos' });
+  const log = JSON.parse(B.g.registro.cache.get('tiempos_log') || '[]');
+  const d = log.filter(r => r.op === 'datos');
+  ok(d.length >= 3, 'cada pedido queda medido (' + log.length + ' en el registro)');
+  ok(d.some(r => r.rol === 'equipo') && d.some(r => r.rol === 'sistema'), 'con el rol (equipo / sistema)');
+  const txt = JSON.stringify(log);
+  ok(!/Ana|Beto|Tano Prueba|@/.test(txt), 'sin nombres ni mails: se puede publicar');
+  const r = d.find(x => x.rol === 'equipo');
+  ok(['shows y giras', 'contactos', 'pendientes', 'armar respuesta'].every(k => k in r.p), 'partes medidas: ' + Object.keys(r.p).length);
+  ok(Object.keys(r.p).some(k => /^planillas de staff \(\d+\)$/.test(k)), 'staff sumado por show (con cuántas planillas)');
+  ok(B.api('', { op: 'tiempos', token: 'clave-mala' }).ok === false, 'el resumen pide la clave del respaldo o ser Tano');
+  B.ctx.PropertiesService.getScriptProperties().setProperty('respaldoToken', 'claveDePrueba123');
+  const t = B.api('', { op: 'tiempos', token: 'claveDePrueba123' });
+  ok(t.ok && t.tiempos.pedidos.datos && t.tiempos.pedidos.datos.n >= 3 && t.tiempos.pedidos.datos.partes['shows y giras'].mediana >= 0, 'resumen con mediana y p90 por parte');
+  ok(B.api(B.links.tano, { op: 'tiempos' }).ok === true && B.api(B.links.ana, { op: 'tiempos' }).ok === false, 'Tano lo ve desde su link; el resto no');
+  const m = B.api('', { op: 'medir', token: 'claveDePrueba123' });
+  ok(m.ok && m.tiempos.fechas > 0 && m.tiempos.kb > 0 && 'shows y giras' in m.tiempos.partes, 'medir: lectura completa como Tano (' + m.tiempos.fechas + ' fechas, ' + m.tiempos.kb + ' KB)');
+  const filas = B.tabla('Shows').length; B.api('', { op: 'medir', token: 'claveDePrueba123' });
+  ok(B.tabla('Shows').length === filas && !B.g.registro.mails.some(x => /medir/i.test(JSON.stringify(x))), 'medir no escribe en la Base ni manda mails');
+  for (let i = 0; i < 160; i++) B.api('x'.repeat(24), { op: 'datos' });
+  ok(JSON.parse(B.g.registro.cache.get('tiempos_log')).length === 150, 'el registro guarda los últimos 150');
+});
+
 intento('datos', () => {
   const d = B.api(B.links.tano, { op: 'datos' });
   ok(d.ok && d.datos.fechas.length === 5, 'datos de Tano: 5 fechas');

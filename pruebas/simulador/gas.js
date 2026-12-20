@@ -194,6 +194,16 @@ function crear(op = {}) {
   /* ---------- servicios ---------- */
   const props = () => { const m = {}; return tolerante('Properties', { getProperty: k => (k in m ? m[k] : null), setProperty(k, v) { m[k] = String(v); return this; }, deleteProperty(k) { delete m[k]; return this; }, getProperties: () => Object.assign({}, m), setProperties(o) { Object.assign(m, o); return this; }, getKeys: () => Object.keys(m) }); };
   const propsScript = props(), propsDoc = props(), propsUser = props();
+  // caché del script en memoria (como la real: textos, hasta 100 KB por clave; el vencimiento no se simula)
+  const memCache = new Map();
+  registro.cache = memCache;
+  const cache = tolerante('Cache', {
+    get: k => memCache.has(k) ? memCache.get(k) : null,
+    put(k, v) { if (String(v).length > 100000) throw new Error('Valor de caché demasiado grande'); memCache.set(k, String(v)); },
+    remove(k) { memCache.delete(k); }, removeAll(ks) { ks.forEach(k => memCache.delete(k)); },
+    getAll: ks => { const o = {}; ks.forEach(k => { if (memCache.has(k)) o[k] = memCache.get(k); }); return o; },
+    putAll(o) { Object.keys(o).forEach(k => memCache.set(k, String(o[k]))); }
+  });
   const lock = tolerante('Lock', { tryLock: () => true, waitLock() {}, releaseLock() {}, hasLock: () => true });
   const ui = tolerante('Ui', { alert() {}, prompt: () => tolerante('Prompt', { getResponseText: () => '', getSelectedButton: () => 'OK' }), createMenu: () => tolerante('Menu', {}), showModalDialog() {}, Button: { OK: 'OK', YES: 'YES', NO: 'NO', CANCEL: 'CANCEL' }, ButtonSet: {} });
   const cal = tolerante('Calendar', {
@@ -204,7 +214,7 @@ function crear(op = {}) {
   });
 
   const contexto = {
-    console, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Error, Set, Map, Intl, encodeURIComponent, decodeURIComponent, parseInt, parseFloat, isNaN,
+    console: Object.assign(Object.create(console), { log: (...a) => { if (!/^tiempos /.test(String(a[0]))) console.log(...a); } }), Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Error, Set, Map, Intl, encodeURIComponent, decodeURIComponent, parseInt, parseFloat, isNaN,
     SpreadsheetApp: tolerante('SpreadsheetApp', {
       openById: id => planillas[id] || (() => { throw new Error('No existe la planilla ' + id); })(),
       openByUrl: u => contexto.SpreadsheetApp.openById((/\/d\/([^/]+)/.exec(u) || [])[1]), getActive: () => contexto._activa, getActiveSpreadsheet: () => contexto._activa,
@@ -223,7 +233,7 @@ function crear(op = {}) {
     }),
     PropertiesService: { getScriptProperties: () => propsScript, getDocumentProperties: () => propsDoc, getUserProperties: () => propsUser },
     LockService: { getScriptLock: () => lock, getDocumentLock: () => lock, getUserLock: () => lock },
-    CacheService: { getScriptCache: () => tolerante('Cache', { get: () => null, put() {}, remove() {}, getAll: () => ({}), putAll() {} }), getDocumentCache: () => contexto.CacheService.getScriptCache() },
+    CacheService: { getScriptCache: () => cache, getDocumentCache: () => cache },
     CalendarApp: tolerante('CalendarApp', { getCalendarById: () => cal, getDefaultCalendar: () => cal }),
     MailApp: { sendEmail(a, b, c, d) { registro.mails.push(typeof a === 'object' ? a : { to: a, subject: b, body: c, opciones: d }); }, getRemainingDailyQuota: () => 100 },
     GmailApp: { sendEmail(a, b, c, d) { registro.mails.push({ to: a, subject: b, body: c, opciones: d }); } },
