@@ -98,6 +98,8 @@ Leer antes: `docs/traspaso-agente.md` (reglas de trabajo, commits, pruebas), `CL
 ### Avance de la Fase 2 (20/12, agente del otro integrante)
 Antes de la Fase 2 se hizo la **"B"** (PR #42): la copia de una versión nueva va aparte en las lecturas, "editados" corre 1 vez por minuto, y directorio de staff, convocatorias y seña/saldo pasan a caché.
 
+**Números después de la B:** lectura completa como Tano **3,2 s** (caché recién renovada) y **1,7 s** (caché caliente). Pedidos reales: 3–8 s.
+
 **Paso 1 hecho: `app-corta/google.js`** (módulo del Worker, todavía sin usar):
 - JWT RS256 con WebCrypto y token de Google guardado 55 min.
 - `leerRangos`: batchGet en un pedido, crudo y como se ve.
