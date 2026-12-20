@@ -393,6 +393,16 @@ if (tiene('opPago_')) intento('pago a todos', () => {
   ok(vuelta.estado === 'ok' && v().estado === 'Pendiente', 'Tano lo vuelve a pendiente a mano');
 });
 
+intento('nombres repetidos entre archivos del script', () => {
+  // en Apps Script todos los archivos comparten el mismo espacio: una función con el mismo nombre en dos archivos pisa a la otra sin error
+  const dir = require('path').join(__dirname, '..', '..', 'base-operativa'), vistos = {}, rep = [];
+  require('fs').readdirSync(dir).filter(f => f.endsWith('.js')).forEach(f => require('fs').readFileSync(require('path').join(dir, f), 'utf8').split(/\r?\n/).forEach(l => {
+    const m = /^(?:function\s+([\w$]+)|(?:const|let|var)\s+([\w$]+)\s*=)/.exec(l); if (!m) return;
+    const k = m[1] || m[2]; if (vistos[k] && vistos[k] !== f) rep.push(k + ' (' + vistos[k] + ' y ' + f + ')'); else vistos[k] = f;
+  }));
+  ok(!rep.length, rep.length ? 'nombres repetidos: ' + rep.join(', ') : 'ningún nombre global repetido entre archivos');
+});
+
 console.log(res.filter(Boolean).filter(x => x.trim() !== 'OK').join('\n'));
 const fallas = res.filter(x => x.startsWith('FALLA'));
 console.log('\n' + (fallas.length ? fallas.length + ' FALLAS' : 'Todo bien') + ' · ' + res.filter(x => x.startsWith('OK    ') && x.length > 6).length + ' pruebas OK');

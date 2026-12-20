@@ -14,7 +14,7 @@ const LIQ = {
 };
 const LIQ_CAMPO = { tipo: 'Tipo', concepto: 'Concepto', monto: 'Monto', moneda: 'Moneda', modo: 'Modo', hecho: 'Hecho', detalle: 'Detalle', vence: 'Vence', persona: 'Persona', rol: 'Rol', orden: 'Orden' };
 
-function hojaLiq_(ss) {
+function hojaLiqApp_(ss) {
   let h = ss.getSheetByName(LIQ.hoja);
   if (h) return h;
   h = ss.insertSheet(LIQ.hoja);
@@ -69,7 +69,7 @@ function opLiq_(yo, op) {
   if (!/^L-[A-Za-z0-9]{4,}$/.test(id)) return { estado: 'error', msg: 'Falta el ID de la línea' };
   const todas = leerLiq_(ss), ya = todas.find(x => x.id === id), show = ya ? ya.show : String(op.show || '');
   if (!puedeLiq_(ss, yo, show)) return { estado: 'error', msg: 'La liquidación de ' + show + ' la ve Tano' + (/^G/i.test(show) ? '' : ' o el Responsable de la producción') };
-  const h = hojaLiq_(ss), c = nm => LIQ.enc.indexOf(nm) + 1, ahora = new Date(), txt = x => (x.tipo === 'Reparto' ? x.persona + (x.rol ? ' (' + x.rol + ')' : '') + ' ' + (x.modo === '%' ? x.monto + '%' : '$ ' + x.monto) : x.tipo + ' ' + x.concepto + ' $ ' + x.monto) + (x.hecho ? ' ✓' : '');
+  const h = hojaLiqApp_(ss), c = nm => LIQ.enc.indexOf(nm) + 1, ahora = new Date(), txt = x => (x.tipo === 'Reparto' ? x.persona + (x.rol ? ' (' + x.rol + ')' : '') + ' ' + (x.modo === '%' ? x.monto + '%' : '$ ' + x.monto) : x.tipo + ' ' + x.concepto + ' $ ' + x.monto) + (x.hecho ? ' ✓' : '');
   if (op.accion === 'crear') {
     if (ya) return { estado: 'ok', resumen: show + ' · ya estaba', linea: ya };
     if (todas.filter(x => x.show === show).length >= LIQ.max) return { estado: 'error', msg: 'Demasiadas líneas en ' + show };
