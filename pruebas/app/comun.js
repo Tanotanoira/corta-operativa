@@ -16,7 +16,13 @@ async function abrir() {
 }
 async function contexto(b, extra) {
   const { motor, ...p } = PERFIL;
-  return b.newContext(Object.assign({ timezoneId: 'America/Argentina/Buenos_Aires', locale: 'es-AR' }, p, extra || {}));
+  const c = await b.newContext(Object.assign({ timezoneId: 'America/Argentina/Buenos_Aires', locale: 'es-AR' }, p, extra || {}));
+  // las pruebas no salen a internet: el clima (Open-Meteo) responde vacío salvo que la prueba lo simule
+  await c.addInitScript(() => {
+    const orig = window.fetch.bind(window);
+    window.fetch = (u, o) => /open-meteo\.com/.test(String(u && u.url || u)) ? Promise.resolve(new Response('{"results":[]}', { headers: { 'Content-Type': 'application/json' } })) : orig(u, o);
+  });
+  return c;
 }
 const esCel = DISP !== 'pc';
 module.exports = { abrir, contexto, URL, DISP, esCel, motor: PERFIL.motor };
