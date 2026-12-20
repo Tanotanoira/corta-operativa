@@ -66,9 +66,10 @@ function vistaPosteos() {
 }
 function listaPosteos() {
   const ps = posteosVista(), hoy = hoyISO();
-  let h = '<div class="fila-buscar"><div class="seg" style="flex:1;margin:0">' + [['', 'Próximos'], ['cal', 'Calendario']].map(x => '<button data-po="modo" data-x="' + x[0] + '" class="' + ((S.pModo || '') === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>' +
+  let h = '<div class="fila-buscar"><div class="seg" style="flex:1;margin:0">' + [['', 'Próximos'], ['cal', 'Calendario'], ['grilla', 'Grilla']].map(x => '<button data-po="modo" data-x="' + x[0] + '" class="' + ((S.pModo || '') === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>' +
     '<button class="btn p" data-po="nuevo" aria-label="Programar un posteo">+ Nuevo</button></div>';
   if (S.pModo === 'cal') return h + calPosteos(ps);
+  if (S.pModo === 'grilla') return h + grillaPosteos(ps);
   const atras = ps.filter(atrasado), vienen = ps.filter(p => p.fecha >= hoy && p.estado !== 'Cancelado'), sin = ps.filter(p => !p.fecha && p.estado === 'Programado');
   if (atras.length) h += '<h2 class="sec mal">Atrasados sin publicar</h2><div class="card posts">' + atras.map(filaPost).join('') + '</div>';
   let dia = '';

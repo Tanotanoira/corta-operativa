@@ -243,6 +243,10 @@ header h1{min-width:0}header h1 small{white-space:nowrap;overflow:hidden;text-ov
 .sec .cuenta{font-weight:650;letter-spacing:0;text-transform:none;color:var(--mut);margin-left:6px;font-variant-numeric:tabular-nums}
 .fila-inv{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 0;text-align:left;color:var(--tx);font:inherit;cursor:pointer}
 .fila-inv:last-of-type{border-bottom:0}
+/* Grilla de Instagram (grilla.js) */
+.chips-cuenta{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.chips-cuenta .chip{min-height:36px;cursor:pointer;font:inherit}.chips-cuenta .chip.on{background:var(--n);color:#fff}
+.grilla{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}.gcel{position:relative;background:var(--card2)}.gcel.prog{outline:2px dashed var(--n);outline-offset:-2px}.gimg{display:block;width:100%;aspect-ratio:4/5;padding:0;border:0;background:var(--card2);color:var(--mut);font:inherit;cursor:pointer;overflow:hidden}.gimg img{width:100%;height:100%;object-fit:cover;display:block}
+.gpie{display:flex;justify-content:space-between;align-items:center;font-size:11px;padding:2px 4px;color:var(--mut)}.gpie button{min-width:32px;min-height:32px;border:0;background:none;color:var(--tx);font:inherit;font-size:16px;cursor:pointer}.gpie button:disabled{opacity:.25}
 /* Panel (panel.js) */
 .pnums{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:8px 0 12px}.pnum,.pbar{font:inherit}.pnum{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;border-radius:14px;background:var(--card);border:1px solid var(--line);text-align:left;color:var(--tx);min-height:44px;cursor:pointer}.pnum b{font-size:24px}.pnum span{font-size:13px;color:var(--mut)}.pnum.bad b{color:var(--bad)}.pnum.warn b{color:var(--warn)}
 .pbar{display:grid;grid-template-columns:110px 1fr 36px;align-items:center;gap:8px;width:100%;min-height:44px;background:none;border:0;color:var(--tx);text-align:left;cursor:pointer;padding:0}.pbar span{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pbar i{display:block;height:12px;border-radius:6px;background:var(--n);min-width:4px}.pbar b{text-align:right}.pdet{margin:4px 0 10px}
@@ -313,5 +317,6 @@ header h1{min-width:0}header h1 small{white-space:nowrap;overflow:hidden;text-ov
 <script src="/ficha.js"></script>
 <script src="/recibos.js"></script>
 <script src="/panel.js"></script>
+<script src="/grilla.js"></script>
 </body>
 </html>
