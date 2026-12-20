@@ -26,7 +26,7 @@ const cap = n => (process.env.CAPTURAS || '/tmp') + '/' + DISP + '-' + n + '.png
   await p.click('#masB'); ok(/1 por hacer/.test(await p.innerText('[data-v="post"]')), 'Más muestra cuántas postulaciones faltan');
   await p.click('[data-v="post"]'); await p.waitForTimeout(150);
   ok(/Mercado de Música de Prueba/.test(await p.innerText('#main')) && !/Festival Inventado/.test(await p.innerText('#main')), 'Postulaciones es una sección aparte con los mercados');
-  await c.setOffline(true); await p.check('[data-cvh="C-demo2"]'); await p.waitForTimeout(200);
+  await c.setOffline(true); await p.click('label:has([data-cvh="C-demo2"])'); await p.waitForFunction(() => S.cola.some(o => o.op.accion === 'hecho'), null, { timeout: 5000 }); await p.waitForTimeout(200);
   ok(/Nada en este grupo/.test(await p.innerText('#main')), 'tildada como hecha sale de "Por hacer" (sin señal)');
   await p.click('[data-cv="filtro"][data-x="hechas"]'); ok(/Hecha · /.test(await p.innerText('#main')), 'en "Hechas" figura quién la tildó');
   await p.screenshot({ path: cap('cv2-postulaciones') });
