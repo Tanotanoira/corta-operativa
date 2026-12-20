@@ -224,7 +224,7 @@ function sync(op, yo) {
   return { uid: op.uid, estado: 'ok', staff: f.staff };
 }
 datos.conv = [
-  { id: 'C-demo1', nombre: 'Festival Inventado 2027 abre la convocatoria para bandas', tipo: 'Festival', donde: 'Rosario', fecha: 'Marzo 2027', cierre: new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10), link: 'https://example.com/festival', fuente: 'Diario Ejemplo', estado: 'Nueva', artistas: '', notas: '', encontrado: 'Búsqueda semanal', rev: 1 },
+  { id: 'C-demo1', nombre: 'Festival Inventado 2027 abre la convocatoria para bandas', tipo: 'Festival', donde: 'Rosario', fecha: 'Marzo 2027', cierre: dia(5) /* fecha local: con UTC, de 21 a 24 hs daba 6 días */, link: 'https://example.com/festival', fuente: 'Diario Ejemplo', estado: 'Nueva', artistas: '', notas: '', encontrado: 'Búsqueda semanal', rev: 1 },
   { id: 'C-demo2', nombre: 'Mercado de Música de Prueba', tipo: 'Mercado', donde: 'Bogotá', fecha: 'Mayo 2027', cierre: '', link: 'https://example.com/mercado', fuente: '', estado: 'Para postular', artistas: 'Los Ejemplos', notas: 'Piden EPK y video en vivo', encontrado: 'Lista inicial', rev: 1 }
 ];
 const CLAVE_PUSH = (() => { const e = require('crypto').createECDH('prime256v1'); e.generateKeys(); return e.getPublicKey('base64url'); })();
