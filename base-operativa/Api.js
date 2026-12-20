@@ -50,7 +50,8 @@ function doPost(e) {
       const datos = datosApp_(yo);
       return jsonOut_(PERF_ ? { ok: true, datos: datos, perf: PERF_.l } : { ok: true, datos: datos });
     }
-    if (req.op === 'historial') return jsonOut_(historialStaff_(yo, String(req.nombre || '')));
+    if (req.op === 'recibo') return jsonOut_(emitirRecibo_(yo, { show: String(req.show || ''), tipo: String(req.tipo || ''), ref: String(req.ref || '') }));
+  if (req.op === 'historial') return jsonOut_(historialStaff_(yo, String(req.nombre || '')));
   if (req.op === 'staffNota') return jsonOut_(notaStaff_(yo, String(req.nombre || ''), String(req.notas || '')));
   if (req.op === 'hospSheet') return jsonOut_(planillaHosp_(yo, String(req.show || '')));
   if (req.op === 'liqSheet') return jsonOut_(exportarLiq_(yo, String(req.show || '')));

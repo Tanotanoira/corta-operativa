@@ -62,7 +62,7 @@ function filaLiq(x, rep) {
   const r = rep ? rep.find(y => y.id === x.id) : null, mon = r ? r.importe : Number(x.monto) || 0;
   const sub = rep ? [x.rol, x.modo === '%' ? x.monto + '% del resultado' : 'fijo'].filter(Boolean).join(' · ') : [x.detalle, x.vence ? 'vence ' + x.vence.split('-').reverse().join('/') : ''].filter(Boolean).join(' · ');
   return '<div class="fila-liq' + (x.hecho ? ' hecha' : '') + '"><button class="tic' + (x.hecho ? ' on' : '') + '" data-lq="hecho" data-x="' + esc(x.id) + '" aria-pressed="' + !!x.hecho + '" aria-label="' + (x.tipo === 'Ingreso' ? 'Cobrado' : 'Pagado') + ': ' + esc(x.persona || x.concepto) + '"></button>' +
-    '<button class="cu" data-lq="editar" data-x="' + esc(x.id) + '"><b>' + esc(x.persona || x.concepto) + (x.pend ? ' <span class="pend">⏳</span>' : '') + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</button><span class="monto">' + plata(mon) + '</span></div>';
+    '<button class="cu" data-lq="editar" data-x="' + esc(x.id) + '"><b>' + esc(x.persona || x.concepto) + (x.pend ? ' <span class="pend">⏳</span>' : '') + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</button><span class="monto">' + plata(mon) + '</span>' + ((x.tipo === 'Reparto' || (x.tipo === 'Gasto' && x.persona)) && mon > 0 && !x.pend ? botonRec('pago', x.show || S.liqId, x.id) : '') + '</div>';
 }
 function formLiq(e) {
   const rep = e.tipo === 'Reparto', v = e.v;
