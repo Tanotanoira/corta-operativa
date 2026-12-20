@@ -5,8 +5,9 @@ name: Espejo en GitLab
 # Si alguien reescribe la historia de main en GitHub, GitLab (main protegida) lo rechaza y el workflow falla: la copia vieja queda a salvo.
 # Corre en cada push, al terminar cada publicación (para llevar la etiqueta v-…), una vez por día y a mano.
 # Configuración (la carga Tano, nunca va en el código):
-#   - Secreto GITLAB_TOKEN: token de GitLab con permiso write_repository.
-#   - Variable GITLAB_REPO: ruta del proyecto en gitlab.com, por ejemplo "usuario/corta-operativa".
+#   - Secreto GITLAB_SSH_KEY: clave privada de una "deploy key" con escritura del proyecto en GitLab (la pública está en GitLab →
+#     Settings → Repository → Deploy keys). Solo sirve para ese proyecto. Se generó en la PC y se cargó sin mostrarla.
+#   - Variable GITLAB_REPO: ruta del proyecto en gitlab.com (corta-producciones-group/app-corta).
 # Si falta algo o el token venció, el workflow falla y GitHub avisa por mail.
 on:
   push:
@@ -33,20 +34,23 @@ jobs:
     steps:
       - name: Copiar el repo a GitLab
         env:
-          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          GITLAB_SSH_KEY: ${{ secrets.GITLAB_SSH_KEY }}
           GITLAB_REPO: ${{ vars.GITLAB_REPO }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if [ -z "${GITLAB_TOKEN}" ] || [ -z "${GITLAB_REPO}" ]; then
-            echo "::error::Falta configurar el secreto GITLAB_TOKEN o la variable GITLAB_REPO (Settings → Secrets and variables → Actions)."
+          if [ -z "${GITLAB_SSH_KEY}" ] || [ -z "${GITLAB_REPO}" ]; then
+            echo "::error::Falta configurar el secreto GITLAB_SSH_KEY o la variable GITLAB_REPO (Settings → Secrets and variables → Actions)."
             exit 1
           fi
           # Las credenciales van en cabeceras, nunca en la URL, para que no aparezcan en el log.
           GH_AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
-          GL_AUTH=$(printf 'oauth2:%s' "$GITLAB_TOKEN" | base64 -w0)
           echo "::add-mask::$GH_AUTH"
-          echo "::add-mask::$GL_AUTH"
+          # Clave SSH solo en el disco del runner, con permisos 600; huella de gitlab.com verificada con ssh-keyscan.
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$GITLAB_SSH_KEY" > ~/.ssh/gitlab && chmod 600 ~/.ssh/gitlab
+          ssh-keyscan -t ed25519 gitlab.com >> ~/.ssh/known_hosts 2>/dev/null
+          export GIT_SSH_COMMAND='ssh -i ~/.ssh/gitlab -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes'
 
           git -c http.extraHeader="Authorization: Basic $GH_AUTH" \
             clone --bare --quiet "https://github.com/${GITHUB_REPOSITORY}.git" repo.git
@@ -55,8 +59,7 @@ jobs:
           # Solo ramas y etiquetas (no las referencias internas de los pull requests de GitHub).
           # Ramas de trabajo (claude/…) pueden actualizarse aunque se hayan rebaseado; main está protegida en GitLab.
           # Las etiquetas no se pisan nunca. Nada se borra en GitLab.
-          git -c http.extraHeader="Authorization: Basic $GL_AUTH" \
-            push "https://gitlab.com/${GITLAB_REPO}.git" \
+          git push "git@gitlab.com:${GITLAB_REPO}.git" \
             '+refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'
 
           echo "Copiado a gitlab.com/${GITLAB_REPO}: $(git for-each-ref refs/heads | wc -l) ramas y $(git for-each-ref refs/tags | wc -l) etiquetas."
