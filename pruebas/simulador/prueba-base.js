@@ -258,6 +258,18 @@ if (tiene('panelApp_')) intento('panel de Tano', () => {
   ok(!B.api(B.links.ana, { op: 'panel' }).ok, 'el panel es solo para Tano');
 });
 
+if (tiene('avanceDatos_')) intento('link de avance para el venue', () => {
+  const r = B.api(B.links.tano, { op: 'avanceLink', show: 'S02' });
+  const clave = (/avance\/([a-f0-9]{32})$/.exec(r.url || '') || [])[1];
+  ok(r.ok && clave, 'arma el link de avance de S02');
+  ok(B.api(B.links.tano, { op: 'avanceLink', show: 'S02' }).url === r.url, 'pedirlo de nuevo da el mismo link');
+  const d = require('vm').runInContext('avanceDatos_(' + JSON.stringify(clave) + ')', B.ctx);
+  ok(d && d.id === 'S02' && Array.isArray(d.horarios) && Array.isArray(d.reqs) && !('arreglo' in d) && !JSON.stringify(d).match(/DNI|\$ /), 'datos públicos: sin plata ni DNI');
+  const n = B.api(B.links.tano, { op: 'avanceLink', show: 'S02', renovar: true });
+  ok(n.url !== r.url && require('vm').runInContext('avanceDatos_(' + JSON.stringify(clave) + ')', B.ctx) === null, 'renovar anula el link anterior');
+  ok(!B.api(B.links.ana, { op: 'avanceLink', show: 'S02' }).ok, 'quien no tiene el show no arma el link');
+});
+
 if (tiene('planillaHosp_')) intento('hospitality', () => {
   const c = require('vm').runInContext("cuentaHosp_([{ nombre: 'Uno', puesto: 'Sonidista' }, { nombre: 'Dos', puesto: 'Luces' }, { nombre: 'Tres', puesto: 'Stage' }, { nombre: 'Cuatro', puesto: 'Stage' }], { uno: { r: 'Celíaco', d: '' }, dos: { r: '', d: '' }, tres: { r: 'Otro', d: 'sin lactosa' } })", B.ctx);
   ok(c.total === 4 && c.comunes === 1 && c.grupos.find(g => g.r === 'Celíaco').n === 1 && c.grupos.find(g => g.r === 'Otro').detalle[0] === 'sin lactosa', 'cuenta: comunes, sin TACC y otra con detalle');

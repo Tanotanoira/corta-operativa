@@ -19,6 +19,7 @@ function jsonOut_(o) { return ContentService.createTextOutput(JSON.stringify(o))
 
 function doGet(e) {
   const q = (e && e.parameter) || {};
+  if (q.avance) { const d = avanceDatos_(q.avance); return jsonOut_(d ? { ok: true, avance: d } : { ok: false }); } // Avance.js: página para el venue
   if (q.cal) { // calendario personal (Ics.js), lo pide el Worker de la app
     const t = icsCalendario_(q.cal, q.posteos === '1');
     return t ? ContentService.createTextOutput(t).setMimeType(ContentService.MimeType.ICAL) : ContentService.createTextOutput('No existe').setMimeType(ContentService.MimeType.TEXT);
@@ -50,7 +51,8 @@ function doPost(e) {
       const datos = datosApp_(yo);
       return jsonOut_(PERF_ ? { ok: true, datos: datos, perf: PERF_.l } : { ok: true, datos: datos });
     }
-    if (req.op === 'panel') return jsonOut_(panelApp_(yo));
+    if (req.op === 'avanceLink') return jsonOut_(avanceLinkApp_(yo, String(req.show || ''), !!req.renovar));
+  if (req.op === 'panel') return jsonOut_(panelApp_(yo));
   if (req.op === 'recibo') return jsonOut_(emitirRecibo_(yo, { show: String(req.show || ''), tipo: String(req.tipo || ''), ref: String(req.ref || '') }));
   if (req.op === 'historial') return jsonOut_(historialStaff_(yo, String(req.nombre || '')));
   if (req.op === 'staffNota') return jsonOut_(notaStaff_(yo, String(req.nombre || ''), String(req.notas || '')));

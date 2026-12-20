@@ -55,6 +55,8 @@ Los pedidos de `PEDIDOS-TANO.md` y los que Tano pidió aparte, cada uno con su P
 | #26 | **Recibos** de pago y comprobantes de cobro en PDF, numerados por año (B7). No son factura electrónica | `Recibos.js`, `recibos.js` |
 | #27 | **Panel de Tano** (B3) | `Panel.js`, `panel.js` |
 | #28 | **Grilla de Instagram** (B4) | `grilla.js` |
+| #29 | Convocatorias: de Europa solo España, toda América, sin las de músicos de otro país o provincia | `scripts/convocatorias.mjs` |
+| #30 | **Qué cambió desde tu última entrada** (Hoy), **clima** del show en Hoy (Open-Meteo, sin clave) y **link de avance para el venue** (`/avance/<clave>`, solo lectura, sin plata ni datos del staff) | `pulido.js`, `Avance.js`, `app-corta/avance.js` |
 
 Pestañas nuevas que se crean solas: **Avisos**, **Avisos cola**, **Setlists**, **Reemplazos (app)**, **Liquidación (app)**, **Convocatorias**, **Staff notas (app)**, **Recibos**, **Datos de Corta** (la completa Tano: razón social, CUIT, domicilio, IVA) y **Problemas app**. Columna nueva: **Posteos** → Anuncio (al final).
 

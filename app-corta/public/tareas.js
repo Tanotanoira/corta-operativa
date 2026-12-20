@@ -68,7 +68,7 @@ function vistaHoy() {
     izq += cardAhora(f, esHoy, filas);
     izq += '<div class="card hoja">' + (filas.length ? cronograma(filas, esHoy, shows.length > 1 ? f.venue : '') : '<div class="t1">Cronograma</div><div class="t2" style="margin:4px 0 2px">Todavía no hay horarios cargados para este día.</div>') +
       accesosShow(f, 'mapa') + (filas.length ? '' : '<button class="btn s" style="margin-top:10px" data-show="' + esc(f.id) + '" data-tab="hoja">Cargar horarios</button>') + '</div>';
-    der += cardStaff(f, esHoy ? 'Staff de hoy' : 'Staff · ' + fechaCorta(f)) + (esHoy ? cardHosp(f, true) : '') + avisoVenc([f], shows.length > 1);
+    der += cardClima(f) + cardStaff(f, esHoy ? 'Staff de hoy' : 'Staff · ' + fechaCorta(f)) + (esHoy ? cardHosp(f, true) : '') + avisoVenc([f], shows.length > 1);
   });
   else {
     hojaDe(sel).forEach(hj => { izq += '<div class="card hoja">' + cronograma(hj.filas, esHoy, hj.d.titulo) + '</div>'; });
@@ -76,7 +76,7 @@ function vistaHoy() {
     if (nx) {
       izq += '<div class="card prox"><div class="tap" data-show="' + esc(nx.id) + '"><div class="cuenta">Próximo show · ' + esc(enDias(diasA(nx)).toLowerCase()) + '</div><div class="q">' + esc(nx.venue || SIN_LUGAR) + '</div>' +
         '<div class="fila" style="margin-top:6px">' + avatar(nx.cat || nx.artista, 30) + '<div class="t2">' + esc([nx.artista, nx.ciudad, fechaCorta(nx)].filter(Boolean).join(' · ')) + '</div></div></div>' + accesosShow(nx, 'hoja') + '</div>';
-      der += cardStaff(nx, 'Staff del próximo show');
+      der += cardClima(nx) + cardStaff(nx, 'Staff del próximo show');
     } else if (!izq) izq += '<div class="vacio">No tenés fechas próximas.</div>';
     der += avisoVenc(prox.filter(f => diasA(f) <= DIAS_RESOLVER));
   }
@@ -84,7 +84,7 @@ function vistaHoy() {
   const ch = choques();
   if (ch.length) der += '<h2 class="sec">Choques de agenda</h2>' + ch.map(c => '<div class="card alerta"><div class="t1">' + esc(c.nombre) + ' está en ' + c.shows.length + ' shows el ' + esc(fechaCorta(c.shows[0])) + '</div><div class="links">' + c.shows.map(f => '<button class="btn s" data-show="' + esc(f.id) + '" data-tab="staff">' + esc(f.venue || f.artista) + '</button>').join('') + '</div></div>').join('');
   izq += cardMapaDia(claves.flatMap(c => diasHoja(c).filter(x => x.d.fecha === sel).map(x => x.d)), shows, sel); // mapa.js: los lugares del día (todas las hojas)
-  izq = cardPosteosDia(sel) + (sel === hoyISO() ? cardCobrosHoy() : '') + izq; // posteos.js: solo si ese día hay algo para postear
+  izq = cardCambios() + cardPosteosDia(sel) + (sel === hoyISO() ? cardCobrosHoy() : '') + izq; // posteos.js: solo si ese día hay algo para postear
   return h + '<div class="hoy"><div>' + izq + '</div><div>' + der + '</div></div>';
 }
 
