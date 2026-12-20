@@ -46,12 +46,17 @@ function doPost(e) {
     }
     const yo = quienApp_(req.k);
     if (!yo) return jsonOut_({ ok: false, error: 'auth', msg: 'Este link no es válido. Pedile a Tano el tuyo.' });
+    // integrantes de banda (GiraDia.js): solo leen sus datos y reciben avisos
+    if (yo.banda && ['datos', 'sync', 'pushSub', 'pushProbar'].indexOf(req.op) < 0) return jsonOut_({ ok: false, msg: 'Tu link es de solo lectura.' });
     if (req.op === 'datos') {
       if (req.perf && yo.esTano) PERF_ = { t0: Date.now(), push: function (x) { (this.l = this.l || []).push(x); } };
       const datos = datosApp_(yo);
       return jsonOut_(PERF_ ? { ok: true, datos: datos, perf: PERF_.l } : { ok: true, datos: datos });
     }
-    if (req.op === 'pagoTodos') return jsonOut_(pagoTodosApp_(yo, String(req.show || '')));
+    if (req.op === 'bandaLink') return jsonOut_(bandaLinkApp_(yo, req));
+  if (req.op === 'bandaLista') return jsonOut_(bandaListaApp_(yo, String(req.artista || '')));
+  if (req.op === 'bandaBaja') return jsonOut_(bandaBajaApp_(yo, req));
+  if (req.op === 'pagoTodos') return jsonOut_(pagoTodosApp_(yo, String(req.show || '')));
   if (req.op === 'avanceLink') return jsonOut_(avanceLinkApp_(yo, String(req.show || ''), !!req.renovar));
   if (req.op === 'panel') return jsonOut_(panelApp_(yo));
   if (req.op === 'recibo') return jsonOut_(emitirRecibo_(yo, { show: String(req.show || ''), tipo: String(req.tipo || ''), ref: String(req.ref || '') }));
@@ -189,6 +194,7 @@ function hojaRutaApp_(docId) {
 }
 
 function datosApp_(yo) {
+  if (yo.banda) return datosBandaApp_(yo); // GiraDia.js
   const ss = base_(), nom = yo.nombre.toLowerCase();
   const hoy = soloDia_(new Date()), desde = new Date(hoy.getTime() - APP.diasAtras * 86400000);
   try { limpiarEditados_(); } catch (e) { console.error('editados: ' + e); }
@@ -255,7 +261,7 @@ function datosApp_(yo) {
   let conv = []; try { conv = convocatoriasApp_(ss); } catch (e) { console.error('convocatorias: ' + e); } // Convocatorias.js
   let liq = {}; try { liq = liqApp_(ss, yo, fechas.filter(f => f.conta).map(f => f.id).concat(fin.shows.filter(x => x.liq).map(x => x.id))); } catch (e) { console.error('liquidación app: ' + e); } // Liquidacion.js
   const hdrs = hdrsApp_(ss, fechas, giras), pend = pendApp_(ss, yo, fechas), lugares = lugaresApp_(ss, fechas), adj = adjApp_(ss, fechas), alim = alimApp_(ss); marca_('hojas, pendientes, lugares, adjuntos');
-  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano, conta: !!yo.esTano || fechas.some(f => f.conta) || fin.shows.some(x => x.liq) }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrs, pendCfg: pendCfg_(yo), pend: pend, lugares: lugares, staffDir: staffDir, gastos: gastos, adj: adj, alim: alim, fin: fin, posteos: posteos, invitados: invitados, setlists: setlists, liq: liq, conv: conv, equipo: equipo_(ss).map(p => p.nombre).filter(Boolean), tano: tano,
+  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano, conta: !!yo.esTano || fechas.some(f => f.conta) || fin.shows.some(x => x.liq) }, fechas: fechas, giras: giras, hojas: hojas, hdrs: hdrs, pendCfg: pendCfg_(yo), pend: pend, lugares: lugares, staffDir: staffDir, gastos: gastos, adj: adj, alim: alim, fin: fin, posteos: posteos, invitados: invitados, setlists: setlists, liq: liq, conv: conv, equipo: equipo_(ss).map(p => p.nombre).filter(Boolean), tano: tano, pasos: (() => { try { return pasosApp_(ss, [...new Set(fechas.map(f => f.gira || f.id))]); } catch (e) { console.error('pasos: ' + e); return {}; } })(),
     puestos: STF.puestos, conf: STF.conf, roles: CONT.roles, ts: new Date().toISOString() };
 }
 
@@ -293,6 +299,7 @@ function syncApp_(yo, ops) {
       if (hechos[op.uid]) { out.push({ uid: op.uid, estado: 'ok', repetido: true }); return; }
       let r;
       try {
+        if (yo.banda) throw new Error('Tu link es de solo lectura.');
         if (op.tipo === 'gasto') r = opGasto_(yo, op);
         else if (op.tipo === 'staff') r = opStaff_(yo, op);
         else if (op.tipo === 'persona') r = opPersona_(yo, op);
@@ -314,6 +321,7 @@ function syncApp_(yo, ops) {
         else if (op.tipo === 'liq') r = opLiq_(yo, op); // Liquidacion.js
         else if (op.tipo === 'conv') r = opConv_(yo, op); // Convocatorias.js
         else if (op.tipo === 'pago') r = opPago_(yo, op); // PagoTodos.js
+        else if (op.tipo === 'paso') r = opPaso_(yo, op); // GiraDia.js
         else r = { estado: 'error', msg: 'Tipo de cambio desconocido' };
       } catch (e) { console.error(e); r = { estado: 'error', msg: String((e && e.message) || e) }; }
       r.uid = op.uid;
@@ -324,6 +332,7 @@ function syncApp_(yo, ops) {
       if (r.estado === 'ok' && op.tipo === 'cobro') subirVer_('fin');
       if (r.estado === 'ok' && (op.tipo === 'fecha' || op.tipo === 'gira')) { subirVer_('fin'); subirVer_('gst'); } // cambian las opciones de gastos y los finalizados
       if (r.estado === 'conflicto' || r.estado === 'error') anotarProblema_(yo, op, r); // para el Panel de Tano
+      if (r.estado === 'ok' && op.tipo === 'hoja' && op.avisar) { try { avisoGira_(base_(), yo, String(op.clave), 'Cambió un horario', String(op.avisar).slice(0, 200), 'horario-' + op.uid); } catch (e) { console.error('aviso horario: ' + e); } }
       if (r.estado === 'ok') { h.appendRow([new Date(), yo.nombre, op.uid, op.tipo, r.resumen || '', r.antes || '']); hechos[op.uid] = true; }
       out.push(r);
     });

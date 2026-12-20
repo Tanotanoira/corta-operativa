@@ -243,6 +243,10 @@ header h1{min-width:0}header h1 small{white-space:nowrap;overflow:hidden;text-ov
 .sec .cuenta{font-weight:650;letter-spacing:0;text-transform:none;color:var(--mut);margin-left:6px;font-variant-numeric:tabular-nums}
 .fila-inv{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 0;text-align:left;color:var(--tx);font:inherit;cursor:pointer}
 .fila-inv:last-of-type{border-bottom:0}
+/* Modo gira (gira.js) */
+.gpasos{display:flex;flex-direction:column}.gpaso{display:flex;align-items:center;gap:10px;min-height:52px;border-bottom:1px solid var(--line)}.gpaso:last-child{border:0}.gpaso.hecho .gq b{text-decoration:line-through;color:var(--mut)}.gpaso.sig{background:var(--nbg);border-radius:10px;padding:0 6px}
+.gpaso .gh{min-width:58px;min-height:44px;border:0;background:none;color:var(--tx);font:inherit;font-weight:700;font-variant-numeric:tabular-nums;text-align:left;display:flex;align-items:center}button.gh{text-decoration:underline dotted;cursor:pointer}.gq{display:flex;flex-direction:column;flex:1;min-width:0}.gh-ed{display:flex;gap:6px;align-items:center}.gh-ed input{width:auto}
+.gpaso .tic{width:26px;height:26px;border-radius:50%;border:2px solid var(--mut);background:none;position:relative;flex:none;padding:0;display:grid;place-items:center;color:var(--bg);font-weight:800;font-size:14px;font-family:inherit} .gpaso .tic.on{background:var(--ok);border-color:var(--ok)} .gpaso .tic.on::before{content:"\2713"}
 /* Pago a todos (pagotodos.js) */
 .chip.pt{cursor:pointer;font:inherit;font-size:13px;min-height:32px}
 /* Pulido (pulido.js) */
@@ -324,5 +328,6 @@ header h1{min-width:0}header h1 small{white-space:nowrap;overflow:hidden;text-ov
 <script src="/grilla.js"></script>
 <script src="/pulido.js"></script>
 <script src="/pagotodos.js"></script>
+<script src="/gira.js"></script>
 </body>
 </html>

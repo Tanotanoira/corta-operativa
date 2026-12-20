@@ -4,7 +4,7 @@ ICO.fin = svg('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>');
 ICO.conta = svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>');
 ICO.mas = svg('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>');
 const COBROS = ['Sin cobrar', 'Parcial', 'Cobrado'], NIVEL_COBRO = { 'Sin cobrar': 'bad', Parcial: 'warn', Cobrado: 'ok' };
-const TITULOS = { hoy: 'Hoy', tareas: 'Pendientes', fechas: 'Fechas', fin: 'Finalizados', conta: 'Contabilidad', gastos: 'Gastos', equipo: 'Equipo', pend: 'Por subir', mas: 'Más', posteos: 'Posteos', buscar: 'Buscar', calsus: 'Calendario', avisos: 'Avisos', liq: 'Liquidación', conv: 'Convocatorias', pagos: 'Pago a todos', panel: 'Panel' };
+const TITULOS = { hoy: 'Hoy', tareas: 'Pendientes', fechas: 'Fechas', fin: 'Finalizados', conta: 'Contabilidad', gastos: 'Gastos', equipo: 'Equipo', pend: 'Por subir', mas: 'Más', posteos: 'Posteos', buscar: 'Buscar', calsus: 'Calendario', avisos: 'Avisos', liq: 'Liquidación', conv: 'Convocatorias', pagos: 'Pago a todos', banda: 'Banda', panel: 'Panel' };
 
 /* ---------- Avisos de error junto al campo ---------- */
 function marcarFalta(sels, msg) {
@@ -120,7 +120,8 @@ function vistaMas() {
   return (S.datos && S.datos.yo.esTano ? '<div class="card"><button class="stf" data-v="panel"><span class="fila" style="gap:12px">' + svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>') + '<span>Panel</span></span><span class="t2">></span></button></div>' : '') +
     '<div class="card">' + xs.map(t => '<button class="stf" data-v="' + t[0] + '"><span class="fila" style="gap:12px">' + t[2] + '<span>' + t[1] + '</span></span><span class="t2">›</span></button>').join('') +
     '<button class="stf" data-v="pend"><span class="fila" style="gap:12px">' + ICO.nube + '<span>Por subir</span></span><span class="t2">' + (S.cola.length ? S.cola.length + ' ›' : '›') + '</span></button>' +
-    '<button class="stf" data-v="conv"><span class="fila" style="gap:12px">' + svg('<path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/>') + '<span>Convocatorias, festivales y mercados</span></span><span class="t2">' + (typeof convNuevas === 'function' && convNuevas() ? convNuevas() + ' nuevas >' : '>') + '</span></button>' +
+    (esBanda() ? '' : '<button class="stf" data-v="banda"><span class="fila" style="gap:12px">' + ICO.gente + '<span>Banda: acceso a la app</span></span><span class="t2">></span></button>') +
+    (esBanda() ? '' : '<button class="stf" data-v="conv"><span class="fila" style="gap:12px">' + svg('<path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/>') + '<span>Convocatorias, festivales y mercados</span></span><span class="t2">' + (typeof convNuevas === 'function' && convNuevas() ? convNuevas() + ' nuevas >' : '>') + '</span></button>') +
     '<button class="stf" data-v="avisos"><span class="fila" style="gap:12px">' + svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/>') + '<span>Avisos</span></span><span class="t2">' + (typeof avCfg === 'function' && avCfg() && avCfg().on ? 'Activados >' : '>') + '</span></button>' +
     '<button class="stf" data-v="calsus"><span class="fila" style="gap:12px">' + ICO.cal + '<span>Sumar a mi calendario</span></span><span class="t2">›</span></button>' +
     '<button class="stf" id="tema"><span class="fila" style="gap:12px">' + svg('<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>') + '<span>' + (document.documentElement.dataset.tema === 'claro' ? 'Pasar a modo oscuro' : 'Pasar a modo claro') + '</span></span><span class="t2">›</span></button></div>';

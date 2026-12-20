@@ -53,7 +53,7 @@ function avisoVenc(fs, uno) {
 
 function vistaHoy() {
   const hoy = hoyISO(), prox = S.datos.fechas.filter(f => { const n = diasA(f); return n !== null && n >= 0; });
-  const claves = [...new Set(S.datos.fechas.map(claveHoja))], hojaDe = iso => claves.map(c => filasDia(c, iso)).filter(Boolean);
+  const claves = [...new Set(S.datos.fechas.map(claveHoja))], hojaDe = iso => claves.map(c => { const x = filasDia(c, iso); return x && Object.assign(x, { clave: c }); }).filter(Boolean);
   const viajes = claves.flatMap(c => diasHoja(c).map(x => x.d.fecha)).filter(d => d && d >= hoy);
   const dias = [...new Set([hoy].concat(prox.map(f => f.fecha), viajes))].sort().slice(0, 10);
   const sel = dias.indexOf(S.hoyDia) >= 0 ? S.hoyDia : hoy, esHoy = sel === hoy, shows = prox.filter(f => f.fecha === sel);
@@ -66,12 +66,12 @@ function vistaHoy() {
   if (shows.length) shows.forEach(f => {
     const hj = filasDia(claveHoja(f), sel), filas = hj ? hj.filas : [];
     izq += cardAhora(f, esHoy, filas);
-    izq += '<div class="card hoja">' + (filas.length ? cronograma(filas, esHoy, shows.length > 1 ? f.venue : '') : '<div class="t1">Cronograma</div><div class="t2" style="margin:4px 0 2px">Todavía no hay horarios cargados para este día.</div>') +
+    izq += '<div class="card hoja">' + (filas.length ? cronoGira(claveHoja(f), sel, filas, esHoy, shows.length > 1 ? f.venue : '') : '<div class="t1">Cronograma</div><div class="t2" style="margin:4px 0 2px">Todavía no hay horarios cargados para este día.</div>') +
       accesosShow(f, 'mapa') + (filas.length ? '' : '<button class="btn s" style="margin-top:10px" data-show="' + esc(f.id) + '" data-tab="hoja">Cargar horarios</button>') + '</div>';
     der += cardClima(f) + cardStaff(f, esHoy ? 'Staff de hoy' : 'Staff · ' + fechaCorta(f)) + (esHoy ? cardHosp(f, true) : '') + avisoVenc([f], shows.length > 1);
   });
   else {
-    hojaDe(sel).forEach(hj => { izq += '<div class="card hoja">' + cronograma(hj.filas, esHoy, hj.d.titulo) + '</div>'; });
+    hojaDe(sel).forEach(hj => { izq += '<div class="card hoja">' + cronoGira(hj.clave, sel, hj.filas, esHoy, hj.d.titulo) + '</div>'; });
     const nx = prox.find(f => f.fecha > sel);
     if (nx) {
       izq += '<div class="card prox"><div class="tap" data-show="' + esc(nx.id) + '"><div class="cuenta">Próximo show · ' + esc(enDias(diasA(nx)).toLowerCase()) + '</div><div class="q">' + esc(nx.venue || SIN_LUGAR) + '</div>' +
@@ -215,6 +215,8 @@ async function guardarAlim(f, nombre, r, d) {
 
 /** Aplica en lo bajado un cambio que la Base ya aceptó (lo llama la sincronización). */
 function alSubir(op, x) {
+  if (op.tipo === 'paso') { const P = (S.datos.pasos = S.datos.pasos || {}), c = (P[op.clave] = P[op.clave] || {}), f = (c[op.fecha] = c[op.fecha] || {}); f[pasoK(op.paso)] = { hecho: !!op.v, quien: S.datos.yo.nombre, cuando: '' }; }
+  if ((op.tipo === 'paso' && op.v) || (op.tipo === 'hoja' && op.avisar)) fetch('/push/ya', { method: 'POST' }).catch(() => {}); // que el aviso salga ya, no en 5 min
   if (op.tipo === 'pago' && S.pagos && S.pagos[op.show]) { const P = S.pagos[op.show]; if (op.estado) P.estado = op.estado; else { const p = P.personas.find(y => y.nombre.toLowerCase() === op.persona.toLowerCase()); if (p) { p.pagado = !!op.v; p.quien = S.datos.yo.nombre; } if (P.personas.every(y => y.pagado)) P.estado = 'Pagado'; } DB.set('pagos', S.pagos); }
   if (op.tipo === 'adjunto') {
     const s = (S.datos.adj = S.datos.adj || {})[op.show] = (S.datos.adj[op.show] || {}), l = s[op.i] = (s[op.i] || []).filter(a => a.k !== op.k);

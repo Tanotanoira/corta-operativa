@@ -184,6 +184,7 @@ function render(suave) {
   if (!S.k || !S.datos) nav.innerHTML = '';
   else {
     const nV = nVencidos(), nP = nPosteosHoy(), todas = [['hoy', 'Hoy', ICO.hoy], ['tareas', 'Pendientes' + (nV ? '<span class="badge">' + nV + '</span>' : ''), ICO.tarea], ['fechas', 'Fechas', ICO.cal], ['posteos', 'Posteos' + (nP ? '<span class="badge">' + nP + '</span>' : ''), ICO.posteo]];
+    if (esBanda()) todas.splice(0, todas.length, ['hoy', 'Hoy', ICO.hoy], ['fechas', 'Fechas', ICO.cal]); // integrante de banda: solo lo suyo
     if (S.datos.yo.esTano || S.datos.yo.conta) todas.push(['conta', 'Contabilidad', ICO.conta]); // Tano, o responsable de alguna producción
     if ((S.datos.gastos || []).length) todas.push(['gastos', 'Gastos', ICO.plata]);
     const tabs = todas.slice(0, 5), extra = todas.slice(5); // lo que no entra en la barra va al botón ⋯
@@ -228,6 +229,7 @@ function render(suave) {
   else if (S.vista === 'conv') h += vistaConv();
   else if (S.vista === 'panel') h += vistaPanel();
   else if (S.vista === 'pagos') h += vistaPT();
+  else if (S.vista === 'banda') h += vistaBanda();
   else if (S.vista === 'ficha') h += vistaFicha();
   else h += vistaFechas();
   pintar(m, h, suave);
@@ -365,7 +367,7 @@ function vistaShow() {
     (nD !== null && nD >= 0 ? ' · ' + (nD === 0 ? 'hoy' : nD === 1 ? 'mañana' : 'en ' + nD + ' días') : '') + '</div></div></div>';
   h += '<div class="accesos">' + (lugar(f) ? '<a href="' + esc(mapa(f)) + '" target="_blank" rel="noopener">Cómo llegar</a>' : '') + '<button data-a="compartir">Compartir</button></div>';
   const nF = faltantes(f).length, lisV = staffVista(f), sinConf = lisV.filter(x => x.nombre && x.conf === 'Pendiente').length;
-  const tabs = [['resumen', 'Resumen', nF], ['staff', 'Staff', sinConf], ['hoja', 'Hoja', 0], ['contactos', 'Contactos', 0], ['invitados', 'Invitados', 0]];
+  const tabs = esBanda() ? [['resumen', 'Resumen', 0], ['hoja', 'Hoja', 0]] : [['resumen', 'Resumen', nF], ['staff', 'Staff', sinConf], ['hoja', 'Hoja', 0], ['contactos', 'Contactos', 0], ['invitados', 'Invitados', 0]];
   h += '<div class="seg seg5">' + tabs.map(t => '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '">' + t[1] + (t[2] ? ' <span class="nb" aria-label="' + t[2] + (t[0] === 'staff' ? ' sin confirmar' : ' por resolver') + '">' + t[2] + '</span>' : '') + '</button>').join('') + '</div>';
   if (S.tab === 'staff') return h + tabStaff(f);
   if (S.tab === 'hoja') return S.ed ? editorHoja(f) : h + cardSetlist(f) + tabHoja(f);
