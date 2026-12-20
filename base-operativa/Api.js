@@ -35,11 +35,14 @@ function doPost(e) {
   return r;
 }
 
+/** Pedidos que solo leen: no esperan la copia de seguridad de una versión nueva (va en una tarea aparte). */
+const LECTURA_ = ['datos', 'tiempos', 'medir', 'panel', 'conta'];
+
 function doPostApp_(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return jsonOut_({ ok: false, error: 'pedido' }); }
   nuevoPerf_(req.op);
-  try { respaldoSiNuevaVersion_(); } catch (err) { console.error(err); } // Respaldo.js: copia antes de que el código nuevo escriba
+  try { if (LECTURA_.indexOf(req.op) >= 0) respaldoVersionAparte_(); else respaldoSiNuevaVersion_(); } catch (err) { console.error(err); } // Respaldo.js: copia antes de que el código nuevo escriba; si el pedido solo lee, la copia va aparte y no lo demora
   try {
     if (req.op === 'tiempos' || req.op === 'medir') { // Tiempos.js: GitHub (corta-respaldos) con la clave del respaldo, o Tano
       const ok = respaldoClaveOk_(req.token) || ((quienApp_(req.k) || {}).esTano);
@@ -52,6 +55,7 @@ function doPostApp_(e) {
     }
     if (req.op === 'convocatoriasCarga') { // búsqueda semanal de GitHub, con CONVOCATORIAS_TOKEN (Convocatorias.js)
       const r = cargaConvApp_(req.token, req.items);
+      if (r) try { subirVer_('base'); } catch (e) {} // Fase 1 (B): las convocatorias nuevas se ven al toque
       return jsonOut_(r ? Object.assign({ ok: true }, r) : { ok: false, error: 'auth' });
     }
     if (req.op === 'pushCola' || req.op === 'pushHecho') { // Worker de Cloudflare, con PUSH_TOKEN (Avisos.js)
@@ -181,6 +185,7 @@ function cacheJson_(clave, fn, seg) {
  *  Una sola búsqueda en Drive por carga; compara la hora de edición con la de la caché. */
 function limpiarEditados_() {
   const c = CacheService.getScriptCache(), ahora = Date.now(), ult = +(c.get('ult_chk') || 0) || ahora - 6 * 3600000;
+  if (ahora - ult < 60000) return; // Fase 1 (B): como mucho una vez por minuto; una edición a mano de un doc o planilla se ve en la app a más tardar en 1 min
   c.put('ult_chk', String(ahora), 21600);
   const desde = Utilities.formatDate(new Date(ult - 120000), 'UTC', "yyyy-MM-dd'T'HH:mm:ss");
   const it = DriveApp.searchFiles("modifiedDate > '" + desde + "' and trashed = false and (mimeType = 'application/vnd.google-apps.spreadsheet' or mimeType = 'application/vnd.google-apps.document')");
@@ -262,8 +267,8 @@ function datosApp_(yo) {
   marca_('fechas (' + fechas.length + ') sin staff ni hojas');
   if (PERF_) Object.keys(PERF_.suma).forEach(n => { const x = PERF_.p[PERF_.p.length - 1]; x[1] -= PERF_.suma[n].ms; }); // las sumas van aparte
   fechas.sort((a, b) => (a.fecha || '9999') < (b.fecha || '9999') ? -1 : (a.fecha || '9999') > (b.fecha || '9999') ? 1 : numId_(a.id) - numId_(b.id));
-  const staffDir = staffBase_(ss).filter(r => String(r[0]).trim()).map(r => ({ n: String(r[0]).trim(), rol: String(r[3] || ''), tel: String(r[4] || '') }))
-    .sort((a, b) => a.n.localeCompare(b.n, 'es'));
+  const staffDir = cacheJson_('sdir_' + verCache_('base'), () => staffBase_(ss).filter(r => String(r[0]).trim()).map(r => ({ n: String(r[0]).trim(), rol: String(r[3] || ''), tel: String(r[4] || '') }))
+    .sort((a, b) => a.n.localeCompare(b.n, 'es')), CRUDO.seg); // Fase 1 (B): se renueva con lo crudo
   marca_('directorio de staff');
   const gastos = [];
   const rms = roadManagers_();
@@ -279,7 +284,7 @@ function datosApp_(yo) {
   try { plataApp_(ss, yo, fechas); } catch (e) { console.error('plata: ' + e); } marca_('plata'); // Plata.js: seña y saldo (Tano y producciones propias)
   let invitados = {}; try { invitados = invitadosApp_(ss, fechas); } catch (e) { console.error('invitados: ' + e); } marca_('invitados');
   let setlists = {}; try { setlists = setlistsApp_(ss, fechas); } catch (e) { console.error('setlists: ' + e); } marca_('setlists'); // Setlists.js
-  let conv = []; try { conv = convocatoriasApp_(ss); } catch (e) { console.error('convocatorias: ' + e); } marca_('convocatorias'); // Convocatorias.js
+  let conv = []; try { conv = cacheJson_('conv_' + verCache_('base'), () => convocatoriasApp_(ss), CRUDO.seg); } catch (e) { console.error('convocatorias: ' + e); } marca_('convocatorias'); // Convocatorias.js
   let liq = {}; try { liq = liqApp_(ss, yo, fechas.filter(f => f.conta).map(f => f.id).concat(fin.shows.filter(x => x.liq).map(x => x.id))); } catch (e) { console.error('liquidación app: ' + e); } // Liquidacion.js
   marca_('liquidaciones');
   const hdrs = hdrsApp_(ss, fechas, giras); marca_('hojas de ruta (app)');

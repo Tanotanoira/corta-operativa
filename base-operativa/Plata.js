@@ -54,7 +54,8 @@ function cobroDePlan_(p) {
 
 /** Plata de cada show para la app (solo los que la persona puede ver: Tano o producciones propias). */
 function plataApp_(ss, yo, fechas) {
-  const planes = leerPlanes_(ss), cob = leerCobros_(ss);
+  // Fase 1 (B): Cobros en caché; se renueva con cualquier cambio de la app y con cada edición a mano de la Base ('fin')
+  const x = cacheJson_('plata_' + verCache_('fin'), () => ({ planes: leerPlanes_(ss), cob: leerCobros_(ss) }), 600), planes = x.planes, cob = x.cob;
   fechas.forEach(f => {
     if (!yo.esTano && !f.conta) return;
     const c = cob[f.id] || {};

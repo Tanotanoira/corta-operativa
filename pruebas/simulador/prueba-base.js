@@ -152,6 +152,19 @@ if (tiene('crudoApp_')) intento('Fase 1: caché', () => {
   const sh = B.ss.getSheetByName('Shows');
   vm.runInContext('alEditarShows', B.ctx)({ range: sh.getRange(5, 2), source: B.ss, value: 'x', oldValue: 'x' });
   ok('shows y giras' in B.api(B.links.ana, { op: 'datos' }).tiempos.partes, 'editar la Base a mano renueva la caché');
+  // B: directorio de staff, convocatorias y seña/saldo también en caché, y se renuevan
+  const bs = B.ss.getSheetByName('Base de staff');
+  const d1 = B.api(B.links.tano, { op: 'datos' }), d2 = B.api(B.links.tano, { op: 'datos' });
+  ok(sinTs(d1) === sinTs(d2), 'con directorio, convocatorias y seña/saldo en caché, la respuesta sigue idéntica');
+  bs.getRange(bs.getLastRow() + 1, 1, 1, 5).setValues([['Zzz Persona Nueva Inventada', '', '', 'Sonido', '']]);
+  ok(!B.api(B.links.tano, { op: 'datos' }).datos.staffDir.some(x => /Zzz Persona Nueva/.test(x.n)), 'escrito por un script, todavía no aparece (hasta 10 min)');
+  vm.runInContext('alEditarShows', B.ctx)({ range: bs.getRange(bs.getLastRow(), 1), source: B.ss, value: 'x', oldValue: '' });
+  ok(B.api(B.links.tano, { op: 'datos' }).datos.staffDir.some(x => /Zzz Persona Nueva/.test(x.n)), 'editado a mano en la Base de staff, aparece al toque');
+  bs.deleteRow(bs.getLastRow());
+  // B: la tarea de la copia de una versión nueva se borra sola
+  B.g.registro.triggers.length = 0;
+  try { vm.runInContext('ScriptApp.newTrigger("respaldoVersionAhora").timeBased().after(1000).create()', B.ctx); vm.runInContext('respaldoVersionAhora()', B.ctx); } catch (e) {}
+  ok(!vm.runInContext('ScriptApp.getProjectTriggers()', B.ctx).some(t => t.getHandlerFunction() === 'respaldoVersionAhora'), 'la tarea de la copia de versión se borra sola');
   const big = 'ñ'.repeat(130000), cache = B.ctx.CacheService.getScriptCache();
   vm.runInContext('guardarTrozos_', B.ctx)(cache, 'prueba_trozos', big, 600);
   ok(vm.runInContext('leerTrozos_', B.ctx)(cache, 'prueba_trozos') === big && cache.get('prueba_trozos_n') === '4', 'lo grande se guarda en trozos y vuelve entero');

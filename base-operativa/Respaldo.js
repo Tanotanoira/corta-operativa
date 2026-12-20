@@ -143,6 +143,21 @@ function respaldoSiNuevaVersion_() {
   } catch (e) { console.error('respaldo de versión: ' + e); } finally { lock.releaseLock(); }
 }
 
+/** Fase 1 (B): si el pedido solo lee, la copia de una versión nueva no lo demora (antes el primer pedido después de
+ *  publicar tardaba ~35 s): se programa una tarea que la hace enseguida. Si antes llega un pedido que escribe,
+ *  ese pedido la hace primero (respaldoSiNuevaVersion_), como siempre. */
+function respaldoVersionAparte_() {
+  if (typeof CODIGO_VERSION === 'undefined' || CODIGO_VERSION === 'dev') return;
+  const pr = propsP_();
+  if (pr.getProperty('respaldoVersion') === CODIGO_VERSION || pr.getProperty('respaldoProgramado') === CODIGO_VERSION) return;
+  pr.setProperty('respaldoProgramado', CODIGO_VERSION);
+  ScriptApp.newTrigger('respaldoVersionAhora').timeBased().after(1000).create();
+}
+function respaldoVersionAhora() {
+  try { respaldoSiNuevaVersion_(); }
+  finally { ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'respaldoVersionAhora') ScriptApp.deleteTrigger(t); }); }
+}
+
 /** Huella SHA-256 en hexadecimal. */
 function huella_(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join(''); }
 
