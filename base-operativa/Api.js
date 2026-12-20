@@ -50,7 +50,8 @@ function doPost(e) {
       const datos = datosApp_(yo);
       return jsonOut_(PERF_ ? { ok: true, datos: datos, perf: PERF_.l } : { ok: true, datos: datos });
     }
-    if (req.op === 'recibo') return jsonOut_(emitirRecibo_(yo, { show: String(req.show || ''), tipo: String(req.tipo || ''), ref: String(req.ref || '') }));
+    if (req.op === 'panel') return jsonOut_(panelApp_(yo));
+  if (req.op === 'recibo') return jsonOut_(emitirRecibo_(yo, { show: String(req.show || ''), tipo: String(req.tipo || ''), ref: String(req.ref || '') }));
   if (req.op === 'historial') return jsonOut_(historialStaff_(yo, String(req.nombre || '')));
   if (req.op === 'staffNota') return jsonOut_(notaStaff_(yo, String(req.nombre || ''), String(req.notas || '')));
   if (req.op === 'hospSheet') return jsonOut_(planillaHosp_(yo, String(req.show || '')));
@@ -318,6 +319,7 @@ function syncApp_(yo, ops) {
       if (r.estado === 'ok' && op.tipo === 'gasto') subirVer_('gst');
       if (r.estado === 'ok' && op.tipo === 'cobro') subirVer_('fin');
       if (r.estado === 'ok' && (op.tipo === 'fecha' || op.tipo === 'gira')) { subirVer_('fin'); subirVer_('gst'); } // cambian las opciones de gastos y los finalizados
+      if (r.estado === 'conflicto' || r.estado === 'error') anotarProblema_(yo, op, r); // para el Panel de Tano
       if (r.estado === 'ok') { h.appendRow([new Date(), yo.nombre, op.uid, op.tipo, r.resumen || '', r.antes || '']); hechos[op.uid] = true; }
       out.push(r);
     });
