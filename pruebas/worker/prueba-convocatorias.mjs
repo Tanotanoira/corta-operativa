@@ -1,5 +1,5 @@
 // Prueba de la búsqueda semanal de convocatorias (scripts/convocatorias.mjs) con Google Noticias simulado.
-import { leerRss, buscar, firma, BUSQUEDAS } from '../../scripts/convocatorias.mjs';
+import { leerRss, buscar, firma, BUSQUEDAS, FUERA } from '../../scripts/convocatorias.mjs';
 const res = [], ok = (c, m) => res.push((c ? 'OK    ' : 'FALLA ') + m);
 const rss = items => '<rss><channel>' + items.map(([t, l, s]) => '<item><title><![CDATA[' + t + ']]></title><link>' + l + '</link><pubDate>Mon, 14 Dec 2026 10:00:00 GMT</pubDate><source url="x">' + s + '</source></item>').join('') + '</channel></rss>';
 const xs = leerRss(rss([['Festival Inventado abre la convocatoria para bandas - Diario &amp; Cía', 'https://news.example/1', 'Diario & Cía']]));
@@ -14,5 +14,22 @@ const falso = async () => { pedidos++; return new Response(rss([
 const r = await buscar(falso);
 ok(pedidos === BUSQUEDAS.length, 'hace una búsqueda por cada tema (' + BUSQUEDAS.length + ')');
 ok(r.length === 1 && /Festival Inventado/.test(r[0].titulo) && r[0].query, 'se queda con una sola, sin lo que no es música ni lo que no es convocatoria');
+// Filtro de región (pedido de Tano 19/12): España y toda América sí; resto de Europa y otros continentes no; solo-locales no.
+{
+  const { sirve } = await import(new URL('../../scripts/convocatorias.mjs', import.meta.url));
+  const casos = [
+    ['Mad Cool Talent by Vibra Mahou abre la convocatoria de su próxima edición', true],
+    ['Tu banda podría ser parte del festival: Lollapalooza Chile abre la convocatoria del Concurso de Bandas Kidzapalooza 2027', true],
+    ['Festival Tunjuelito Territorio Rock abre inscripciones para su décima edición en el sur de Bogotá', true],
+    ['BIME Bilbao abre la convocatoria de showcases', true],
+    ['Abierta la convocatoria del Hangfoglaló para artistas emergentes húngaros', false],
+    ['Jazz en el Lago 2027: el festival abre la convocatoria para músicos y bandas mendocinas', false],
+    ['Festival de París abre convocatoria para bandas', false],
+    ['Convocatoria para bandas uruguayas en el Montevideo Rock', false],
+    ['Convocatoria abierta a bandas de todo el país para el Cosquín Rock', true],
+    ['Cinco grupos se enfrentan este viernes en la final del certamen de bandas emergentes', null]
+  ];
+  casos.forEach(([t, esp]) => esp === null ? ok(FUERA.test(t), 'afuera (ya no es convocatoria): ' + t.slice(0, 60)) : ok(sirve(t) === esp, (esp ? 'entra: ' : 'afuera: ') + t.slice(0, 70)));
+}
 console.log(res.join('\n')); const f = res.filter(x => x.startsWith('FALLA'));
 console.log('\n' + (f.length ? f.length + ' FALLAS' : 'Todo bien') + ' · ' + (res.length - f.length) + ' pruebas OK'); process.exit(f.length ? 1 : 0);
