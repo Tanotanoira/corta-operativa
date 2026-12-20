@@ -61,7 +61,12 @@ Leer antes: `docs/traspaso-agente.md` (reglas de trabajo, commits, pruebas), `CL
 - **Lo crudo de Shows, Giras y Contactos** queda 10 min en caché (`crudoApp_`, en trozos de 40 KB, con las fechas reconstruidas), sin filtrar por persona. Se renueva con cualquier cambio desde la app y con cualquier edición a mano. **Lo que escriban otros scripts o menús de la planilla aparece en la app a más tardar en 10 min** (lo acepta el plan).
 - `verCache_` ya no vuelve a "0" cuando se pierde la versión (antes podía devolver datos viejos de esa clave).
 - Simulador: la respuesta con caché es **idéntica** a leer la Base; cada uno sigue viendo solo lo suyo.
-- Números: ver abajo (antes / después).
+- **Números (lectura completa como Tano, misma medición que la Fase 0):**
+  - Antes: 7,8–9,9 s con caché caliente y 22,6 s con caché vencida.
+  - **Después: 3,3–3,6 s.** Shows y giras sale de la caché y ya no aparece entre lo que más pesa.
+  - Lo que queda son unos 0,3–0,7 s cada parte: antes de leer (link, respaldo), editados, planillas de staff, seña y saldo, hojas de ruta y convocatorias.
+- **Ojo:** el primer pedido después de cada publicación tarda unos 35 s, porque hace la copia de seguridad de la Base (`respaldoSiNuevaVersion_`) y además arranca con las cachés vacías. Lo paga quien abre primero. Idea para después: que la copia la haga el propio workflow de Publicar, no el pedido de un usuario.
+- Pendiente: medir con uso real durante algunos días (mediana y p90 de `datos` en `corta-respaldos/tiempos/`) y con el Panel → Velocidad del celu de Tano.
 
 ## Fase 2: lectura directa desde Cloudflare (el cambio grande)
 **Lo hace Tano, guiado; nunca pasa por el chat:**

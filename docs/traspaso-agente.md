@@ -5,7 +5,7 @@
 Si este agente se queda sin tokens, otro con los mismos accesos (PC de Tano por Claude Desktop, D:\Corta Scripts, gh autenticado, conectores Google, navegador integrado con sesión de GitLab) sigue desde acá. Leer antes: CLAUDE.md, NOVEDADES.md.
 
 ## PRÓXIMO TRABAJO: velocidad de la app
-**Estado (20/12, 17:30, agente del otro integrante):** Fase 0 hecha y publicada (PR #36 + arreglo de lectura de links). Números en el plan, sección "Resultado de la Fase 0". Siguiente: Fase 1, con las prioridades que salieron de los números (ver el plan: finalizados y gastos con caché vencida suman 15 s; mediana real 9,3 s, p90 18,3 s). El simulador ya tiene caché real en memoria (`registro.cache`), así que se puede probar. Mediciones en `corta-respaldos/tiempos/`.
+**Estado (20/12, 18:30, agente del otro integrante):** Fase 0 (PR #36, #38, #39) y **Fase 1 (PR #40) hechas y publicadas**. La lectura completa como Tano bajó de 8–22 s a 3,3–3,6 s (detalle en el plan). Siguiente: juntar unos días de números reales y, si hace falta, la Fase 2, que necesita la cuenta de servicio de Google de Tano. El simulador tiene caché real (`registro.cache`) y cada grupo de pruebas arranca con la caché de lo crudo limpia. Mediciones en `corta-respaldos/tiempos/`.
 Seguir **docs/plan-velocidad-lectura-directa.md**, en este orden:
 1. Fase 0: medir.
 2. Fase 1: caché en Apps Script.
