@@ -227,6 +227,7 @@ function render(suave) {
   else if (S.vista === 'liq') h += vistaLiq();
   else if (S.vista === 'conv') h += vistaConv();
   else if (S.vista === 'panel') h += vistaPanel();
+  else if (S.vista === 'pagos') h += vistaPT();
   else if (S.vista === 'ficha') h += vistaFicha();
   else h += vistaFechas();
   pintar(m, h, suave);

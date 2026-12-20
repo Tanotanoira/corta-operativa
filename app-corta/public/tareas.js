@@ -215,6 +215,7 @@ async function guardarAlim(f, nombre, r, d) {
 
 /** Aplica en lo bajado un cambio que la Base ya aceptó (lo llama la sincronización). */
 function alSubir(op, x) {
+  if (op.tipo === 'pago' && S.pagos && S.pagos[op.show]) { const P = S.pagos[op.show]; if (op.estado) P.estado = op.estado; else { const p = P.personas.find(y => y.nombre.toLowerCase() === op.persona.toLowerCase()); if (p) { p.pagado = !!op.v; p.quien = S.datos.yo.nombre; } if (P.personas.every(y => y.pagado)) P.estado = 'Pagado'; } DB.set('pagos', S.pagos); }
   if (op.tipo === 'adjunto') {
     const s = (S.datos.adj = S.datos.adj || {})[op.show] = (S.datos.adj[op.show] || {}), l = s[op.i] = (s[op.i] || []).filter(a => a.k !== op.k);
     if (op.accion === 'agregar' && x.adjunto) l.push({ k: x.adjunto.k, clase: x.adjunto.clase, n: x.adjunto.n, u: x.adjunto.u, quien: x.adjunto.quien });

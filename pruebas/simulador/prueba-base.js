@@ -356,6 +356,23 @@ if (tiene('respaldoApp_')) intento('respaldo', () => {
   ok(/docs\.google\.com/.test(url), 'la copia en Drive se crea');
 });
 
+if (tiene('opPago_')) intento('pago a todos', () => {
+  const v = () => B.api(B.links.tano, { op: 'pagoTodos', show: 'S02' });
+  const enShows = B.tabla('Shows').some(x => x.ID === 'S02');
+  const a = v();
+  ok(a.ok && a.de >= 1 && a.personas.some(x => x.rol === 'Corta') && a.estado !== 'Pagado', 'lista de S02 con Tano (' + a.de + ' personas, ' + a.estado + ')');
+  ok(!B.api(B.links.ana, { op: 'pagoTodos', show: 'S02' }).ok, 'quien no ve la liquidación no ve la lista');
+  const op = (k, x, u) => r0(B.sync(k, Object.assign({ uid: u, tipo: 'pago', show: 'S02' }, x)));
+  ok(op(B.links.beto, { estado: 'Pagado' }, 'pt-0').estado === 'error' || !B.api(B.links.beto, { op: 'pagoTodos', show: 'S02' }).ok, 'el Estado de pago a mano es solo de Tano');
+  a.personas.slice(0, -1).forEach((p, i) => op(B.links.tano, { persona: p.nombre, v: true }, 'pt-' + (i + 1)));
+  ok(v().n === a.de - 1 && v().estado !== 'Pagado', 'tildar a todos menos uno: sigue pendiente');
+  const ult = op(B.links.tano, { persona: a.personas[a.de - 1].nombre, v: true }, 'pt-ult');
+  ok(ult.estado === 'ok' && ult.completo && v().estado === 'Pagado', 'al tildar al último queda Pagado solo');
+  if (enShows) ok(B.tabla('Shows terminados').some(x => x.ID === 'S02'), 'y pasa a Shows terminados (como a mano)');
+  const vuelta = op(B.links.tano, { estado: 'Pendiente' }, 'pt-volver');
+  ok(vuelta.estado === 'ok' && v().estado === 'Pendiente', 'Tano lo vuelve a pendiente a mano');
+});
+
 console.log(res.filter(Boolean).filter(x => x.trim() !== 'OK').join('\n'));
 const fallas = res.filter(x => x.startsWith('FALLA'));
 console.log('\n' + (fallas.length ? fallas.length + ' FALLAS' : 'Todo bien') + ' · ' + res.filter(x => x.startsWith('OK    ') && x.length > 6).length + ' pruebas OK');

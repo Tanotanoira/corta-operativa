@@ -43,7 +43,7 @@ function vistaLiq() {
   if (tab === 'balance') {
     const p = pagoATodos(id);
     h += '<div class="resu"><div><span>Ingresos</span><b>' + plata(c.ing) + '</b></div><div><span>Gastos</span><b>' + plata(c.gas) + '</b></div><div><span>Resultado</span><b class="' + (c.res < 0 ? 'bad' : '') + '">' + plata(c.res) + '</b></div>' +
-      '<div><span>Pago a todos</span><b class="' + (p && p.n < p.de ? 'warn' : '') + '">' + (p ? p.n + ' de ' + p.de : '[A COMPLETAR]') + '</b></div></div>';
+      '<div><span>Reparto pagado</span><b class="' + (p && p.n < p.de ? 'warn' : '') + '">' + (p ? p.n + ' de ' + p.de : '–') + '</b></div></div><div class="links">' + botonPT(id) + '</div>';
     h += '<div class="card"><div class="kv"><span>Cobrado</span><span>' + plata(c.cob) + ' de ' + plata(c.ing) + '</span></div><div class="kv"><span>Gastos pagados</span><span>' + plata(c.pag) + ' de ' + plata(c.gas) + '</span></div>' +
       '<div class="kv"><span>Repartido</span><span>' + plata(c.repartido) + (Math.abs(c.res - c.repartido) > 0.5 ? ' · sin repartir ' + plata(c.res - c.repartido) : '') + '</span></div></div>';
     const otros = liqOtros(id);
