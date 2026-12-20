@@ -115,8 +115,8 @@ async function sincronizar() {
       cola = await DB.cola();
     }
     // 2) bajar lo último
-    const r = await api({ op: 'datos' }, 90000);
-    if (r.ok) { S.datos = r.datos; S.ult = new Date(); try { await alBajarDatos(S.datos); } catch (e) { console.warn(e); } await DB.set('datos', S.datos); await DB.set('ult', S.ult.toISOString()); S.authMal = ''; }
+    const t0 = Date.now(), r = await api({ op: 'datos' }, 90000);
+    if (r.ok) { try { anotarTiempoDatos(Date.now() - t0, r.tiempos); } catch (e) {} S.datos = r.datos; S.ult = new Date(); try { await alBajarDatos(S.datos); } catch (e) { console.warn(e); } await DB.set('datos', S.datos); await DB.set('ult', S.ult.toISOString()); S.authMal = ''; }
     S.online = true;
   } catch (e) {
     S.online = navigator.onLine && !(e && e.name === 'AbortError') ? S.online : false;

@@ -27,9 +27,7 @@ function datosHoja_(ss, nombre) {
   const n = Math.max(0, sh.getLastRow() - CFG.filaEncabezados);
   const r = n ? sh.getRange(CFG.filaEncabezados + 1, 1, n, enc.length) : null;
   const vals = r ? r.getValues() : [], disp = r ? r.getDisplayValues() : [];
-  const rich = r ? r.getRichTextValues() : [], forms = r ? r.getFormulas() : [];
-  const urls = vals.map((_, i) => { const o = {}; PERS.links.concat(['Contabilidad']).forEach(nm => { const c = enc.indexOf(nm); if (c >= 0) o[nm] = urlCelda_(rich[i][c], forms[i][c]); }); return o; });
-  return { ss: ss, sh: sh, enc: enc, vals: vals, disp: disp, urls: urls };
+  return { ss: ss, sh: sh, enc: enc, vals: vals, disp: disp, urls: urlsFilas_(sh, enc, n) }; // Personas.js: solo columnas de links
 }
 function giraFila_(d, i) { const c = d.enc.indexOf(GIRA.colGira); return c < 0 ? '' : String(d.disp[i][c] || '').trim(); }
 function esCabGira_(d, i) { return !!giraFila_(d, i) && !idFila_(d, i); }

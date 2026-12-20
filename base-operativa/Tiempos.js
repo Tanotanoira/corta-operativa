@@ -4,10 +4,12 @@
  *    (tano / equipo / banda / sistema), para poder publicar los números en corta-respaldos sin datos personales.
  *  - op 'tiempos' (Tano desde la app, o GitHub con la clave del respaldo): resumen por pedido y por parte
  *    (cantidad, mediana, p90, máximo) + los últimos 20.
+ *  - La respuesta de "datos" trae tiempos: {total, partes} (la app los muestra en el Panel de Tano).
+ *  - Si "datos" tarda más de 5 s queda una fila en "Historial app" (Tipo "tiempo") con las 4 partes que más pesaron.
  *  - op 'medir' (clave del respaldo): corre la lectura de la app como Tano, solo lectura, y devuelve las partes.
  *    La usa el workflow de corta-respaldos cada 6 h para tener números comparables antes y después de cada fase.
  */
-const TIEMPOS = { clave: 'tiempos_log', max: 150, seg: 21600 };
+const TIEMPOS = { clave: 'tiempos_log', max: 150, seg: 21600, lento: 5000 };
 
 /** Arranca la medición de un pedido. */
 function nuevoPerf_(op) {
@@ -22,13 +24,25 @@ function cronoSuma_(n, t0) {
   s.ms += Date.now() - t0; s.n++;
 }
 
-/** Guarda el pedido medido (barato: una escritura en la caché). */
+/** Partes medidas del pedido en curso: {parte: ms}; las que se repiten llevan cuántas veces, ej. "planillas de staff (17)". */
+function partesPerf_() {
+  const p = {}; if (!PERF_) return p;
+  PERF_.p.forEach(([n, ms]) => { p[n] = (p[n] || 0) + ms; });
+  Object.keys(PERF_.suma).forEach(n => { p[n + ' (' + PERF_.suma[n].n + ')'] = PERF_.suma[n].ms; });
+  return p;
+}
+
+/** Guarda el pedido medido (barato: una escritura en la caché). Si "datos" tardó más de TIEMPOS.lento, también una fila en "Historial app". */
 function registrarTiempos_() {
   if (!PERF_) return;
   const total = Date.now() - PERF_.t0;
-  const p = {};
-  PERF_.p.forEach(([n, ms]) => { p[n] = (p[n] || 0) + ms; });
-  Object.keys(PERF_.suma).forEach(n => { p[n + ' (' + PERF_.suma[n].n + ')'] = PERF_.suma[n].ms; });
+  const p = partesPerf_();
+  if (PERF_.op === 'datos' && total > TIEMPOS.lento && PERF_.quien) {
+    try {
+      const top = Object.keys(p).sort((a, b) => p[b] - p[a]).slice(0, 4).map(k => k + ' ' + (p[k] / 1000).toFixed(1) + ' s').join(' · ');
+      histApp_().appendRow([new Date(), PERF_.quien, 'tiempo-' + Date.now().toString(36), 'tiempo', 'Abrir/actualizar tardó ' + (total / 1000).toFixed(1) + ' s: ' + top, '']);
+    } catch (e) { console.error('tiempo lento: ' + e); }
+  }
   const reg = { t: new Date().toISOString(), op: PERF_.op, rol: PERF_.rol, ms: total, p: p };
   console.log('tiempos ' + JSON.stringify(reg));
   try {
@@ -70,10 +84,7 @@ function medirApp_() {
   const t = tanoP_(base_());
   PERF_.rol = 'medir';
   const t0 = Date.now(), d = datosApp_({ nombre: t.nombre, mail: OWNER, esTano: true });
-  const p = {};
-  PERF_.p.forEach(([n, ms]) => { p[n] = (p[n] || 0) + ms; });
-  Object.keys(PERF_.suma).forEach(n => { p[n + ' (' + PERF_.suma[n].n + ')'] = PERF_.suma[n].ms; });
-  return { ms: Date.now() - t0, partes: p, fechas: d.fechas.length, kb: Math.round(JSON.stringify(d).length / 1024), version: CODIGO_VERSION };
+  return { ms: Date.now() - t0, partes: partesPerf_(), fechas: d.fechas.length, kb: Math.round(JSON.stringify(d).length / 1024), version: CODIGO_VERSION };
 }
 
 /** La misma clave que usa el respaldo de GitHub (Respaldo.js). */

@@ -102,7 +102,7 @@ if (tiene('registrarTiempos_')) intento('Fase 0: medir tiempos', () => {
   const txt = JSON.stringify(log);
   ok(!/Ana|Beto|Tano Prueba|@/.test(txt), 'sin nombres ni mails: se puede publicar');
   const r = d.find(x => x.rol === 'equipo');
-  ok(['shows y giras', 'contactos', 'pendientes', 'armar respuesta'].every(k => k in r.p), 'partes medidas: ' + Object.keys(r.p).length);
+  ok(['shows y giras', 'contactos', 'pendientes', 'alimentación'].every(k => k in r.p), 'partes medidas: ' + Object.keys(r.p).length);
   ok(Object.keys(r.p).some(k => /^planillas de staff \(\d+\)$/.test(k)), 'staff sumado por show (con cuántas planillas)');
   ok(B.api('', { op: 'tiempos', token: 'clave-mala' }).ok === false, 'el resumen pide la clave del respaldo o ser Tano');
   B.ctx.PropertiesService.getScriptProperties().setProperty('respaldoToken', 'claveDePrueba123');
@@ -113,6 +113,22 @@ if (tiene('registrarTiempos_')) intento('Fase 0: medir tiempos', () => {
   ok(m.ok && m.tiempos.fechas > 0 && m.tiempos.kb > 0 && 'shows y giras' in m.tiempos.partes, 'medir: lectura completa como Tano (' + m.tiempos.fechas + ' fechas, ' + m.tiempos.kb + ' KB)');
   const filas = B.tabla('Shows').length; B.api('', { op: 'medir', token: 'claveDePrueba123' });
   ok(B.tabla('Shows').length === filas && !B.g.registro.mails.some(x => /medir/i.test(JSON.stringify(x))), 'medir no escribe en la Base ni manda mails');
+  const dd = B.api(B.links.ana, { op: 'datos' });
+  ok(dd.tiempos && dd.tiempos.total >= 0 && 'shows y giras' in dd.tiempos.partes, 'la respuesta de datos trae los tiempos (para el Panel)');
+  require('vm').runInContext('TIEMPOS.lento = -1', B.ctx);
+  B.api(B.links.ana, { op: 'datos' }); B.api('', { op: 'medir', token: 'claveDePrueba123' });
+  require('vm').runInContext('TIEMPOS.lento = 5000', B.ctx);
+  const lentos = B.tabla('Historial app').filter(x => x.Tipo === 'tiempo');
+  ok(lentos.length === 1 && /Ana/.test(lentos[0]['Quién']) && /^Abrir\/actualizar tardó [\d.]+ s: /.test(lentos[0]['Qué cambió']), 'datos lento → una fila en Historial app (medir no)');
+  const urlCelda = require('vm').runInContext('urlCelda_', B.ctx);
+  // arreglo rápido: los links se leen solo de sus columnas y dan lo mismo que leyendo toda la planilla
+  ['Shows', 'Giras'].forEach(nm => {
+    const d = nm === 'Shows' ? B.ctx.datosBase_() : B.ctx.datosHoja_(B.ss, nm); if (!d) return;
+    const n = d.vals.length, r = n ? d.sh.getRange(3 + 1, 1, n, d.enc.length) : null;
+    const rich = r ? r.getRichTextValues() : [], forms = r ? r.getFormulas() : [];
+    const viejo = d.vals.map((_, i) => { const o = {}; require('vm').runInContext('PERS.links.concat(["Contabilidad"])', B.ctx).forEach(k => { const c = d.enc.indexOf(k); if (c >= 0) o[k] = urlCelda(rich[i][c], forms[i][c]); }); return o; });
+    ok(n > 0 && JSON.stringify(viejo) === JSON.stringify(d.urls) && d.urls.some(o => Object.values(o).some(Boolean)), nm + ': links iguales que antes leyendo solo sus columnas (' + n + ' filas)');
+  });
   for (let i = 0; i < 160; i++) B.api('x'.repeat(24), { op: 'datos' });
   ok(JSON.parse(B.g.registro.cache.get('tiempos_log')).length === 150, 'el registro guarda los últimos 150');
 });

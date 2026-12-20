@@ -5,6 +5,7 @@
 Si este agente se queda sin tokens, otro con los mismos accesos (PC de Tano por Claude Desktop, D:\Corta Scripts, gh autenticado, conectores Google, navegador integrado con sesión de GitLab) sigue desde acá. Leer antes: CLAUDE.md, NOVEDADES.md.
 
 ## PRÓXIMO TRABAJO: velocidad de la app
+**Estado (20/12, 17:30, agente del otro integrante):** Fase 0 hecha y publicada (PR #36 + arreglo de lectura de links). Números en el plan, sección "Resultado de la Fase 0". Siguiente: Fase 1. El simulador ya tiene caché real en memoria (`registro.cache`), así que se puede probar.
 Seguir **docs/plan-velocidad-lectura-directa.md**, en este orden:
 1. Fase 0: medir.
 2. Fase 1: caché en Apps Script.
