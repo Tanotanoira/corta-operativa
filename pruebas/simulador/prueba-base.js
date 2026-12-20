@@ -208,6 +208,10 @@ if (tiene('opConv_')) intento('convocatorias', () => {
   ok(r0(B.sync(B.links.ana, { uid: 'u-cv-2', tipo: 'conv', accion: 'editar', id: x.ID, base: 1, cambios: { estado: 'Descartado' } })).estado === 'conflicto', 'cambiarla sobre una versión vieja da conflicto');
   const c = r0(B.sync(B.links.ana, { uid: 'u-cv-3', tipo: 'conv', accion: 'crear', id: 'C-aaaa0001', datos: { nombre: 'Mercado Inventado', tipo: 'Mercado', link: 'javascript:alert(1)' } }));
   ok(c.estado === 'ok' && c.conv.link === '', 'cargar una a mano (un link raro no se guarda)');
+  const hh = r0(B.sync(B.links.ana, { uid: 'u-cv-4', tipo: 'conv', accion: 'hecho', id: 'C-aaaa0001', v: true }));
+  const hv = String(B.tabla('Convocatorias').find(y => y.ID === 'C-aaaa0001').Hecho);
+  ok(hh.estado === 'ok' && / · \d{2}\/\d{2}\/\d{4}$/.test(hv) && hh.conv.hecho === hv, 'tildar como hecha guarda quién y cuándo (' + hv + ')');
+  ok(r0(B.sync(B.links.beto, { uid: 'u-cv-5', tipo: 'conv', accion: 'hecho', id: 'C-aaaa0001', v: false })).estado === 'ok' && B.tabla('Convocatorias').find(y => y.ID === 'C-aaaa0001').Hecho === '', 'y se puede destildar');
 });
 
 if (tiene('opLiq_')) intento('liquidación en la app y pago a todos', () => {
