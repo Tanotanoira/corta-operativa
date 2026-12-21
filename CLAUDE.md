@@ -40,6 +40,9 @@ Trabajan sobre este repo el agente de Tano y el de otra persona del equipo, cada
 ## Velocidad (medición)
 Cada pedido a la Base queda medido (`Tiempos.js`): total y partes (shows, contactos, planillas de staff, hojas de ruta, liquidaciones…), sin nombres. Cada 6 horas `corta-respaldos` corre una lectura completa como Tano (solo lectura) y guarda `tiempos/AAAA-MM-DD-HHMM.json` con esa medición y el resumen de los pedidos reales (mediana, p90). Antes y después de cada cambio de velocidad, comparar ahí. Para medir en el momento: Actions de `corta-respaldos` → Respaldo → Run workflow.
 
+## Errores (Sentry)
+La app manda sus errores a Sentry (organización `corta-producciones`, proyecto `corta-app`): `app-corta/public/sentry-init.js` + `vendor/sentry.min.js` (SDK servido desde la app, en el SHELL). Solo errores (sin tracing ni replay), `sendDefaultPii: false`, sin consola, sin usuario (solo el rol) y **la clave del link (`#k=…`, `/avance/…`, `/cal/…`) se borra** de todo lo que sale. Solo en app.cortaproducciones.ar. Lo prueba `pruebas/app/sentry.js`. Si se cambia lo que se manda, sumar el caso ahí.
+
 ## Respaldo y vuelta atrás
 Ver `RESPALDO.md`. Funciona solo: antes de que una versión nueva del script escriba, la Base se copia en Drive (`Version.js` + `respaldoSiNuevaVersion_`); además copia diaria y respaldo cada 6 horas en el repo privado `corta-respaldos`. Cada publicación queda etiquetada `v-AAAA-MM-DD-HHMM`; para volver: Actions → Publicar → Run workflow → version, o revertir el commit en `main`.
 - Nunca pongas datos de la Base (DNI, montos, teléfonos) en este repo: van solo a `corta-respaldos`.
