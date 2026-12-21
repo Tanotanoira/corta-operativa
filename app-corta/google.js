@@ -36,8 +36,13 @@ export async function jwtGoogle(sa, ahora = Date.now()) {
   return cab + '.' + cuerpo + '.' + b64url(firma);
 }
 
+let tokenEnCamino = null; // varios pedidos en paralelo con el Worker recién arrancado: un solo pedido de token
 export async function tokenGoogle(env, f = fetch) {
   if (tokenGuardado && tokenGuardado.vence > Date.now() + 60000) return tokenGuardado.t;
+  if (!tokenEnCamino) tokenEnCamino = pedirToken(env, f).finally(() => { tokenEnCamino = null; });
+  return tokenEnCamino;
+}
+async function pedirToken(env, f) {
   const sa = cuentaServicio(env);
   const r = await f(sa.token_uri || 'https://oauth2.googleapis.com/token', {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -48,7 +53,7 @@ export async function tokenGoogle(env, f = fetch) {
   tokenGuardado = { t: j.access_token, vence: Date.now() + Math.min(55 * 60, j.expires_in || 3600) * 1000 };
   return tokenGuardado.t;
 }
-export function olvidarToken() { tokenGuardado = null; }
+export function olvidarToken() { tokenGuardado = null; tokenEnCamino = null; }
 
 async function pedir(env, url, f) {
   const r = await f(url, { headers: { Authorization: 'Bearer ' + (await tokenGoogle(env, f)) } });
