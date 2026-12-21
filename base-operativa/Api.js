@@ -36,7 +36,7 @@ function doPost(e) {
 }
 
 /** Pedidos que solo leen: no esperan la copia de seguridad de una versión nueva (va en una tarea aparte). */
-const LECTURA_ = ['datos', 'tiempos', 'medir', 'panel', 'conta'];
+const LECTURA_ = ['datos', 'tiempos', 'medir', 'panel', 'conta', 'quien'];
 
 function doPostApp_(e) {
   let req;
@@ -65,6 +65,8 @@ function doPostApp_(e) {
     const yo = quienApp_(req.k);
     if (yo) { PERF_.rol = yo.banda ? 'banda' : yo.esTano ? 'tano' : 'equipo'; PERF_.quien = yo.nombre; } // el nombre solo va al Historial (en la Base), no al registro de tiempos
     if (!yo) return jsonOut_({ ok: false, error: 'auth', msg: 'Este link no es válido. Pedile a Tano el tuyo.' });
+    // Fase 2 (lectura directa): Cloudflare pregunta de quién es un link y lo guarda 10 min (app-corta/identidad.js). Solo lee.
+    if (req.op === 'quien') { const o = Object.assign({}, yo); delete o.k; return jsonOut_({ ok: true, yo: o }); }
     // integrantes de banda (GiraDia.js): solo leen sus datos y reciben avisos
     if (yo.banda && ['datos', 'sync', 'pushSub', 'pushProbar'].indexOf(req.op) < 0) return jsonOut_({ ok: false, msg: 'Tu link es de solo lectura.' });
     if (req.op === 'datos') {

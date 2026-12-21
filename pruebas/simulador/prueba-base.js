@@ -174,6 +174,13 @@ if (tiene('crudoApp_')) intento('Fase 1: caché', () => {
   ok(v !== '0' && vm.runInContext("verCache_('xyz')", B.ctx) === v, 'la versión de la caché nunca vuelve a "0"');
 });
 
+if (tiene('crudoApp_')) intento('Fase 2: de quién es un link (para Cloudflare)', () => {
+  const r = B.api(B.links.ana, { op: 'quien' });
+  ok(r.ok && r.yo.nombre === 'Ana Prueba' && r.yo.esTano === false && !('k' in r.yo), 'devuelve nombre y si es Tano, sin el link');
+  ok(B.api(B.links.tano, { op: 'quien' }).yo.esTano === true, 'reconoce a Tano');
+  ok(B.api('z'.repeat(30), { op: 'quien' }).error === 'auth', 'un link inventado: auth');
+});
+
 intento('datos', () => {
   const d = B.api(B.links.tano, { op: 'datos' });
   ok(d.ok && d.datos.fechas.length === 5, 'datos de Tano: 5 fechas');
