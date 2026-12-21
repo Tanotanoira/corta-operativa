@@ -122,6 +122,20 @@ Antes de la Fase 2 se hizo la **"B"** (PR #42): la copia de una versión nueva v
 
 **Paso 2 hecho, con un cambio respecto del plan (acordado el 20/12):** sin op `tokens` ni secreto compartido. Cloudflare le pregunta a la Base de quién es cada link (op `quien`, solo lectura) y lo guarda 10 min en su caché, bajo la huella del link (`app-corta/identidad.js`). Para probarlo: `POST /api/yo {k}` devuelve nombre y si es Tano. Contra: un link dado de baja sigue andando en Cloudflare hasta 10 min.
 
+**Mapa del paso 3 (para arrancar en sesión nueva).** `datosApp_` (Api.js) → `app-corta/datos.js`, en este orden, cada parte con su prueba de igualdad (misma entrada del simulador → mismo JSON que Apps Script):
+1. **Lo crudo:** Shows (encabezado fila 3), Giras (fila 3) y Contactos, con `leerRangos` + `leerLinks` (solo columnas de links: `PERS.links` + Contabilidad, como `urlsFilas_`). Fechas con `fechaDeSerie`.
+2. **Quién ve qué** (`asignados_`, Personas.js): Responsable, 2° responsable, road manager del artista (`rmDe_` → pestaña Listas) y tercer responsable (`terceroFila_`, Responsables.js). Tano ve todo. Banda: `yo.banda` (GiraDia.js).
+3. **Cada fecha** (`tomar` en Api.js):
+   - `idFila_`, `giraFila_`, `STF.cerrados`, `desde`;
+   - `REQUISITOS` / `GIRA.req` + `ETIQ_REQ` + `nombreDetalle_`;
+   - `claveLugar_`, `fidDe_`, `numId_` (orden);
+   - `tipo` → `cat`, `equipo`;
+   - solo Tano: arreglo, pago (`PAGO.col`) y Contabilidad;
+   - `liquidacionVisible_` para el responsable de una producción.
+4. **Lo que sale de otros archivos:** planillas de staff (`staffApp_`, 17 planillas, caché 6 h), hojas de ruta (Docs API, `hojaRutaApp_` + `sinCopiaHdr_`), gastos, finalizados, plata, invitados, setlists, convocatorias, liquidaciones, hdrs, pendientes, lugares, adjuntos, alimentación, posteos.
+   - Mientras no esté portado, el Worker puede **pedirle a Apps Script solo esas partes** y armar el resto él.
+5. Recién con todo igual: KV (copia rápida) y activación gradual, primero Tano.
+
 **Próximos pasos del agente:**
 - (2) op `tokens` en Apps Script y su secreto compartido.
 - (3) `datos.js`, portado parte por parte con prueba de igualdad contra el simulador.
