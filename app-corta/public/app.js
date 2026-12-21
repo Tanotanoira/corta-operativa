@@ -652,11 +652,24 @@ window.addEventListener('resize', () => { const a = ancho(); if (a !== anchoAnte
 try { document.querySelector('meta[name=theme-color]').content = document.documentElement.dataset.tema === 'claro' ? '#f6f6f7' : '#0e0e10'; } catch (e) {}
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sincronizar(); });
 
+/* Visitas (Cloudflare Web Analytics, setup manual: el snippet del panel, token público).
+ * Se agrega desde acá y no en el HTML: así nunca ve la dirección con #k=<clave> (inicio() la borra antes).
+ * Solo en app.cortaproducciones.ar; sin "spa" (no mide cambios de #); no va al SHELL de sw.js (sin señal no mide).
+ * Las páginas /avance/ las arma worker.js aparte y no lo cargan. Lo prueba pruebas/app/visitas.js. */
+function cargarVisitas() {
+  if (location.hostname !== 'app.cortaproducciones.ar' || /[#?&]k=/.test(location.href) || document.querySelector('script[data-cf-beacon]')) return;
+  const s = document.createElement('script');
+  s.type = 'module'; s.defer = true; s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+  s.setAttribute('data-cf-beacon', '{"token": "cc9e7f2dcb1245fea2ca46788acdc8e5"}');
+  document.head.appendChild(s);
+}
+
 // Arranca cuando ya corrieron todos los scripts (tareas.js, cierre.js…): si no, con señal lenta render() podía correr antes y quedar en "Cargando…".
 async function inicio() {
   await DB.abrir();
   const m = /[#&]k=([A-Za-z0-9]+)/.exec(location.hash);
   if (m) { await DB.set('k', m[1]); history.replaceState(null, '', '/'); }
+  cargarVisitas(); // Cloudflare Web Analytics: recién ahora, con la clave ya fuera de la dirección
   S.k = (await DB.get('k')) || '';
   S.datos = (await DB.get('datos')) || null;
   const u = await DB.get('ult'); S.ult = u ? new Date(u) : null;

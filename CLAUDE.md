@@ -43,6 +43,9 @@ Cada pedido a la Base queda medido (`Tiempos.js`): total y partes (shows, contac
 ## Errores (Sentry)
 La app manda sus errores a Sentry (organización `corta-producciones`, proyecto `corta-app`): `app-corta/public/sentry-init.js` + `vendor/sentry.min.js` (SDK servido desde la app, en el SHELL). Solo errores (sin tracing ni replay), `sendDefaultPii: false`, sin consola, sin usuario (solo el rol) y **la clave del link (`#k=…`, `/avance/…`, `/cal/…`) se borra** de todo lo que sale. Solo en app.cortaproducciones.ar. Lo prueba `pruebas/app/sentry.js`. Si se cambia lo que se manda, sumar el caso ahí.
 
+## Visitas (Cloudflare Web Analytics)
+Setup **manual** (el panel no inyecta nada). El snippet del panel (token público `cc9e7f2d…`) lo agrega `cargarVisitas()` en `app.js` recién después de que `inicio()` borra `#k=<clave>` de la dirección: si fuera en el HTML, Cloudflare podría ver la clave. Solo en app.cortaproducciones.ar, sin `"spa"`, fuera del SHELL de `sw.js` (sin señal no mide). Las páginas `/avance/` no lo cargan. Lo prueba `pruebas/app/visitas.js`.
+
 ## Respaldo y vuelta atrás
 Ver `RESPALDO.md`. Funciona solo: antes de que una versión nueva del script escriba, la Base se copia en Drive (`Version.js` + `respaldoSiNuevaVersion_`); además copia diaria y respaldo cada 6 horas en el repo privado `corta-respaldos`. Cada publicación queda etiquetada `v-AAAA-MM-DD-HHMM`; para volver: Actions → Publicar → Run workflow → version, o revertir el commit en `main`.
 - Nunca pongas datos de la Base (DNI, montos, teléfonos) en este repo: van solo a `corta-respaldos`.

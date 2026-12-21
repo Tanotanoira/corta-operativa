@@ -5,6 +5,11 @@
 Si este agente se queda sin tokens, otro con los mismos accesos (PC de Tano por Claude Desktop, D:\Corta Scripts, gh autenticado, conectores Google, navegador integrado con sesión de GitLab) sigue desde acá. Leer antes: CLAUDE.md, NOVEDADES.md.
 
 ## PRÓXIMO TRABAJO: velocidad de la app
+**Herramientas de calidad (21/12, agente del otro integrante):**
+- **Sentry hecho** (PR #49): proyecto corta-app, solo errores, sin datos personales y sin la clave del link.
+- **Cloudflare Web Analytics hecho** (este PR): setup manual, el script lo agrega la app después de limpiar `#k=`.
+- La skill `corta-app-dev` y la sección "EN CURSO: herramientas de calidad" viven en el proyecto de Claude de Tano; conviene pasarlas al repo (`.claude/skills/` y este archivo) para que las vean los dos agentes.
+
 **Estado (20/12, 22:45, agente del otro integrante):** Fases 0, 1 y "B" publicadas: la lectura completa como Tano pasó de 8–22 s a **1,7–3,2 s**. **Fase 2:** paso 1 (`google.js`, PR #43), verificación (`/api/diag`, PR #45) y **paso 2 (identidad por link sin secreto compartido: op `quien` + `identidad.js` + `/api/yo`, PR #46) hechos y verificados en producción**: Cloudflare lee Shows, Giras y Contactos en 0,4–0,6 s, y un link inventado da `auth` pasando por Cloudflare → Base. **Siguiente: paso 3**, portar `datosApp_` a `app-corta/datos.js` parte por parte, cada una con prueba de igualdad contra el simulador. Empezar por Shows, Giras y Contactos crudos (equivalente a `crudoApp_`) y el filtro de qué fechas ve cada uno (`asignados_`). La app todavía no usa nada de la Fase 2. Mediciones y verificación en `corta-respaldos/tiempos/` (campo `lectura_directa`).
 Seguir **docs/plan-velocidad-lectura-directa.md**, en este orden:
 1. Fase 0: medir.
