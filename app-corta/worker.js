@@ -6,6 +6,7 @@
  * - /avance/<clave>: página de solo lectura para el venue (Avance.js en la Base), con caché de 5 minutos. Secretos en Cloudflare: VAPID_PUBLIC, VAPID_PRIVATE, VAPID_SUBJECT, PUSH_TOKEN. */
 import { procesarCola } from './push.js';
 import { leerRangos, tokenGoogle } from './google.js';
+import { quienEs } from './identidad.js';
 import { paginaAvance } from './avance.js';
 const SCRIPT = 'https://script.google.com/macros/s/AKfycbzx_phBC_qa1C25HzTl1zuMjaJd1QEkRAUumwTnRG_wzz9I0IOalDH01AAdoLoeBvIx/exec';
 const CACHE_SEG = 1800;
@@ -14,6 +15,11 @@ const json = (x, st) => new Response(JSON.stringify(x), { status: st || 200, hea
 export default {
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
+    if (u.pathname === '/api/yo' && req.method === 'POST') { // Fase 2: ¿Cloudflare reconoce este link? (nombre y si es Tano, nada más)
+      let k = ''; try { k = (await req.json()).k; } catch (e) {}
+      const yo = await quienEs(k);
+      return new Response(JSON.stringify(yo ? { ok: true, nombre: yo.nombre, esTano: !!yo.esTano } : { ok: false, error: 'auth' }), { status: yo ? 200 : 401, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+    }
     if (u.pathname === '/api/diag') return diagLectura(env, ctx); // Fase 2: ¿la cuenta de servicio lee la Base? (solo cantidades y tiempos)
     if (u.pathname === '/push/clave') return env.VAPID_PUBLIC ? json({ key: env.VAPID_PUBLIC }) : json({ error: 'sin claves' }, 503);
     if (u.pathname === '/push/ya') {

@@ -118,6 +118,10 @@ Antes de la Fase 2 se hizo la **"B"** (PR #42): la copia de una versión nueva v
 6. **Borrar el archivo `.json`** de la compu (y de la papelera).
 7. Pasarle al agente **solo el mail** de la cuenta de servicio, no la clave. Con eso se arma la verificación.
 
+**Verificado (20/12 22:32):** la cuenta `lector-base@corta-app-518323.iam.gserviceaccount.com` lee la Base desde Cloudflare: token en 48 ms y Shows, Giras y Contactos en **0,63 s** (`/api/diag`; antes faltaba habilitar la Sheets API en el proyecto).
+
+**Paso 2 hecho, con un cambio respecto del plan (acordado el 20/12):** sin op `tokens` ni secreto compartido. Cloudflare le pregunta a la Base de quién es cada link (op `quien`, solo lectura) y lo guarda 10 min en su caché, bajo la huella del link (`app-corta/identidad.js`). Para probarlo: `POST /api/yo {k}` devuelve nombre y si es Tano. Contra: un link dado de baja sigue andando en Cloudflare hasta 10 min.
+
 **Próximos pasos del agente:**
 - (2) op `tokens` en Apps Script y su secreto compartido.
 - (3) `datos.js`, portado parte por parte con prueba de igualdad contra el simulador.

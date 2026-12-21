@@ -1,0 +1,20 @@
+// Fase 2: app-corta/identidad.js — Cloudflare reconoce a cada persona por su link, preguntándole a la Base.
+const res = [], ok = (c, m) => res.push((c ? 'OK    ' : 'FALLA ') + m);
+const mem = new Map(), cache = { match: async r => mem.has(r.url) ? new Response(mem.get(r.url)) : undefined, put: async (r, x) => mem.set(r.url, await x.text()) };
+globalThis.caches = { default: cache };
+const { quienEs } = await import('../../app-corta/identidad.js');
+let pedidos = 0, caida = false;
+const base = async (u, o) => { pedidos++; if (caida) throw new Error('sin red'); const b = JSON.parse(o.body);
+  return new Response(JSON.stringify(b.k === 'a'.repeat(24) ? { ok: true, yo: { nombre: 'Ana Prueba', mail: 'ana@x', esTano: false } } : { ok: false, error: 'auth' })); };
+ok((await quienEs('a'.repeat(24), base, cache)).nombre === 'Ana Prueba', 'reconoce un link válido');
+await quienEs('a'.repeat(24), base, cache);
+ok(pedidos === 1, 'la segunda vez sale de la caché (no le pregunta a la Base)');
+ok([...mem.keys()].every(k => !k.includes('aaaa')), 'en la caché queda la huella, no el link');
+ok(await quienEs('b'.repeat(24), base, cache) === null && pedidos === 2, 'link inválido: null');
+ok(await quienEs('corto', base, cache) === null && pedidos === 2, 'formato inválido: ni pregunta');
+caida = true;
+ok(await quienEs('c'.repeat(24), base, cache) === null && !mem.has([...mem.keys()].find(k => false)), 'Base caída: null');
+caida = false;
+ok((await quienEs('c'.repeat(24), base, cache)) === null && pedidos === 4, 'la caída no quedó guardada: vuelve a preguntar');
+console.log(res.join('\n')); const f = res.filter(x => x.startsWith('FALLA'));
+console.log('\n' + (f.length ? f.length + ' FALLAS' : 'Todo bien') + ' · ' + (res.length - f.length) + ' pruebas OK'); process.exit(f.length ? 1 : 0);
