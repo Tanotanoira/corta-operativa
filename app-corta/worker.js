@@ -5,6 +5,7 @@
  *   /push/ya adelanta ese envío (lo usa "Probar aviso").
  * - /avance/<clave>: página de solo lectura para el venue (Avance.js en la Base), con caché de 5 minutos. Secretos en Cloudflare: VAPID_PUBLIC, VAPID_PRIVATE, VAPID_SUBJECT, PUSH_TOKEN. */
 import { procesarCola } from './push.js';
+import { leerRangos, tokenGoogle } from './google.js';
 import { paginaAvance } from './avance.js';
 const SCRIPT = 'https://script.google.com/macros/s/AKfycbzx_phBC_qa1C25HzTl1zuMjaJd1QEkRAUumwTnRG_wzz9I0IOalDH01AAdoLoeBvIx/exec';
 const CACHE_SEG = 1800;
@@ -13,6 +14,7 @@ const json = (x, st) => new Response(JSON.stringify(x), { status: st || 200, hea
 export default {
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
+    if (u.pathname === '/api/diag') return diagLectura(env, ctx); // Fase 2: ¿la cuenta de servicio lee la Base? (solo cantidades y tiempos)
     if (u.pathname === '/push/clave') return env.VAPID_PUBLIC ? json({ key: env.VAPID_PUBLIC }) : json({ error: 'sin claves' }, 503);
     if (u.pathname === '/push/ya') {
       if (req.method !== 'POST') return new Response('Método no permitido', { status: 405 });
@@ -53,3 +55,21 @@ export default {
   },
   async scheduled(ev, env, ctx) { ctx.waitUntil(procesarCola(env, SCRIPT)); }
 };
+
+/* Fase 2 del plan de velocidad: diagnóstico de la lectura directa. No devuelve datos de la Base:
+ * solo si la cuenta de servicio pudo leer, cuántas filas trajo de cada pestaña y cuánto tardó. 1 minuto en caché. */
+const BASE_ID = '1kEZ2IO61ljtJ34__TAKR_JjSkwEUI786BZVjuj7VjYQ';
+export async function diagLectura(env, ctx) {
+  const marca = new Request('https://cache.corta/api/diag'), cache = caches.default, ya = await cache.match(marca);
+  if (ya) return ya;
+  const t0 = Date.now(); let out;
+  try {
+    await tokenGoogle(env); const t1 = Date.now();
+    const pest = ["'Shows'!A1:ZZ", "'Giras'!A1:ZZ", "'Contactos'!A1:ZZ"];
+    const r = await leerRangos(env, BASE_ID, pest);
+    out = { ok: true, tokenMs: t1 - t0, lecturaMs: Date.now() - t1, filas: Object.fromEntries(pest.map(p => [p.split('!')[0].replace(/'/g, ''), r[p].vals.length])) };
+  } catch (e) { out = { ok: false, error: String(e.message || e).slice(0, 300), ms: Date.now() - t0 }; }
+  const resp = new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60' } });
+  ctx.waitUntil(cache.put(marca, resp.clone()));
+  return resp;
+}
