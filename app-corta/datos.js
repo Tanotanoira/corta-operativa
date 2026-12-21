@@ -346,7 +346,7 @@ function posteos(cr, ahora) {
     .sort((a, b) => ((a.fecha || '9999') + a.hora).localeCompare((b.fecha || '9999') + b.hora));
 }
 /** plataApp_ + leerPlanes_ + leerCobros_ (Plata.js, Cierre.js): agrega f.plata a las fechas de Tano y a las que tienen liquidación visible. */
-const montoPlata = v => { const s = String(v == null ? '' : v).replace(/[^\d,.-]/g, ''); if (!s) return ''; const n = Number(s.replace(/\./g, '').replace(',', '.')); return isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : ''; };
+const montoPlata = v => { if (typeof v === 'number') return isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : ''; const s = String(v == null ? '' : v).replace(/[^\d,.-]/g, ''); if (!s) return ''; const n = Number(s.replace(/\./g, '').replace(',', '.')); return isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : ''; };
 const diaPlata = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
 function plata(cr, yo, fechas) {
   const t = filasDe(cr, 'Cobros', null), planes = {}, cob = {};
