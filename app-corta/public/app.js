@@ -116,7 +116,7 @@ async function sincronizar() {
     }
     // 2) bajar lo último
     const t0 = Date.now(), r = await api({ op: 'datos' }, 90000);
-    if (r.ok) { try { anotarTiempoDatos(Date.now() - t0, r.tiempos); } catch (e) {} S.datos = r.datos; S.ult = new Date(); try { await alBajarDatos(S.datos); } catch (e) { console.warn(e); } await DB.set('datos', S.datos); await DB.set('ult', S.ult.toISOString()); S.authMal = ''; }
+    if (r.ok) { try { anotarTiempoDatos(Date.now() - t0, r.tiempos); } catch (e) {} S.datos = r.datos; try { window.Sentry && window.Sentry.setTag('rol', r.datos.yo && r.datos.yo.esTano ? 'tano' : r.datos.yo && r.datos.yo.banda ? 'banda' : 'equipo'); } catch (e) {} S.ult = new Date(); try { await alBajarDatos(S.datos); } catch (e) { console.warn(e); } await DB.set('datos', S.datos); await DB.set('ult', S.ult.toISOString()); S.authMal = ''; }
     S.online = true;
   } catch (e) {
     S.online = navigator.onLine && !(e && e.name === 'AbortError') ? S.online : false;
