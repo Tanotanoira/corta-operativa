@@ -12,6 +12,7 @@
  * Solo lee (la cuenta de servicio es Lector).
  */
 import { leerRangos, leerLinksVarios, leerTitulos, fechaDeSerie } from './google.js';
+import { SCRIPT } from './identidad.js';
 
 export const BASE_ID = '1kEZ2IO61ljtJ34__TAKR_JjSkwEUI786BZVjuj7VjYQ';
 export const TZ = 'America/Argentina/Buenos_Aires';
@@ -470,4 +471,38 @@ export function datosParciales(cr, yo, ahora = Date.now()) {
     lugares: lugares(cr, fechas), staffDir: sd, adj: adjuntos(cr, fechas), alim: alimentacion(cr), posteos: pos, invitados: invitados(cr, fechas),
     setlists: setlists(cr, fechas), conv: convocatorias(cr), equipo: equipoNombres(cr), tano,
     pasos: pasos(cr, [...new Set(fechas.map(f => f.gira || f.id))]), puestos: PUESTOS, conf: CONF, roles: ROLES };
+}
+
+/* ---------- 4b. Lo que sale de otros archivos: se lo pide a Apps Script (op 'archivos') ----------
+ * Planillas de staff, hojas de ruta en Docs, gastos de los road managers, finalizados y liquidaciones abren muchos archivos
+ * a los que la cuenta de servicio no tiene acceso. Apps Script los tiene en caché 6 h. El Worker lee la Base y, EN PARALELO,
+ * le pide a Apps Script solo esas partes (con el link de la persona: mismos permisos que 'datos'); después las junta. */
+export async function pedirArchivos(k, f = fetch) {
+  const r = await f(SCRIPT, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ op: 'archivos', k: String(k) }) });
+  const j = await r.json();
+  if (!j || !j.ok || !j.archivos) throw new Error('archivos: ' + ((j && (j.msg || j.error)) || 'respuesta rara de Apps Script'));
+  return j.archivos;
+}
+
+/** Junta lo armado en el Worker con lo de Apps Script, con las claves en el orden de datosApp_. */
+export function juntar(p, a, ahora = Date.now()) {
+  p.fechas.forEach(f => { f.staff = (a.staff && a.staff[f.id]) || []; });
+  return { yo: { nombre: p.yo.nombre, esTano: p.yo.esTano, conta: !!p.yo.esTano || p.fechas.some(f => f.conta) || ((a.fin && a.fin.shows) || []).some(x => x.liq) },
+    fechas: p.fechas, giras: p.giras, hojas: a.hojas || {}, hdrs: p.hdrs, pendCfg: p.pendCfg, pend: p.pend, lugares: p.lugares, staffDir: p.staffDir,
+    gastos: a.gastos || [], adj: p.adj, alim: p.alim, fin: a.fin || { shows: [] }, posteos: p.posteos, invitados: p.invitados, setlists: p.setlists,
+    liq: a.liq || {}, conv: p.conv, equipo: p.equipo, tano: p.tano, pasos: p.pasos, puestos: p.puestos, conf: p.conf, roles: p.roles, ts: new Date(ahora).toISOString() };
+}
+
+/** Lo mismo que devuelve la op 'datos' de Apps Script, armado en el Worker. op.archivos(yo) y op.f se reemplazan en las pruebas.
+ *  Devuelve también los tiempos de cada parte (sin nombres). */
+export async function datosCompletos(env, k, yo, op = {}) {
+  const f = op.f || fetch, ahora = op.ahora || Date.now(), t0 = Date.now(), tiempos = {};
+  const medir = (nombre, p) => { const t = Date.now(); return p.then(x => { tiempos[nombre] = Date.now() - t; return x; }); };
+  if (yo.banda) {
+    const cr = await medir('base', leerCrudo(env, f, op.id || BASE_ID));
+    return { datos: Object.assign(datosParciales(cr, yo, ahora), { ts: new Date(ahora).toISOString() }), tiempos: Object.assign(tiempos, { total: Date.now() - t0 }) };
+  }
+  const [cr, a] = await Promise.all([medir('base', leerCrudo(env, f, op.id || BASE_ID)), medir('archivos', op.archivos ? Promise.resolve(op.archivos(yo)) : pedirArchivos(k, f))]);
+  const t = Date.now(), datos = juntar(datosParciales(cr, yo, ahora), a, ahora); tiempos.armar = Date.now() - t;
+  return { datos, tiempos: Object.assign(tiempos, { total: Date.now() - t0 }) };
 }
