@@ -136,6 +136,15 @@ Antes de la Fase 2 se hizo la **"B"** (PR #42): la copia de una versión nueva v
    - Mientras no esté portado, el Worker puede **pedirle a Apps Script solo esas partes** y armar el resto él.
 5. Recién con todo igual: KV (copia rápida) y activación gradual, primero Tano.
 
+**Paso 3, partes 1 y 2 hechas (21/12, agente de Tano; rama `claude/fase2-paso3-crudo`).** `app-corta/datos.js`:
+- `leerCrudo(env)` → `{dS, dG, dc, rms, terceros}`: Shows y Giras como `datosBase_`/`datosHoja_` (`enc, vals, disp, urls`), Contactos como `datosContactos_`, road managers como `roadManagers_` y 3° responsables como `terceros_`. 6 pedidos a Google en 2 tandas en paralelo (valores de 4 pestañas + "Reemplazos (app)" aparte porque puede no existir; después los links de Shows y Giras). `porId` (= `porId_`).
+- `asignados(cr, d, i)` (= `asignados_`) y `ve(cr, d, i, yo)`: Tano todo, equipo lo asignado, banda solo su artista.
+- **Fechas:** la API no dice qué número es fecha. `valorCrudo` lo reconoce por cómo se ve (`20/12/2026`, `18:30`, `20 de dic 2026`). `/api/diag` ahora cuenta `fechasSinReconocer` en la Base real: **tiene que dar 0**; si no, hay un formato que falta en `PARECE_FECHA`.
+- **Prueba de igualdad:** `pruebas/worker/prueba-datos.mjs` (35 casos) con `pruebas/worker/sheets-simulado.cjs` (API de Sheets simulada sobre la Base del simulador: recorta vacíos como la real, 400 si falta una pestaña). Compara campo por campo contra Apps Script en el simulador: lo crudo, asignados de cada fila y qué fechas y giras ve Tano, Ana, Beto, un road manager, un integrante de banda y alguien sin nada asignado. Tiene un control que verifica que la comparación detecta diferencias.
+- Rareza que se copió tal cual (no es nueva): una fila vacía en el medio de Giras le aparece a Tano como una gira sin ID (`giras['']`). Si se quiere sacar, cambiarlo en los dos lados.
+- `google.js`: con el Worker recién arrancado, varios pedidos en paralelo comparten un solo pedido de token.
+- **Siguiente: parte 3** (cada fecha, `tomar`): `idFila_`/`giraFila_` ya están; falta `STF.cerrados` + `desde` (fecha pasada), requisitos (`REQUISITOS`/`GIRA.req`, `ETIQ_REQ`, `nombreDetalle_`), `claveLugar_`, `fidDe_`, orden (`numId_`), `cat`, `equipo` (necesita `tanoP_`: pestaña Equipo) y lo que solo ve Tano / `liquidacionVisible_`. La prueba ya arma la Base y el comparador: sumar el caso comparando `fechas` de `datosApp_` sin `staff` (eso es parte 4).
+
 **Próximos pasos del agente:**
 - (2) op `tokens` en Apps Script y su secreto compartido.
 - (3) `datos.js`, portado parte por parte con prueba de igualdad contra el simulador.

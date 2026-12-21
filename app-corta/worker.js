@@ -5,7 +5,8 @@
  *   /push/ya adelanta ese envío (lo usa "Probar aviso").
  * - /avance/<clave>: página de solo lectura para el venue (Avance.js en la Base), con caché de 5 minutos. Secretos en Cloudflare: VAPID_PUBLIC, VAPID_PRIVATE, VAPID_SUBJECT, PUSH_TOKEN. */
 import { procesarCola } from './push.js';
-import { leerRangos, tokenGoogle } from './google.js';
+import { tokenGoogle } from './google.js';
+import { leerCrudo } from './datos.js';
 import { quienEs } from './identidad.js';
 import { paginaAvance } from './avance.js';
 const SCRIPT = 'https://script.google.com/macros/s/AKfycbzx_phBC_qa1C25HzTl1zuMjaJd1QEkRAUumwTnRG_wzz9I0IOalDH01AAdoLoeBvIx/exec';
@@ -62,18 +63,24 @@ export default {
   async scheduled(ev, env, ctx) { ctx.waitUntil(procesarCola(env, SCRIPT)); }
 };
 
-/* Fase 2 del plan de velocidad: diagnóstico de la lectura directa. No devuelve datos de la Base:
- * solo si la cuenta de servicio pudo leer, cuántas filas trajo de cada pestaña y cuánto tardó. 1 minuto en caché. */
-const BASE_ID = '1kEZ2IO61ljtJ34__TAKR_JjSkwEUI786BZVjuj7VjYQ';
+/* Fase 2 del plan de velocidad: diagnóstico de la lectura directa. No devuelve datos de la Base, solo cantidades y tiempos:
+ * si la cuenta de servicio pudo leer, cuántas filas trajo de cada pestaña, cuántas tienen links, cuántos road managers y
+ * reemplazos hay, y cuántas celdas de "Fecha" con número NO se reconocieron como fecha (tiene que dar 0; si no, hay un
+ * formato de fecha que datos.js no conoce). 1 minuto en caché. */
 export async function diagLectura(env, ctx) {
   const marca = new Request('https://cache.corta/api/diag'), cache = caches.default, ya = await cache.match(marca);
   if (ya) return ya;
   const t0 = Date.now(); let out;
   try {
     await tokenGoogle(env); const t1 = Date.now();
-    const pest = ["'Shows'!A1:ZZ", "'Giras'!A1:ZZ", "'Contactos'!A1:ZZ"];
-    const r = await leerRangos(env, BASE_ID, pest);
-    out = { ok: true, tokenMs: t1 - t0, lecturaMs: Date.now() - t1, filas: Object.fromEntries(pest.map(p => [p.split('!')[0].replace(/'/g, ''), r[p].vals.length])) };
+    const cr = await leerCrudo(env);
+    const fechasNum = d => { const c = d.enc.indexOf('Fecha'); return c < 0 ? 0 : d.vals.filter(r => typeof r[c] === 'number').length; };
+    const conLink = (d, nm) => d.urls.filter(u => u[nm]).length;
+    out = { ok: true, tokenMs: t1 - t0, lecturaMs: Date.now() - t1,
+      filas: { Shows: cr.dS.vals.length, Giras: cr.dG.vals.length, Contactos: cr.dc.filas.length },
+      links: Object.fromEntries(['Hoja de ruta', 'Staff y seguro', 'Contabilidad'].map(nm => [nm, conLink(cr.dS, nm) + conLink(cr.dG, nm)])),
+      roadManagers: Object.keys(cr.rms).length, reemplazos: Object.keys(cr.terceros).length,
+      fechasSinReconocer: fechasNum(cr.dS) + fechasNum(cr.dG) };
   } catch (e) { out = { ok: false, error: String(e.message || e).slice(0, 300), ms: Date.now() - t0 }; }
   const resp = new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60' } });
   ctx.waitUntil(cache.put(marca, resp.clone()));
