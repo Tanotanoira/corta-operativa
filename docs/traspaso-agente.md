@@ -1,6 +1,6 @@
 # Traspaso para otro agente (se actualiza en cada paso) — 20/12/2026, noche
 
-> Copia del doc del proyecto de Claude "Corta Operativa" (claude/traspaso-agente.md). Si cambian, manda el del proyecto.
+> El traspaso vive acá (docs/traspaso-agente.md). Es la única copia: la del proyecto de Claude solo apunta acá. Reglas de trabajo también en .claude/skills/corta-app-dev/SKILL.md.
 
 Si este agente se queda sin tokens, otro con los mismos accesos (PC de Tano por Claude Desktop, D:\Corta Scripts, gh autenticado, conectores Google, navegador integrado con sesión de GitLab) sigue desde acá. Leer antes: CLAUDE.md, NOVEDADES.md.
 
@@ -52,3 +52,27 @@ La Fase 2 necesita que Tano cree la cuenta de servicio de Google (está guiado e
   - "Datos de Corta" para recibos;
   - columna Teléfono en Equipo;
   - horarios en las hojas de ruta.
+
+## EN CURSO (20/12, 22:30): herramientas de calidad (Tano: "mandemosle con los 3 puntos")
+1. **Errores y velocidad desde los celulares reales.**
+   - Sentry: existe la organización corta-producciones, pero sin proyectos (al 20/12, 22:40). NO usar el instalador del "agent handoff" (curl/irm | iex). Ir a https://corta-producciones.sentry.io/projects/new/ → "Set up manually" → Browser JavaScript → nombre corta-app. El DSN es público. Cargar el SDK en app-corta/public (solo errores, `sendDefaultPii: false`, sin repetición de sesión, borrar textos de la Base en `beforeSend`). Si se sirve desde otro dominio, va fuera del SHELL de sw.js. Subir VERSION. Pruebas, PR, merge.
+   - Cloudflare Web Analytics (21/12, 03:45): el sitio app.cortaproducciones.ar está en setup MANUAL (Manage site solo muestra hostname + JS Snippet): hoy no mide nada y no hay filtración. Hacer:
+     - pegar el snippet del panel (su token es público) solo en app-corta/public/index.html, sin "spa": true;
+     - dejarlo fuera del SHELL de sw.js y subir VERSION;
+     - verificar que /avance/* (HTML del Worker) no lo cargue y que el pedido a cloudflareinsights.com no lleve "#k=";
+     - sumar una prueba en pruebas/app/;
+     - anotar en CLAUDE.md la sección "Visitas (Cloudflare Web Analytics)".
+   - La sesión de Cloudflare en el navegador integrado puede estar vencida: Tano vuelve a entrar.
+2. **Lighthouse y axe: instalados** globales en la PC de Tano.
+   - Uso: `cmd /c "lighthouse ..."` con `CHROME_PATH=C:\Program Files\Google\Chrome\Application\chrome.exe`; con el Chromium de Playwright da "spawn UNKNOWN".
+   - Resultado en el celu (20/12): rendimiento 98, accesibilidad 100, buenas prácticas 100. Tiempos: FCP 1,6 s; LCP 2,2 s; TBT 0; CLS 0.
+   - Conclusión: lo que se ve de la app es rápido; lo lento es la Base.
+   - Mejoras menores: render-blocking de unos 690 ms (`defer` en los scripts), JS sin minificar (6 KB).
+3. **Skill corta-app-dev** en .claude/skills/corta-app-dev/. La mantienen los dos agentes.
+4. Ofrecido a Tano, sin confirmar: un botón "Algo anda mal" en la app que mande captura y nota a "Problemas app".
+
+## Cuenta de servicio (Fase 2 del plan de velocidad)
+- `lector-base@corta-app-518323.iam.gserviceaccount.com` (proyecto corta-app-518323). La Base Operativa está compartida con ella como **Lector** (20/12, 21:00).
+- La clave que pasó por el chat (0f7730b7…) ya no existe.
+- La clave activa es 63aca892…: Tano confirmó que no la mandó a ningún lado. Está cargada como secreto `GSHEETS_SA` en el Worker corta-app, verificado en el panel de Cloudflare el 20/12.
+- Para poder crear claves se anuló la política `iam.managed.disableServiceAccountKeyCreation` en el proyecto. Confirmar que quedó solo ahí.
