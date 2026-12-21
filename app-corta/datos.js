@@ -16,7 +16,8 @@ import { leerRangos, leerLinks, fechaDeSerie } from './google.js';
 export const BASE_ID = '1kEZ2IO61ljtJ34__TAKR_JjSkwEUI786BZVjuj7VjYQ';
 export const TZ = 'America/Argentina/Buenos_Aires';
 export const FILA_ENC = 3; // CFG.filaEncabezados: Shows, Giras y Contactos tienen los encabezados en la fila 3
-export const HOJAS = { shows: 'Shows', giras: 'Giras', contactos: 'Contactos', listas: 'Listas', reemplazos: 'Reemplazos (app)' };
+export const HOJAS = { shows: 'Shows', giras: 'Giras', contactos: 'Contactos', listas: 'Listas', reemplazos: 'Reemplazos (app)', equipo: 'Equipo', misShowsTano: 'Mis shows (Tano)' };
+export const OWNER = 'ignacio@cortaproducciones.ar'; // Permisos.js: la cuenta de Tano (liquidacionVisible_ y tanoP_ usan esta, no OWNERS)
 const LINKS = ['Hoja de ruta', 'Staff y seguro', 'Contabilidad']; // PERS.links + Contabilidad, como urlsFilas_
 const COL_GIRA = 'Gira'; // GIRA.colGira
 const ROLES = ['Venue / Programación', 'Producción', 'Técnica', 'Promotor / Organizador', 'Ventas / Ticketing', 'Prensa', 'Seguridad', 'Otro']; // CONT.roles
@@ -106,17 +107,26 @@ export function porId(dc) {
 /** Lee la Base y devuelve {dS, dG, dc, rms, terceros}: lo mismo que crudoApp_ + roadManagers_ + terceros_ en Apps Script.
  *  f (fetch) se reemplaza en las pruebas por Google simulado. */
 export async function leerCrudo(env, f = fetch, id = BASE_ID) {
-  const R = { S: comillas(HOJAS.shows) + '!A1:ZZ', G: comillas(HOJAS.giras) + '!A1:ZZ', C: comillas(HOJAS.contactos) + '!A1:ZZ', L: comillas(HOJAS.listas) + '!A1:C' };
-  const rr = comillas(HOJAS.reemplazos) + '!A2:B';
-  const [r, re] = await Promise.all([
+  const R = { S: comillas(HOJAS.shows) + '!A1:ZZ', G: comillas(HOJAS.giras) + '!A1:ZZ', C: comillas(HOJAS.contactos) + '!A1:ZZ', L: comillas(HOJAS.listas) + '!A1:C', E: comillas(HOJAS.equipo) + '!A2:C' };
+  const rr = comillas(HOJAS.reemplazos) + '!A2:B', rt = comillas(HOJAS.misShowsTano) + '!A1';
+  const siExiste = p => p.catch(e => { if (/Sheets 400/.test(e.message)) return null; throw e; }); // pestaña que puede no existir
+  const [r, re, mt] = await Promise.all([
     leerRangos(env, id, Object.values(R), f),
-    leerRangos(env, id, [rr], f).catch(e => { if (/Sheets 400/.test(e.message)) return null; throw e; }) // la pestaña se crea recién con el primer reemplazo
+    siExiste(leerRangos(env, id, [rr], f)), // se crea recién con el primer reemplazo
+    siExiste(leerRangos(env, id, [rt], f))
   ]);
   const dS = tablaDeHoja(r[R.S]), dG = tablaDeHoja(r[R.G]);
   const lS = rangoLinks(dS, HOJAS.shows), lG = rangoLinks(dG, HOJAS.giras);
   const [mS, mG] = await Promise.all([lS ? leerLinks(env, id, lS.rango, f) : [], lG ? leerLinks(env, id, lG.rango, f) : []]);
   completarLinks(dS, lS, mS); completarLinks(dG, lG, mG);
-  return { dS, dG, dc: contactosDeHoja(r[R.C]), rms: roadManagersDe(r[R.L].disp), terceros: tercerosDe(re ? re[rr].disp : []) };
+  return { dS, dG, dc: contactosDeHoja(r[R.C]), rms: roadManagersDe(r[R.L].disp), terceros: tercerosDe(re ? re[rr].disp : []), tano: tanoDe(r[R.E].disp, !!mt) };
+}
+
+/** Nombre de Tano, como tanoP_ (Giras.js): su fila de Equipo (por mail) si existe la pestaña "Mis shows (Tano)"; si no, "Tano". */
+export function tanoDe(equipoDisp, hayMisShowsTano) {
+  if (!hayMisShowsTano) return 'Tano';
+  const t = (equipoDisp || []).find(r => String(r[2] || '').trim().toLowerCase() === OWNER);
+  return t ? String(t[0] || '').trim() : 'Tano';
 }
 
 /* ---------- 2. Quién ve qué ---------- */
@@ -147,4 +157,106 @@ export function asignados(cr, d, i) {
 export function ve(cr, d, i, yo) {
   if (yo.banda) return celda(d, i, 'Artista').toLowerCase() === String(yo.banda || '').toLowerCase();
   return !!yo.esTano || asignados(cr, d, i).indexOf(String(yo.nombre).toLowerCase()) >= 0;
+}
+
+/* ---------- 3. Cada fecha (tomar de datosApp_, y el de datosBandaApp_) ----------
+ * Todo lo de cada fecha menos lo que viene de otros archivos (parte 4): staff queda [] y hojas {}. */
+const DIAS_ATRAS = 2; // APP.diasAtras: se ven las fechas de hasta 2 días atrás
+const CERRADOS = ['Realizado', 'Cerrado', 'Cancelado']; // STF.cerrados
+const REQUISITOS = ['Rider', 'Backline', 'Logos / gráfica', 'Staff sonidista', 'Staff monitorista', 'Staff luces', 'Staff stage', 'Fotógrafo', 'Seguros AP', 'Invitados', 'Hospitality']; // Recordatorios.js
+const REQ_GIRA = ['Rider', 'Backline', 'Logos / gráfica', 'Staff sonidista', 'Staff monitorista', 'Staff luces', 'Staff stage', 'Fotógrafo', 'Seguros AP', 'Invitados', 'Comidas', 'Pasajes']; // GIRA.req
+const ETIQ_REQ = { 'Logos / gráfica': 'Flyer/logos enviados', 'Staff sonidista': 'Sonidista', 'Staff monitorista': 'Monitorista', 'Staff luces': 'Luces', 'Staff stage': 'Stage', 'Seguros AP': 'Seguros' };
+const nombreDetalle = r => 'Detalle ' + (ETIQ_REQ[r] || r); // nombreDetalle_ (Detalles.js)
+export const fidDe = url => { const m = /\/d\/([a-zA-Z0-9_-]+)/.exec(url || ''); return m ? m[1] : null; }; // fidDe_
+export const numId = s => parseInt(String(s).replace(/\D/g, ''), 10) || 0; // numId_
+export function claveLugar(venue, ciudad) { // claveLugar_ (Lugares.js)
+  const n = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const v = n(venue), c = n(ciudad);
+  return !v || v === 'aconfirmar' ? '' : v + '|' + (c === 'aconfirmar' ? '' : c);
+}
+
+/** Fecha en la zona de la Base: 'yyyy-MM-dd' (Utilities.formatDate con APP.tz). */
+export function diaTxt(d, tz = TZ) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(d).map(x => [x.type, x.value]));
+  return p.year + '-' + p.month + '-' + p.day;
+}
+/** Desde cuándo se muestran las fechas: hoy a las 0 h en la zona de la Base, menos DIAS_ATRAS (soloDia_ + APP.diasAtras).
+ *  El Worker corre en UTC: por eso el "hoy" se arma en la zona de la Base. */
+export function desdeDe(ahora = Date.now()) {
+  const [y, m, d] = diaTxt(new Date(ahora)).split('-').map(Number);
+  return new Date(fechaDeSerie(Date.UTC(y, m - 1, d) / 86400000 + 25569, TZ).getTime() - DIAS_ATRAS * 86400000);
+}
+
+/** Liquidación visible para quien no es Tano (= liquidacionVisible_ de Personas.js). */
+export function liquidacionVisible(cr, d, i, yo, tanoNom) {
+  if (yo.mail === OWNER) return true;
+  if (d.enc.indexOf('Artista') >= 0 && rmDe(cr, d.disp[i][d.enc.indexOf('Artista')])) return false; // artista con road manager: liquidación solo Tano
+  const tipo = String(d.disp[i][d.enc.indexOf('Tipo')] || '').trim();
+  const resp = String(d.disp[i][d.enc.indexOf('Responsable')] || '').trim().toLowerCase();
+  return ['Producción', 'Booking'].indexOf(tipo) >= 0 && !!resp && resp !== tanoNom;
+}
+
+/** {fechas, giras, tano} como los arma datosApp_ (o datosBandaApp_ si yo es de una banda), sin staff ni hojas de ruta. */
+export function fechasDe(cr, yo, ahora = Date.now()) {
+  if (yo.banda) return fechasBanda(cr, yo, ahora);
+  const nom = String(yo.nombre).toLowerCase(), desde = desdeDe(ahora);
+  const cont = porId(cr.dc), fechas = [], giras = {}, tano = yo.esTano ? yo.nombre : cr.tano;
+  const tomar = (d, i, esGira) => {
+    const g = nm => celda(d, i, nm);
+    const v = nm => { const c = d.enc.indexOf(nm); return c < 0 ? '' : d.vals[i][c]; };
+    const id = idFila(d, i);
+    if (esGira && !id) { // fila de gira
+      const gid = giraFila(d, i);
+      if (yo.esTano || asignados(cr, d, i).indexOf(nom) >= 0) giras[gid] = { gid: gid, nombre: g('Evento / Venue'), artista: g('Artista'), fechas: g('Fecha'), hdr: d.urls[i]['Hoja de ruta'] || '', resp: g('Responsable'), resp3: [g('Responsable'), g('2° responsable'), terceroFila(cr, d, i)] };
+      return;
+    }
+    if (!id) return;
+    if (!yo.esTano && asignados(cr, d, i).indexOf(nom) < 0) return;
+    if (CERRADOS.indexOf(g('Estado')) >= 0) return;
+    const f = v('Fecha'); if (f instanceof Date && f < desde) return;
+    const reqs = (esGira ? REQ_GIRA : REQUISITOS).map(r => ({ r: ETIQ_REQ[r] || r, v: g(r), d: g(nombreDetalle(r)) }));
+    const gid = esGira ? giraFila(d, i) : '';
+    const hdr = d.urls[i]['Hoja de ruta'] || '', hdrId = fidDe(hdr);
+    const t3 = terceroFila(cr, d, i);
+    const o = {
+      id: id, gira: gid, fecha: f instanceof Date ? diaTxt(f) : '', fechaTxt: g('Fecha'),
+      artista: g('Artista'), venue: g('Evento / Venue'), ciudad: g('Ciudad'), formato: g('Formato'), estado: g('Estado'),
+      resp: [g('Responsable'), g('2° responsable'), t3].filter(Boolean), respP: g('Responsable'), resp3: [g('Responsable'), g('2° responsable'), t3], falta: g('Falta'), pct: g('% listo'), notas: g('Notas'),
+      reqs: reqs, hdr: hdr, hdrId: hdrId || '', staffUrl: d.urls[i]['Staff y seguro'] || '',
+      contactos: (cont[id] || []).concat(gid ? (cont[gid] || []) : []).map(c => ({ id: c.ID, k: c.Clave || '', rol: c.Rol, nombre: c.Nombre, empresa: c.Empresa, tel: c['Teléfono'], mail: c.Mail, notas: c.Notas })),
+      clave: g('Contacto clave'),
+      staff: [] // parte 4: planillas de staff
+    };
+    o.tipo = esGira ? 'Gira' : g('Tipo');
+    o.lug = claveLugar(o.venue, o.ciudad);
+    o.equipo = o.resp.concat(rmDe(cr, o.artista), tano).filter((x, k, a) => x && a.findIndex(y => y.toLowerCase() === x.toLowerCase()) === k);
+    o.cat = ['Producción', 'Booking'].indexOf(o.tipo) >= 0 ? 'Corta Producciones' : (g('Artista') || 'Sin artista');
+    if (yo.esTano) { o.arreglo = g('Arreglo') || ''; o.pago = g('Estado de pago'); o.conta = d.urls[i]['Contabilidad'] || ''; }
+    else if (liquidacionVisible(cr, d, i, yo, tano.toLowerCase())) o.conta = d.urls[i]['Contabilidad'] || '';
+    fechas.push(o);
+  };
+  cr.dS.vals.forEach((_, i) => tomar(cr.dS, i, false));
+  if (cr.dG) cr.dG.vals.forEach((_, i) => tomar(cr.dG, i, true));
+  fechas.sort((a, b) => (a.fecha || '9999') < (b.fecha || '9999') ? -1 : (a.fecha || '9999') > (b.fecha || '9999') ? 1 : numId(a.id) - numId(b.id));
+  return { fechas, giras, tano };
+}
+
+/** Integrante de banda (= el armado de datosBandaApp_, GiraDia.js): solo su artista, sin plata, staff, contactos ni responsables. */
+function fechasBanda(cr, yo, ahora) {
+  const art = String(yo.banda || '').toLowerCase(), desde = desdeDe(ahora), fechas = [], giras = {};
+  const tomar = (d, i, esGira) => {
+    const g = nm => celda(d, i, nm);
+    if (g('Artista').toLowerCase() !== art) return;
+    const id = idFila(d, i);
+    if (esGira && !id) { const gid = giraFila(d, i); giras[gid] = { gid: gid, nombre: g('Evento / Venue'), artista: g('Artista'), fechas: g('Fecha'), hdr: '', resp: '', resp3: [] }; return; }
+    if (!id || CERRADOS.indexOf(g('Estado')) >= 0) return;
+    const f = d.vals[i][d.enc.indexOf('Fecha')]; if (f instanceof Date && f < desde) return;
+    fechas.push({ id: id, gira: esGira ? giraFila(d, i) : '', fecha: f instanceof Date ? diaTxt(f) : '', fechaTxt: g('Fecha'), artista: g('Artista'), venue: g('Evento / Venue'), ciudad: g('Ciudad'),
+      formato: g('Formato'), estado: g('Estado'), resp: [], respP: '', resp3: [], falta: '', pct: '', notas: '', reqs: [], hdr: '', hdrId: '', staffUrl: '', contactos: [], clave: '', staff: [],
+      tipo: esGira ? 'Gira' : 'Management', lug: claveLugar(g('Evento / Venue'), g('Ciudad')), equipo: [], cat: g('Artista') });
+  };
+  cr.dS.vals.forEach((_, i) => tomar(cr.dS, i, false));
+  if (cr.dG) cr.dG.vals.forEach((_, i) => tomar(cr.dG, i, true));
+  fechas.sort((a, b) => (a.fecha || '9999') < (b.fecha || '9999') ? -1 : 1); // mismo criterio que Apps Script (sin desempate por ID)
+  return { fechas, giras, tano: '' };
 }
