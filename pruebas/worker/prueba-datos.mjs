@@ -5,7 +5,7 @@ process.env.TZ = 'America/Argentina/Buenos_Aires'; // como el script real
 import { createRequire } from 'node:module';
 import { generateKeyPairSync } from 'node:crypto';
 import vm from 'node:vm';
-import { leerCrudo, asignados, ve, idFila, giraFila, porId, valorCrudo, letra } from '../../app-corta/datos.js';
+import { leerCrudo, asignados, ve, idFila, giraFila, porId, valorCrudo, letra, fechasDe } from '../../app-corta/datos.js';
 import { olvidarToken } from '../../app-corta/google.js';
 const require = createRequire(import.meta.url);
 const { armar, dia } = require('../simulador/base-prueba.js');
@@ -50,6 +50,21 @@ S.getRange(fS1, cS('Notas')).setValue('  con espacios  ');
   const r = S.getLastRow() + 1, e = B.enc('Shows');
   S.getRange(r, 1, 1, e.length).setValues([e.map(c => ({ ID: x[0], Fecha: x[1], Artista: x[2], 'Evento / Venue': x[3], Ciudad: x[4], Tipo: 'Management', Estado: x[5], Responsable: x[6] }[c] ?? ''))]);
 });
+// parte 3: fechas pasadas (la de hace 2 días todavía se ve, la de hace 3 no), un Booking a cargo de Tano con Ana de 2°,
+// requisitos con detalle, contacto clave, y el nombre real de Tano en Equipo (lo usa "equipo" de cada fecha)
+[['S08', dia(-3), 'Banda Inventada', 'Club Viejo', 'CABA', 'Confirmado', 'Ana Prueba', '', 'Management'],
+ ['S09', dia(-2), 'Banda Inventada', 'Club Justo', 'CABA', 'Confirmado', 'Ana Prueba', '', 'Management'],
+ ['S10', dia(-1), 'Solista Demo', 'A confirmar', 'A confirmar', 'A confirmar', '', '', 'Management'],
+ ['S11', dia(12), '', 'Fiesta Corta', 'San Isidro', 'Confirmado', 'Ignacio Tanoira', 'Ana Prueba', 'Booking'],
+ ['S12', '', 'Banda Inventada', 'Sin fecha todavía', 'Tucumán', 'A confirmar', 'Beto Prueba', '', 'Producción']].forEach(x => {
+  const r = S.getLastRow() + 1, e = B.enc('Shows');
+  S.getRange(r, 1, 1, e.length).setValues([e.map(c => ({ ID: x[0], Fecha: x[1], Artista: x[2], 'Evento / Venue': x[3], Ciudad: x[4], Estado: x[5], Responsable: x[6], '2° responsable': x[7], Tipo: x[8],
+    Rider: 'Sí', 'Detalle Rider': 'mandado por mail', 'Contacto clave': 'Vera · 11 5555', 'Estado de pago': 'Datos enviados', Falta: 'Backline', Notas: 'nota ' + x[0] }[c] ?? ''))]);
+});
+S.getRange(filaDe(S, cS('ID'), 'S11'), cS('Contabilidad')).setRichTextValue(B.ctx.SpreadsheetApp.newRichTextValue().setText('Liq').setLinkUrl('https://docs.google.com/spreadsheets/d/LIQs11xxxxxxxxxxxxxxxx/edit').build());
+S.getRange(filaDe(S, cS('ID'), 'S12'), cS('Contabilidad')).setRichTextValue(B.ctx.SpreadsheetApp.newRichTextValue().setText('Liq').setLinkUrl('https://docs.google.com/spreadsheets/d/LIQs12xxxxxxxxxxxxxxxx/edit').build());
+{ const fG = filaDe(G, cG('ID'), 'S04'); G.getRange(fG, cG('Arreglo')).setValue('70/30'); G.getRange(fG, cG('Comidas')).setValue('No'); G.getRange(fG, cG('Detalle Comidas')).setValue('vegano x2'); G.getRange(fG, cG('Estado de pago')).setValue('Pagado'); }
+B.ss.getSheetByName('Equipo').getRange(2, 1).setValue('Ignacio Tanoira');
 // una fila vacía en el medio de Giras (la API la manda como fila vacía)
 G.getRange(G.getLastRow() + 2, cG('Gira'), 1, 3).setValues([['G02', '', '']]);
 G.getRange(G.getLastRow(), cG('Artista'), 1, 2).setValues([['Solista Demo', 'Gira Chica']]);
@@ -80,7 +95,7 @@ async function comparar(titulo) {
 
 /* ---------- 1. Lo crudo ---------- */
 let { w } = await comparar('sin reemplazos');
-ok(google.pedidos.filter(u => !u.includes('oauth2')).length === 6 && google.pedidos.filter(u => u.includes('oauth2')).length === 1, 'lee todo en 6 pedidos a Google (2 tandas en paralelo) y pide el token una sola vez: ' + google.pedidos.length + ' pedidos');
+ok(google.pedidos.filter(u => !u.includes('oauth2')).length === 8 && google.pedidos.filter(u => u.includes('oauth2')).length === 1, 'lee todo en 8 pedidos a Google (2 tandas en paralelo) y pide el token una sola vez: ' + google.pedidos.length + ' pedidos');
 { // control: la comparación detecta una diferencia (si no, las pruebas de igualdad no prueban nada)
   const a = sinHoja(ASCrudo().dS), b = JSON.parse(JSON.stringify(sinHoja(w.dS)));
   b.disp[1][3] += 'x';
@@ -133,13 +148,43 @@ for (const [quien, yo] of Object.entries(gente)) {
   const est = (t, id) => { const i = t.vals.findIndex((_, k) => idFila(t, k) === id); return i < 0 ? null : t.disp[i][t.enc.indexOf('Estado')].trim(); };
   const abiertos = ids.filter(id => cerrados.indexOf(est(w.dS, id) ?? est(w.dG, id)) < 0);
   const fAS = d.fechas.map(f => f.id).sort(), gAS = Object.keys(d.giras).sort();
-  ok(!dif(fAS, abiertos.slice().sort()) && !dif(gAS, gids.slice().sort()), quien + ': ve las mismas fechas y giras que en Apps Script (' + fAS.join(' ') + ' · ' + gAS.join(' ') + ')' + (dif(fAS, abiertos.slice().sort()) ? ' → fechas: Worker ' + abiertos.join(' ') : '') + (dif(gAS, gids.slice().sort()) ? ' → giras: Worker ' + gids.join(' ') : ''));
+  // las fechas pasadas las saca la parte 3: acá alcanza con que Apps Script no muestre nada que el filtro de la parte 2 no deje ver
+  ok(fAS.every(id => abiertos.includes(id)) && !dif(gAS, gids.slice().sort()), quien + ': ve las mismas giras y ninguna fecha de más (' + fAS.join(' ') + ' · ' + gAS.join(' ') + ')' + (dif(gAS, gids.slice().sort()) ? ' → giras: Worker ' + gids.join(' ') : ''));
 }
 const vis = yo => [w.dS, w.dG].flatMap(t => t.vals.map((_, i) => ve(w, t, i, yo) ? idFila(t, i) || giraFila(t, i) : null)).filter(Boolean);
-ok(vis(gente['road manager']).join(' ') === 'S03 S06 G02', 'el road manager ve todo su artista, aunque no sea responsable (' + vis(gente['road manager']).join(' ') + ')');
+ok(vis(gente['road manager']).join(' ') === 'S03 S06 S10 G02', 'el road manager ve todo su artista, aunque no sea responsable (' + vis(gente['road manager']).join(' ') + ')');
 ok(vis(gente.Ana).includes('S02') && vis(gente.Beto).includes('G02'), 'el 3° responsable ve el show (por ID) y la gira entera (por ID de gira)');
 ok(vis(gente['integrante de banda']).every(x => !['S03', 'S06', 'G02'].includes(x)) && vis(gente['integrante de banda']).includes('S01'), 'la banda ve solo su artista');
 ok(vis(gente['sin nada asignado']).length === 0, 'quien no tiene nada asignado no ve nada');
+
+/* ---------- 3. Cada fecha ---------- */
+gente.Tano.nombre = 'Ignacio Tanoira';
+ok(w.tano === 'Ignacio Tanoira' && w.tano === deVm(as('tanoP_(base_()).nombre')), 'nombre de Tano desde Equipo, igual que tanoP_');
+for (const [quien, yo] of Object.entries(gente)) {
+  reiniciarAS();
+  const d = deVm(as('datosApp_(' + JSON.stringify(yo) + ')'));
+  const a = { fechas: d.fechas.map(f => { const o = { ...f, staff: [] }; delete o.plata; return o; }), giras: d.giras, tano: d.tano }; // staff y plata (Plata.js) son de la parte 4
+  const x = fechasDe(w, yo), e = dif(a, x);
+  ok(!e, quien + ': cada fecha y gira igual que datosApp_, campo por campo (' + x.fechas.map(f => f.id).join(' ') + ')' + (e ? ' → ' + e : ''));
+}
+{
+  const t = fechasDe(w, gente.Tano), an = fechasDe(w, gente.Ana), be = fechasDe(w, gente.Beto), rm = fechasDe(w, gente['road manager']);
+  const ids = r => r.fechas.map(f => f.id);
+  ok(!ids(t).includes('S08') && ids(t).includes('S09') && ids(t).includes('S10') && !ids(t).includes('S07'), 'se ven las fechas de hasta 2 días atrás; las de 3 días y las canceladas no');
+  ok(t.fechas.every(f => 'arreglo' in f && 'pago' in f && 'conta' in f) && t.fechas.find(f => f.id === 'S04').arreglo === '70/30', 'Tano ve arreglo, estado de pago y liquidación');
+  ok(an.fechas.every(f => !('arreglo' in f) && !('pago' in f)) && !('conta' in an.fechas.find(f => f.id === 'S11')), 'Ana no ve arreglo ni pago, ni la liquidación del Booking a cargo de Tano');
+  ok(be.fechas.find(f => f.id === 'S02').conta && be.fechas.find(f => f.id === 'S12').conta, 'Beto ve la liquidación de sus producciones');
+  ok(rm.fechas.every(f => !f.conta), 'el road manager nunca ve liquidaciones');
+  ok(an.fechas.find(f => f.id === 'S01').equipo.join('|') === 'Ana Prueba|Ignacio Tanoira' && t.fechas.find(f => f.id === 'S03').equipo.includes('Rita Road'), 'equipo de cada fecha: responsables, road manager y Tano, sin repetir');
+  ok(t.fechas.find(f => f.id === 'S10').lug === '' && t.fechas.find(f => f.id === 'S12').fecha === '', 'lugar "A confirmar" sin clave y fecha vacía al final');
+}
+// el Worker corre en UTC: el "hoy" y las fechas tienen que salir en hora de Buenos Aires igual
+import { spawnSync } from 'node:child_process';
+const enUTC = spawnSync(process.execPath, ['--input-type=module', '-e', `
+  import { desdeDe, diaTxt, valorCrudo } from ${JSON.stringify(new URL('../../app-corta/datos.js', import.meta.url).href)};
+  const t = Date.UTC(2026, 11, 21, 1); // 20/12 a las 22 en Buenos Aires
+  console.log(JSON.stringify([desdeDe(t).toISOString(), diaTxt(new Date(t)), diaTxt(valorCrudo(46376, '20/12/2026'))]));`], { env: { ...process.env, TZ: 'UTC' }, encoding: 'utf8' });
+ok(enUTC.stdout.trim() === JSON.stringify(['2026-12-18T03:00:00.000Z', '2026-12-20', '2026-12-20']), 'con el reloj en UTC (como Cloudflare): "hoy" y las fechas en hora de Buenos Aires · ' + (enUTC.stdout.trim() || enUTC.stderr.slice(0, 200)));
 
 /* ---------- La lectura nunca escribe ---------- */
 ok(google.pedidos.every(u => !/:batchUpdate|values\/[^?]+\?.*valueInputOption|method=POST/.test(u)), 'el Worker solo hizo lecturas');
