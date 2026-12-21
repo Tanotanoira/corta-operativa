@@ -11,7 +11,7 @@
  * Copiado tal cual, sin "mejorarlo": si hay que cambiar una regla de permisos, se cambia en los dos lados y en la prueba.
  * Solo lee (la cuenta de servicio es Lector).
  */
-import { leerRangos, leerLinks, fechaDeSerie } from './google.js';
+import { leerRangos, leerLinksVarios, leerTitulos, fechaDeSerie } from './google.js';
 
 export const BASE_ID = '1kEZ2IO61ljtJ34__TAKR_JjSkwEUI786BZVjuj7VjYQ';
 export const TZ = 'America/Argentina/Buenos_Aires';
@@ -104,22 +104,42 @@ export function porId(dc) {
   return m;
 }
 
-/** Lee la Base y devuelve {dS, dG, dc, rms, terceros}: lo mismo que crudoApp_ + roadManagers_ + terceros_ en Apps Script.
+/* Cuota de Google: 60 lecturas por minuto para la cuenta de servicio (cuenta como un solo usuario) y 300 por proyecto.
+ * Por eso cada lectura completa de la Base son 2 pedidos de valores (crudo y como se ve, en paralelo) + 1 de links, y la
+ * lista de pestañas se guarda 2 minutos en memoria (una pestaña nueva, como "Reemplazos (app)", se ve a más tardar en 2 min). */
+const TITULOS_MS = 120000;
+let titulosGuardados = null; // { id, lista, vence }
+export function olvidarTitulos() { titulosGuardados = null; }
+async function titulos(env, f, id) {
+  if (titulosGuardados && titulosGuardados.id === id && titulosGuardados.vence > Date.now()) return titulosGuardados.lista;
+  const lista = await leerTitulos(env, id, f);
+  titulosGuardados = { id, lista, vence: Date.now() + TITULOS_MS };
+  return lista;
+}
+
+/** Pestañas que se leen enteras desde A1 (encabezados en la fila 1, salvo Shows/Giras/Contactos en la 3). Las que no existen
+ *  quedan vacías, como en Apps Script cuando getSheetByName da null. */
+const LEER = [HOJAS.shows, HOJAS.giras, HOJAS.contactos, HOJAS.listas, HOJAS.equipo, HOJAS.reemplazos,
+  'Cobros', 'Invitados', 'Setlists', 'Convocatorias', 'Posteos', 'Hojas de ruta (app)', 'Pendientes (app)', 'Lugares (app)',
+  'Adjuntos (app)', 'Alimentación', 'Pasos (app)', 'Base de staff'];
+
+/** Lee la Base y devuelve {dS, dG, dc, rms, terceros, tano, hojas}: lo mismo que crudoApp_ + roadManagers_ + terceros_ + tanoP_
+ *  en Apps Script, y en hojas las demás pestañas que usa datosApp_ ({vals, disp} desde A1, o null si no existe).
  *  f (fetch) se reemplaza en las pruebas por Google simulado. */
-export async function leerCrudo(env, f = fetch, id = BASE_ID) {
-  const R = { S: comillas(HOJAS.shows) + '!A1:ZZ', G: comillas(HOJAS.giras) + '!A1:ZZ', C: comillas(HOJAS.contactos) + '!A1:ZZ', L: comillas(HOJAS.listas) + '!A1:C', E: comillas(HOJAS.equipo) + '!A2:C' };
-  const rr = comillas(HOJAS.reemplazos) + '!A2:B', rt = comillas(HOJAS.misShowsTano) + '!A1';
-  const siExiste = p => p.catch(e => { if (/Sheets 400/.test(e.message)) return null; throw e; }); // pestaña que puede no existir
-  const [r, re, mt] = await Promise.all([
-    leerRangos(env, id, Object.values(R), f),
-    siExiste(leerRangos(env, id, [rr], f)), // se crea recién con el primer reemplazo
-    siExiste(leerRangos(env, id, [rt], f))
-  ]);
-  const dS = tablaDeHoja(r[R.S]), dG = tablaDeHoja(r[R.G]);
-  const lS = rangoLinks(dS, HOJAS.shows), lG = rangoLinks(dG, HOJAS.giras);
-  const [mS, mG] = await Promise.all([lS ? leerLinks(env, id, lS.rango, f) : [], lG ? leerLinks(env, id, lG.rango, f) : []]);
-  completarLinks(dS, lS, mS); completarLinks(dG, lG, mG);
-  return { dS, dG, dc: contactosDeHoja(r[R.C]), rms: roadManagersDe(r[R.L].disp), terceros: tercerosDe(re ? re[rr].disp : []), tano: tanoDe(r[R.E].disp, !!mt) };
+export async function leerCrudo(env, f = fetch, id = BASE_ID, reintento = false) {
+  const hay = await titulos(env, f, id);
+  const nombres = LEER.filter(n => hay.indexOf(n) >= 0), rangos = nombres.map(n => comillas(n) + '!A1:ZZ');
+  let r;
+  try { r = await leerRangos(env, id, rangos, f); }
+  catch (e) { if (!reintento && /Sheets 400/.test(e.message)) { olvidarTitulos(); return leerCrudo(env, f, id, true); } throw e; } // borraron una pestaña
+  const hojas = {}; LEER.forEach(n => { hojas[n] = null; }); nombres.forEach((n, k) => { hojas[n] = r[rangos[k]]; });
+  const vacia = { vals: [], disp: [] }, h = n => hojas[n] || vacia;
+  const dS = tablaDeHoja(h(HOJAS.shows)), dG = hojas[HOJAS.giras] ? tablaDeHoja(hojas[HOJAS.giras]) : null;
+  const lS = rangoLinks(dS, HOJAS.shows), lG = dG && rangoLinks(dG, HOJAS.giras), pedir = [lS, lG].filter(Boolean);
+  const ms = await leerLinksVarios(env, id, pedir.map(x => x.rango), f);
+  completarLinks(dS, lS, lS ? ms[pedir.indexOf(lS)] : []); if (dG) completarLinks(dG, lG, lG ? ms[pedir.indexOf(lG)] : []);
+  return { dS, dG, dc: hojas[HOJAS.contactos] ? contactosDeHoja(hojas[HOJAS.contactos]) : null, rms: roadManagersDe(h(HOJAS.listas).disp),
+    terceros: tercerosDe(h(HOJAS.reemplazos).disp.slice(1)), tano: tanoDe(h(HOJAS.equipo).disp.slice(1), hay.indexOf(HOJAS.misShowsTano) >= 0), hojas };
 }
 
 /** Nombre de Tano, como tanoP_ (Giras.js): su fila de Equipo (por mail) si existe la pestaña "Mis shows (Tano)"; si no, "Tano". */
@@ -259,4 +279,195 @@ function fechasBanda(cr, yo, ahora) {
   if (cr.dG) cr.dG.vals.forEach((_, i) => tomar(cr.dG, i, true));
   fechas.sort((a, b) => (a.fecha || '9999') < (b.fecha || '9999') ? -1 : 1); // mismo criterio que Apps Script (sin desempate por ID)
   return { fechas, giras, tano: '' };
+}
+
+/* ---------- 4a. Lo que vive en otras pestañas de la Base ----------
+ * Cada función copia la de Apps Script que dice al lado. Lo que abre OTROS archivos (planillas de staff, hojas de ruta en
+ * Docs, gastos de los road managers, finalizados, liquidaciones) es la parte 4b: en datosParciales falta hojas, gastos,
+ * fin, liq y yo.conta. */
+const PUESTOS = ['Productor de campo', 'Sonidista', 'Monitorista', 'Luces', 'Stage', 'Fotógrafo']; // STF.puestos
+const CONF = ['Pendiente', 'Sí', 'No', 'No va']; // STF.conf
+const OWNERS = [OWNER, 'itanoira72@gmail.com']; // Permisos.js
+const ESTADOS_COBRO = ['Sin cobrar', 'Parcial', 'Cobrado']; // CIERRE.estados
+const ENC_COBROS = 8; // CIERRE.enc.length
+const ALIM_OPC = ['Celíaco', 'Vegetariano', 'Vegano', 'Otro']; // ALIM.opciones
+const CONV_ENC = ['ID', 'Nombre', 'Tipo', 'Dónde', 'Fecha del evento', 'Cierre', 'Link', 'Fuente', 'Estado', 'Artistas', 'Notas', 'Encontrado', 'Cuándo', 'Rev', 'Hecho'];
+const CONV_CAMPO = { nombre: 'Nombre', tipo: 'Tipo', donde: 'Dónde', fecha: 'Fecha del evento', cierre: 'Cierre', link: 'Link', fuente: 'Fuente', estado: 'Estado', artistas: 'Artistas', notas: 'Notas' };
+const POST_DIAS_ATRAS = 7, POST_DIAS_MINI = 45; // POST.diasAtras / POST.diasMini
+const PEND_ALIAS = { Logos: 'Flyer/logos enviados' };
+const PEND_ITEMS = [ // PEND.items (Pendientes.js), tal cual
+  { i: 'Rider', g: 'Técnica', dias: 21 }, { i: 'Backline', g: 'Técnica', dias: 14 },
+  { i: 'Sonidista', g: 'Técnica', dias: 14 }, { i: 'Monitorista', g: 'Técnica', dias: 14 }, { i: 'Luces', g: 'Técnica', dias: 14 }, { i: 'Stage', g: 'Técnica', dias: 14 },
+  { i: 'Fotógrafo', g: 'Comunicación y logística', dias: 10 }, { i: 'Flyer/logos enviados', g: 'Comunicación y logística', dias: 21 }, { i: 'Anunciado', g: 'Comunicación y logística', dias: 60, extra: true, siempre: true, soloPropios: true, porFecha: true },
+  { i: 'Diseñar flyer', g: 'Comunicación y logística', dias: 30, extra: true }, { i: 'Armar ticketera', g: 'Comunicación y logística', dias: 30, extra: true },
+  { i: 'Publicar flyer', g: 'Comunicación y logística', dias: 28, extra: true }, { i: 'Pasajes', g: 'Comunicación y logística', dias: 21 },
+  { i: 'Definir horarios', g: 'Comunicación y logística', dias: 10, extra: true }, { i: 'Seguros', g: 'Comunicación y logística', dias: 7 },
+  { i: 'Hospitality', g: 'Comunicación y logística', dias: 7 }, { i: 'Comidas', g: 'Comunicación y logística', dias: 7 },
+  { i: 'Mandar hoja de ruta', g: 'Comunicación y logística', dias: 3, extra: true }, { i: 'Invitados', g: 'Comunicación y logística', dias: 2 },
+  { i: 'Condiciones por mail', g: 'Administrativo', dias: 30, extra: true, tano: true }, { i: 'Seña recibida', g: 'Administrativo', dias: 21, extra: true, tano: true },
+  { i: 'Cobro del show', g: 'Administrativo', dias: 0, extra: true, tano: true }, { i: 'Pago a banda y staff', g: 'Administrativo', dias: -2, extra: true, tano: true }
+];
+
+/** Filas 2.. de una pestaña de cr.hojas con `ancho` columnas (como getRange(2, 1, n, ancho)): {vals, disp}. ancho null = getLastColumn. */
+function filasDe(cr, hoja, ancho) {
+  const r = cr.hojas[hoja]; if (!r) return null;
+  const alto = Math.max(r.vals.length, r.disp.length), ult = Math.max(0, ...r.vals.map(x => x.length), ...r.disp.map(x => x.length));
+  const w = ancho == null ? ult : ancho, vals = [], disp = [];
+  const d = (i, j) => { const x = (r.disp[i] || [])[j]; return x === undefined || x === null ? '' : String(x); };
+  for (let i = 1; i < alto; i++) { disp.push(Array.from({ length: w }, (_, j) => d(i, j))); vals.push(Array.from({ length: w }, (_, j) => valorCrudo((r.vals[i] || [])[j], d(i, j)))); }
+  return { vals, disp, enc: Array.from({ length: ult }, (_, j) => d(0, j).trim()), ult };
+}
+const jsonSeguro = (s, x) => { try { return JSON.parse(s); } catch (e) { return x; } };
+
+export const pendCfg = yo => PEND_ITEMS.filter(x => yo.esTano || !x.tano).map(x => ({ i: x.i, g: x.g, dias: x.dias, extra: !!x.extra, siempre: !!x.siempre, soloPropios: !!x.soloPropios, porFecha: !!x.porFecha })); // pendCfg_
+
+/** staffDir (Personas.js staffBase_ + datosApp_). */
+function staffDir(cr) {
+  const t = filasDe(cr, 'Base de staff', 8); if (!t) return [];
+  return t.vals.filter(r => String(r[0]).trim()).map(r => ({ n: String(r[0]).trim(), rol: String(r[3] || ''), tel: String(r[4] || '') })).sort((a, b) => a.n.localeCompare(b.n, 'es'));
+}
+/** posteosApp_ + leerPosteos_ (Posteos.js). */
+function posteos(cr, ahora) {
+  const t = filasDe(cr, 'Posteos', null); if (!t || !t.vals.length) return [];
+  const enc = t.enc, out = [];
+  t.vals.forEach((v, k) => {
+    const g = nm => { const c = enc.indexOf(nm); return c < 0 ? '' : String(t.disp[k][c] || '').trim(); };
+    const id = g('ID'); if (!id) return;
+    const f = v[enc.indexOf('Fecha')];
+    out.push({ id: id, fecha: f instanceof Date ? diaTxt(f) : '', hora: g('Hora'), cuenta: g('Cuenta'), formato: g('Formato'),
+      copy: String(v[enc.indexOf('Copy')] || ''), colab: g('Colaboradores'), resp: g('Responsable'), estado: g('Estado') || 'Programado', show: g('Show'),
+      imgs: g('Imágenes').split(/\s*\n\s*/).filter(Boolean), material: g('Material'), link: g('Link publicado'), notas: String(v[enc.indexOf('Notas')] || ''),
+      quien: g('Cargado por'), rev: Number(g('Rev')) || 0, mini: g('Miniatura'), anuncio: g('Anuncio') === 'Sí' });
+  });
+  const hoy = diaTxt(new Date(ahora)), desde = diaTxt(new Date(ahora - POST_DIAS_ATRAS * 86400000)), hasta = diaTxt(new Date(ahora + POST_DIAS_MINI * 86400000));
+  return out.filter(p => !p.fecha || p.fecha >= desde || (p.estado === 'Programado' && p.fecha < hoy))
+    .map(p => { const o = Object.assign({}, p); if (!(o.fecha && o.fecha >= desde && o.fecha <= hasta)) o.mini = ''; return o; })
+    .sort((a, b) => ((a.fecha || '9999') + a.hora).localeCompare((b.fecha || '9999') + b.hora));
+}
+/** plataApp_ + leerPlanes_ + leerCobros_ (Plata.js, Cierre.js): agrega f.plata a las fechas de Tano y a las que tienen liquidación visible. */
+const montoPlata = v => { const s = String(v == null ? '' : v).replace(/[^\d,.-]/g, ''); if (!s) return ''; const n = Number(s.replace(/\./g, '').replace(',', '.')); return isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : ''; };
+const diaPlata = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
+function plata(cr, yo, fechas) {
+  const t = filasDe(cr, 'Cobros', null), planes = {}, cob = {};
+  if (t && t.vals.length && t.ult > ENC_COBROS) {
+    const dia = v => v instanceof Date ? diaTxt(v) : diaPlata(String(v || '').trim());
+    t.vals.forEach(r => {
+      const id = String(r[0] || '').trim(); if (!id) return;
+      const g = nm => { const c = t.enc.indexOf(nm); return c < 0 ? '' : r[c]; };
+      const o = { sena: montoPlata(g('Seña')), senaVence: dia(g('Seña vence')), senaCob: dia(g('Seña cobrada')), saldo: montoPlata(g('Saldo')), saldoVence: dia(g('Saldo vence')), saldoCob: dia(g('Saldo cobrado')), moneda: String(g('Moneda') || '').trim() };
+      if (Object.keys(o).some(k => o[k] !== '')) planes[id] = o;
+    });
+  }
+  if (t) t.disp.forEach(r0 => { const r = r0.slice(0, ENC_COBROS); while (r.length < ENC_COBROS) r.push(''); if (r[0].trim()) cob[r[0].trim()] = { v: ESTADOS_COBRO.indexOf(r[4].trim()) >= 0 ? r[4].trim() : 'Sin cobrar', notas: r[5] }; });
+  fechas.forEach(f => {
+    if (!yo.esTano && !f.conta) return;
+    const c = cob[f.id] || {};
+    f.plata = Object.assign({ sena: '', senaVence: '', senaCob: '', saldo: '', saldoVence: '', saldoCob: '', moneda: '' }, planes[f.id] || {}, { v: c.v || 'Sin cobrar', notas: c.notas || '' });
+  });
+}
+/** invitadosApp_ + leerInvitados_ (Invitados.js). */
+function invitados(cr, fechas) {
+  const t = filasDe(cr, 'Invitados', null), ver = {}, out = {}; if (!t) return out;
+  fechas.forEach(f => { ver[f.id] = true; });
+  t.disp.forEach(r => {
+    const g = nm => { const c = t.enc.indexOf(nm); return c < 0 ? '' : String(r[c] || '').trim(); };
+    if (!g('ID')) return;
+    const x = { id: g('ID'), show: g('Show'), lista: g('Lista') || 'Invitados', nombre: g('Nombre'), acomp: Number(g('Acompañantes')) || 0,
+      de: g('De parte de'), medio: g('Medio'), estado: g('Estado') || 'Pendiente', notas: g('Notas'), quien: g('Cargado por'), rev: Number(g('Rev')) || 0 };
+    if (ver[x.show]) (out[x.show] = out[x.show] || []).push(x);
+  });
+  return out;
+}
+/** setlistsApp_ + leerSetlists_ (Setlists.js). */
+function setlists(cr, fechas) {
+  const t = filasDe(cr, 'Setlists', 7), ver = {}, todo = {}, out = {}; if (!t) return out;
+  fechas.forEach(f => { ver[f.id] = true; });
+  t.vals.forEach(r => {
+    const id = String(r[0] || '').trim(); if (!id) return;
+    const s = todo[id] = todo[id] || { rev: String(r[6] || ''), quien: String(r[4] || ''), _o: [] };
+    s._o.push({ o: Number(r[1]) || 0, t: String(r[2] || ''), bis: r[3] === true || /^(s[ií]|true|bis)$/i.test(String(r[3])) });
+  });
+  Object.keys(todo).forEach(id => { const s = todo[id]; if (ver[id]) out[id] = { rev: s.rev, quien: s.quien, canciones: s._o.sort((a, b) => a.o - b.o).map(x => ({ t: x.t, bis: x.bis })).filter(x => x.t.trim()) }; });
+  return out;
+}
+/** convocatoriasApp_ + leerConv_ (Convocatorias.js). Si la pestaña no existe, Apps Script la crea; acá (solo lectura) da []. */
+function convocatorias(cr) {
+  const t = filasDe(cr, 'Convocatorias', CONV_ENC.length); if (!t) return [];
+  const c = nm => CONV_ENC.indexOf(nm);
+  return t.disp.map(r => {
+    const o = { id: r[c('ID')].trim(), encontrado: r[c('Encontrado')], cuando: Number(r[c('Cuándo')]) || 0, rev: Number(r[c('Rev')]) || 0, hecho: r[c('Hecho')] || '' };
+    Object.keys(CONV_CAMPO).forEach(x => { o[x] = r[c(CONV_CAMPO[x])]; });
+    return o;
+  }).filter(x => x.id);
+}
+/** hdrsApp_ + leerHdr_ (HojaRuta.js). */
+function hdrs(cr, fechas, giras) {
+  const t = filasDe(cr, 'Hojas de ruta (app)', 6), ver = {}, out = {}; if (!t) return out;
+  fechas.forEach(f => { ver[f.gira || f.id] = 1; }); Object.keys(giras).forEach(g => { ver[g] = 1; });
+  const todo = {};
+  t.vals.forEach(r => { if (!r[0] || !r[1]) return; (todo[r[0]] = todo[r[0]] || {})[r[1]] = { rev: String(r[2]), d: r[3] ? jsonSeguro(r[3], null) : null, quien: String(r[4] || '') }; });
+  Object.keys(todo).forEach(k => { if (!ver[k]) return; out[k] = {}; Object.keys(todo[k]).forEach(p => { const x = todo[k][p]; out[k][p] = { rev: x.rev, d: x.d, quien: x.quien }; }); });
+  return out;
+}
+/** pendApp_ + leerPend_ (Pendientes.js). */
+function pend(cr, yo, fechas) {
+  const t = filasDe(cr, 'Pendientes (app)', 5), todo = {}, out = {}, ver = pendCfg(yo).map(x => x.i);
+  if (t) t.vals.forEach(r => { if (!r[0] || !r[1]) return; (todo[r[0]] = todo[r[0]] || {})[PEND_ALIAS[r[1]] || r[1]] = { d: jsonSeguro(r[2] || '{}', {}) }; });
+  fechas.forEach(f => { const x = todo[f.id]; if (!x) return; Object.keys(x).filter(i => ver.indexOf(i) >= 0).forEach(i => { (out[f.id] = out[f.id] || {})[i] = x[i].d; }); });
+  return out;
+}
+/** lugaresApp_ + leerLugares_ (Lugares.js). */
+function lugares(cr, fechas) {
+  const t = filasDe(cr, 'Lugares (app)', 5), todo = {}, out = {};
+  if (t) t.vals.forEach(r => { if (!r[0]) return; todo[r[0]] = { rev: String(r[1]), d: jsonSeguro(r[2], null), quien: String(r[3] || '') }; });
+  fechas.forEach(f => { const x = f.lug && todo[f.lug]; if (x && x.d) out[f.lug] = { rev: x.rev, d: x.d, quien: x.quien }; });
+  return out;
+}
+/** adjApp_ + leerAdj_ (Adjuntos.js). */
+function adjuntos(cr, fechas) {
+  const t = filasDe(cr, 'Adjuntos (app)', 8), ver = {}, out = {}; if (!t) return out;
+  fechas.forEach(f => { ver[f.id] = 1; });
+  t.disp.forEach(r => {
+    if (!(r[0] && r[2]) || !ver[r[0]]) return;
+    const s = out[r[0]] = out[r[0]] || {};
+    (s[r[1]] = s[r[1]] || []).push({ k: r[2], clase: r[3], n: r[4], u: r[5], quien: r[6] });
+  });
+  return out;
+}
+/** alimApp_ (Adjuntos.js). */
+function alimentacion(cr) {
+  const t = filasDe(cr, 'Alimentación', 3), out = {}; if (!t) return out;
+  t.disp.forEach(r => { const nom = r[0].trim(); if (!nom) return; out[nom.toLowerCase()] = { r: ALIM_OPC.indexOf(r[1].trim()) >= 0 ? r[1].trim() : '', d: r[2].trim() }; });
+  return out;
+}
+/** pasosApp_ + leerPasos_ (GiraDia.js). */
+function pasos(cr, claves) {
+  const t = filasDe(cr, 'Pasos (app)', 7), todo = {}, out = {};
+  if (t) t.disp.forEach(r => { if (!r[0] || !r[1] || !r[2]) return; (((todo[r[0]] = todo[r[0]] || {})[r[1]] = todo[r[0]][r[1]] || {})[r[2]] = { hecho: r[3] === 'Sí', quien: r[4], cuando: r[5] }); });
+  claves.forEach(c => { if (todo[c]) { out[c] = {}; Object.keys(todo[c]).forEach(f => { out[c][f] = {}; Object.keys(todo[c][f]).forEach(p => { const x = todo[c][f][p]; out[c][f][p] = { hecho: x.hecho, quien: x.quien, cuando: x.cuando }; }); }); } });
+  return out;
+}
+/** Nombres del Equipo sin Tano (equipo_ de Personas.js). */
+function equipoNombres(cr) {
+  return (h => h ? h.disp.slice(1) : [])(cr.hojas[HOJAS.equipo]).map(r => ({ nombre: String(r[0] || '').trim(), mail: String(r[2] || '').trim().toLowerCase() }))
+    .filter(p => p.nombre && p.mail && OWNERS.indexOf(p.mail) < 0).map(p => p.nombre);
+}
+
+/** Lo que devuelve datosApp_ (o datosBandaApp_), con las claves en el mismo orden, menos lo de la parte 4b:
+ *  hojas, gastos, fin y liq no están, yo.conta no está (depende de los finalizados), staff de cada fecha queda [] y no hay ts.
+ *  Para un integrante de banda está completo (sin ts). */
+export function datosParciales(cr, yo, ahora = Date.now()) {
+  const { fechas, giras, tano } = fechasDe(cr, yo, ahora);
+  if (yo.banda) {
+    // banda: completo (lo de la parte 4b para la banda es siempre vacío), menos ts
+    return { yo: { nombre: yo.nombre, esTano: false, banda: yo.banda, conta: false }, fechas, giras, hojas: {}, hdrs: hdrs(cr, fechas, giras), pendCfg: [], pend: {},
+      lugares: lugares(cr, fechas), staffDir: [], gastos: [], adj: {}, alim: {}, fin: { shows: [] }, posteos: [], invitados: {}, setlists: setlists(cr, fechas), liq: {}, conv: [],
+      equipo: [], tano: '', puestos: PUESTOS, conf: CONF, roles: ROLES, pasos: pasos(cr, [...new Set(fechas.map(f => f.gira || f.id))]) };
+  }
+  const sd = staffDir(cr), pos = posteos(cr, ahora);
+  plata(cr, yo, fechas);
+  return { yo: { nombre: yo.nombre, esTano: !!yo.esTano }, fechas, giras, hdrs: hdrs(cr, fechas, giras), pendCfg: pendCfg(yo), pend: pend(cr, yo, fechas),
+    lugares: lugares(cr, fechas), staffDir: sd, adj: adjuntos(cr, fechas), alim: alimentacion(cr), posteos: pos, invitados: invitados(cr, fechas),
+    setlists: setlists(cr, fechas), conv: convocatorias(cr), equipo: equipoNombres(cr), tano,
+    pasos: pasos(cr, [...new Set(fechas.map(f => f.gira || f.id))]), puestos: PUESTOS, conf: CONF, roles: ROLES };
 }

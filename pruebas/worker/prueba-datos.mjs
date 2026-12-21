@@ -7,11 +7,13 @@ import { generateKeyPairSync } from 'node:crypto';
 import vm from 'node:vm';
 import { leerCrudo, asignados, ve, idFila, giraFila, porId, valorCrudo, letra, fechasDe } from '../../app-corta/datos.js';
 import { olvidarToken } from '../../app-corta/google.js';
+import { olvidarTitulos, datosParciales } from '../../app-corta/datos.js';
 const require = createRequire(import.meta.url);
 const { armar, dia } = require('../simulador/base-prueba.js');
 const { googleDe } = require('./sheets-simulado.cjs');
 
 const res = [], ok = (c, m) => res.push((c ? 'OK    ' : 'FALLA ') + m);
+const diaIso = n => { const d = dia(n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 /** Primera diferencia entre dos valores (ruta y los dos lados), o '' si son iguales. */
 function dif(a, b, ruta = '') {
   const ta = Object.prototype.toString.call(a), tb = Object.prototype.toString.call(b);
@@ -33,7 +35,8 @@ const deVm = x => x instanceof Object && typeof x.getTime === 'function' && Obje
 /* ---------- Base de prueba, con lo que la Base de base-prueba.js no trae ---------- */
 const B = armar();
 const as = codigo => vm.runInContext(codigo, B.ctx);
-const reiniciarAS = () => as("TERC_ = null; RM_CACHE_ = null; subirVer_('base');"); // cachés por ejecución de Apps Script
+B.ctx.console.error = () => {}; // Apps Script avisa por consola de las filas rotas que se cargan a propósito
+const reiniciarAS = () => as("TERC_ = null; RM_CACHE_ = null; subirVer_('base'); subirVer_('fin');"); // cachés por ejecución de Apps Script
 const S = B.ss.getSheetByName('Shows'), G = B.ss.getSheetByName('Giras'), cS = n => B.enc('Shows').indexOf(n) + 1, cG = n => B.enc('Giras').indexOf(n) + 1;
 const filaDe = (h, c, id) => h.getRange(4, c, h.getLastRow() - 3, 1).getDisplayValues().findIndex(r => r[0] === id) + 4;
 // links de los tres tipos: texto con link (ya están en Staff y seguro), =HYPERLINK y Contabilidad
@@ -79,6 +82,35 @@ C.getRange(4, 1, 4, 9).setValues([
 // road manager de Solista Demo (Listas, columna C)
 B.ss.getSheetByName('Listas').getRange(2, 1, 1, 3).setValues([['Solista Demo', '', 'Rita Road']]);
 
+// parte 4a: las demás pestañas de la Base. Las que tienen operación de la app se cargan con la operación real de Apps Script
+// (mismo formato que en la Base real); las ocultas, con filas escritas a mano, incluidas filas rotas (JSON inválido, alias viejo).
+{
+  const sync = (k, op) => { const r = B.sync(k, op); const x = (r.res || [])[0] || r; if (x.estado !== 'ok') throw new Error(op.tipo + ': ' + (x.msg || JSON.stringify(x))); return x; };
+  sync(B.links.tano, { tipo: 'plata', show: 'S01', base: {}, cambios: { sena: '$ 150.000', senaVence: '2027-01-02', saldo: '350000,50', moneda: 'ARS' } });
+  sync(B.links.tano, { tipo: 'plata', show: 'S02', base: {}, cambios: { saldo: '90000' } });
+  sync(B.links.ana, { tipo: 'invitado', accion: 'crear', id: 'I-aaaa0001', show: 'S01', datos: { lista: 'Invitados', nombre: 'Zoe Inventada', acomp: 1, de: 'Banda' } });
+  sync(B.links.ana, { tipo: 'invitado', accion: 'crear', id: 'I-aaaa0002', show: 'S01', datos: { lista: 'Prensa', nombre: 'Mara Ficticia', medio: 'Radio Inventada' } });
+  sync(B.links.beto, { tipo: 'invitado', accion: 'crear', id: 'I-bbbb0001', show: 'S02', datos: { lista: 'Invitados', nombre: 'Otro Inventado' } });
+  sync(B.links.ana, { tipo: 'posteo', accion: 'crear', cid: 'nP1', datos: { fecha: diaIso(5), hora: '19:00', cuenta: 'Banda Inventada', formato: 'Carrusel', copy: 'Hola\nmundo', colab: '@club', resp: 'Ana Prueba' } });
+  sync(B.links.ana, { tipo: 'posteo', accion: 'crear', cid: 'nP2', datos: { fecha: diaIso(-20), hora: '10:00', cuenta: 'Banda Inventada', copy: 'atrasado sin publicar' } });
+  sync(B.links.ana, { tipo: 'posteo', accion: 'crear', cid: 'nP3', datos: { fecha: diaIso(90), cuenta: 'Solista Demo', copy: 'lejos', show: 'S03', anuncio: true } });
+  sync(B.links.ana, { tipo: 'posteo', accion: 'crear', cid: 'nP4', datos: { cuenta: 'Corta', copy: 'sin fecha' } });
+  as('hojaConv_(base_())'); // Apps Script la crea con la lista inicial la primera vez que alguien abre la app
+  sync(B.links.ana, { tipo: 'conv', accion: 'crear', id: 'C-aaaa0001', datos: { nombre: 'Mercado Inventado', tipo: 'Mercado', cierre: '2027-01-15' } });
+  const oculta = (nombre, enc, filas) => { as('hojaOculta_(base_(), ' + JSON.stringify(nombre) + ', ' + JSON.stringify(enc) + ', true)'); const h = B.ss.getSheetByName(nombre); h.getRange(2, 1, filas.length, filas[0].length).setValues(filas); };
+  oculta('Lugares (app)', ['Clave', 'Rev', 'Datos', 'Quién', 'Cuándo'], [['clubprueba|caba', 3, JSON.stringify({ dir: 'Calle Inventada 123', acceso: 'por atrás' }), 'Ana Prueba', '1766000000000'], ['salaejemplo|cordoba', '1', '{roto', 'Tano', ''], ['teatroficticio|rosario', '2', JSON.stringify({ notas: 'x' }), '', '']]);
+  oculta('Pendientes (app)', ['Show', 'Pendiente', 'Datos', 'Quién', 'Cuándo'], [['S01', 'Diseñar flyer', JSON.stringify({ v: 'Resuelto', quien: 'Ana Prueba' }), 'Ana Prueba', ''], ['S01', 'Logos', JSON.stringify({ v: 'No' }), '', ''], ['S01', 'Cobro del show', JSON.stringify({ v: 'No', vence: '2027-01-02' }), 'Tano', ''], ['S02', 'Armar ticketera', '{roto', '', ''], ['S04', 'Mandar hoja de ruta', '', '', '']]);
+  oculta('Hojas de ruta (app)', ['Clave', 'Parte', 'Rev', 'Datos', 'Quién', 'Cuándo'], [['S01', 'horarios', '3', JSON.stringify({ prueba: '16:00', show: '21:00' }), 'Ana Prueba', ''], ['G01', 'hotel', 2, JSON.stringify({ nombre: 'Hotel Inventado' }), 'Ana Prueba', ''], ['S03', 'viajes', '1', '{roto', 'Tano', ''], ['S02', 'notas', '1', '', '', '']]);
+  oculta('Adjuntos (app)', ['Show', 'Pendiente', 'Clave', 'Tipo', 'Nombre', 'Link', 'Quién', 'Cuándo'], [['S01', 'Rider', 'Aabc1234', 'pdf', 'rider.pdf', 'https://drive.google.com/file/d/RIDERxxxxxxxx/view', 'Ana Prueba', ''], ['S01', 'Rider', 'Aabc1235', 'img', 'plano.jpg', 'https://drive.google.com/file/d/PLANOxxxxxxxx/view', 'Ana Prueba', ''], ['S02', 'Seguros', 'Aabc1236', 'pdf', 'poliza.pdf', 'https://drive.google.com/file/d/POLxxxxxxxxxx/view', 'Beto Prueba', ''], ['S01', 'Rider', '', 'pdf', 'sin clave', '', '', '']]);
+  oculta('Pasos (app)', ['Clave', 'Fecha', 'Paso', 'Hecho', 'Quién', 'Cuándo', 'Texto'], [['G01', diaIso(40), 'carga', 'Sí', 'Ana Prueba', '20/12 10:00', ''], ['G01', diaIso(40), 'prueba', 'No', '', '', ''], ['S03', diaIso(30), 'llegada', 'Sí', 'Tano', '', 'ok']]);
+  const al = B.ss.getSheetByName('Alimentación') || B.ss.insertSheet('Alimentación');
+  al.getRange(1, 1, 4, 5).setValues([['Nombre', 'Restricción', 'Detalle', 'Cargó', 'Cuándo'], ['Bruno Banda', 'Vegano', ' sin miel ', 'Ana Prueba', ''], ['Persona Rara', 'Carnívora', '', '', ''], ['', 'Vegano', 'sin nombre', '', '']]);
+  const sl = (as("hojaSetlists_(base_(), true)"), B.ss.getSheetByName('Setlists'));
+  sl.getRange(2, 1, 5, 7).setValues([['S01', 2, 'Canción B', '', 'Ana Prueba', '', '4'], ['S01', 1, 'Canción A', '', 'Ana Prueba', '', '4'], ['S01', 3, 'Canción C', 'Sí', 'Ana Prueba', '', '4'], ['S01', 4, '   ', true, 'Ana Prueba', '', '4'], ['S03', 1, 'Tema Solo', 'bis', 'Tano', '', 2]]);
+  const bs = B.ss.getSheetByName('Base de staff');
+  bs.getRange(bs.getLastRow() + 1, 1, 3, 8).setValues([['Zeta Sonido', '30111222', '01/01/1990', 'Sonidista', 1155556666, 'z@example.com', 'Freelance', ''], [' álvaro Luces ', '', '', 'Luces', '+54 9 11 4444', '', '', ''], ['', '1', '', 'Nadie', '', '', '', '']]);
+}
+
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const env = { GSHEETS_SA: JSON.stringify({ client_email: 'lector@prueba.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) }) };
 const google = googleDe(B);
@@ -86,7 +118,7 @@ const ASCrudo = () => { reiniciarAS(); return deVm(as('(() => { const ss = base_
 const sinHoja = d => d && { enc: d.enc, vals: d.vals, disp: d.disp, urls: d.urls }; // sh y ss son de Apps Script
 
 async function comparar(titulo) {
-  olvidarToken(); google.pedidos.length = 0;
+  olvidarToken(); olvidarTitulos(); google.pedidos.length = 0;
   const w = await leerCrudo(env, google.fetch, B.BASE_ID), a = ASCrudo();
   const partes = [['Shows', sinHoja(a.dS), w.dS], ['Giras', sinHoja(a.dG), w.dG], ['Contactos', { enc: a.dc.enc, filas: a.dc.filas }, w.dc], ['road managers (Listas)', a.rms, w.rms], ['3° responsables', a.terceros, w.terceros]];
   partes.forEach(([n, x, y]) => { const d = dif(x, y); ok(!d, titulo + ': ' + n + ' igual que Apps Script' + (d ? ' → ' + d : '')); });
@@ -95,7 +127,12 @@ async function comparar(titulo) {
 
 /* ---------- 1. Lo crudo ---------- */
 let { w } = await comparar('sin reemplazos');
-ok(google.pedidos.filter(u => !u.includes('oauth2')).length === 8 && google.pedidos.filter(u => u.includes('oauth2')).length === 1, 'lee todo en 8 pedidos a Google (2 tandas en paralelo) y pide el token una sola vez: ' + google.pedidos.length + ' pedidos');
+{ // cuota de Google: 60 lecturas por minuto para la cuenta de servicio
+  const lect = () => google.pedidos.filter(u => !u.includes('oauth2')).length;
+  ok(lect() === 4 && google.pedidos.filter(u => u.includes('oauth2')).length === 1, 'primera lectura completa: 4 pedidos a Google (pestañas, valores crudos y como se ven, links) y el token una sola vez: ' + lect());
+  google.pedidos.length = 0; await leerCrudo(env, google.fetch, B.BASE_ID);
+  ok(lect() === 3, 'las siguientes: 3 pedidos (la lista de pestañas queda 2 min en memoria): ' + lect());
+}
 { // control: la comparación detecta una diferencia (si no, las pruebas de igualdad no prueban nada)
   const a = sinHoja(ASCrudo().dS), b = JSON.parse(JSON.stringify(sinHoja(w.dS)));
   b.disp[1][3] += 'x';
@@ -185,6 +222,41 @@ const enUTC = spawnSync(process.execPath, ['--input-type=module', '-e', `
   const t = Date.UTC(2026, 11, 21, 1); // 20/12 a las 22 en Buenos Aires
   console.log(JSON.stringify([desdeDe(t).toISOString(), diaTxt(new Date(t)), diaTxt(valorCrudo(46376, '20/12/2026'))]));`], { env: { ...process.env, TZ: 'UTC' }, encoding: 'utf8' });
 ok(enUTC.stdout.trim() === JSON.stringify(['2026-12-18T03:00:00.000Z', '2026-12-20', '2026-12-20']), 'con el reloj en UTC (como Cloudflare): "hoy" y las fechas en hora de Buenos Aires · ' + (enUTC.stdout.trim() || enUTC.stderr.slice(0, 200)));
+
+/* ---------- 4a. Lo que vive en otras pestañas de la Base ---------- */
+olvidarTitulos(); ({ w } = await comparar('con todas las pestañas'));
+const sinParte4b = (d, banda) => { // lo que todavía no está portado (parte 4b): se saca del lado de Apps Script para comparar
+  const o = { ...d }; delete o.ts;
+  if (!banda) { delete o.hojas; delete o.gastos; delete o.fin; delete o.liq; o.yo = { ...o.yo }; delete o.yo.conta; o.fechas = o.fechas.map(f => ({ ...f, staff: [] })); }
+  return o;
+};
+for (const [quien, yo] of Object.entries(gente)) {
+  reiniciarAS();
+  const a = sinParte4b(deVm(as('datosApp_(' + JSON.stringify(yo) + ')')), !!yo.banda), x = datosParciales(w, yo), e = dif(a, x);
+  ok(!e, quien + ': todo lo de las pestañas de la Base igual que datosApp_' + (yo.banda ? ' (banda: completo)' : '') + (e ? ' → ' + e : ''));
+}
+{
+  const t = datosParciales(w, gente.Tano), an = datosParciales(w, gente.Ana), be = datosParciales(w, gente.Beto), ba = datosParciales(w, gente['integrante de banda']);
+  const pS01 = t.fechas.find(f => f.id === 'S01').plata;
+  ok(pS01.sena === 150000 && t.fechas.find(f => f.id === 'S02').plata.saldo === 90000, 'seña y saldo con formato argentino');
+  // BUG que YA ESTÁ en Apps Script (montoPlata_ de Plata.js), copiado tal cual: un monto con centavos se guarda como número
+  // (350000.5) y al leerlo el punto decimal se toma como separador de miles → 3500005. Si se arregla, cambiar los dos lados y esto.
+  ok(pS01.saldo === 3500005, 'conocido: un saldo con centavos vuelve ×10 en Apps Script y acá igual (' + pS01.saldo + ')');
+  ok(an.fechas.filter(f => f.plata).map(f => f.id).join() === 'S02' && be.fechas.every(f => f.plata) && !an.fechas.find(f => f.id === 'S01').plata, 'la plata solo la ven Tano y el responsable de una producción (Ana, por S02 donde es 3°)');
+  ok(an.invitados.S01.length === 2 && !be.invitados.S01 && be.invitados.S02.length === 1, 'invitados solo de los shows que cada uno ve');
+  ok(an.setlists.S01.canciones.map(c => c.t).join('|') === 'Canción A|Canción B|Canción C' && an.setlists.S01.canciones[2].bis, 'setlist ordenado, sin renglones vacíos y con bis');
+  ok(an.pend.S01['Flyer/logos enviados'] && an.pend.S01['Diseñar flyer'] && !an.pend.S01['Cobro del show'] && t.pend.S01['Cobro del show'], 'pendientes: nombre viejo traducido, y los administrativos solo para Tano');
+  ok(an.lugares['clubprueba|caba'].d.dir && !t.lugares['salaejemplo|cordoba'], 'fichas de lugar; una con datos rotos no baja');
+  ok(an.hdrs.S01.horarios.d.show === '21:00' && an.hdrs.G01.hotel && t.hdrs.S03.viajes.d === null, 'hojas de ruta de la app (la rota baja sin datos, como en Apps Script)');
+  ok(an.adj.S01.Rider.length === 2 && !be.adj.S01 && be.adj.S02.Seguros.length === 1, 'adjuntos solo de los shows propios');
+  ok(an.alim['bruno banda'].r === 'Vegano' && an.alim['persona rara'].r === '', 'alimentación con restricción conocida');
+  ok(t.staffDir.map(s => s.n).join('|').startsWith('álvaro Luces|') && t.staffDir.find(s => s.n === 'Zeta Sonido').tel === '1155556666', 'directorio de staff ordenado A→Z y con el teléfono como texto');
+  ok(t.posteos.some(p => p.copy === 'atrasado sin publicar') && t.posteos.find(p => p.copy === 'lejos').mini === '' && t.posteos[t.posteos.length - 1].copy === 'sin fecha', 'posteos: lo atrasado sin publicar sigue, sin miniatura lo lejano, sin fecha al final');
+  ok(t.conv.some(c => c.id === 'C-aaaa0001') && t.conv.length > 1, 'convocatorias (lista inicial + las cargadas)');
+  ok(t.equipo.join('|') === 'Ana Prueba|Beto Prueba', 'equipo sin Tano');
+  ok(an.pasos.G01 && an.pasos.G01[diaIso(40)].carga.hecho === true && !an.pasos.S03 && t.pasos.S03, 'pasos del día de gira de lo que cada uno ve');
+  ok(ba.yo.conta === false && ba.fechas.every(f => !f.plata && !f.contactos.length) && !Object.keys(ba.invitados).length && !ba.staffDir.length && !ba.posteos.length, 'la banda: sin plata, contactos, invitados, staff ni posteos');
+}
 
 /* ---------- La lectura nunca escribe ---------- */
 ok(google.pedidos.every(u => !/:batchUpdate|values\/[^?]+\?.*valueInputOption|method=POST/.test(u)), 'el Worker solo hizo lecturas');

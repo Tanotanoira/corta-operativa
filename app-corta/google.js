@@ -72,13 +72,34 @@ export async function leerRangos(env, id, rangos, f = fetch) {
   return out;
 }
 
+const linkDe = v => v.hyperlink || ((v.textFormatRuns || []).map(t => t.format && t.format.link && t.format.link.uri).find(Boolean)) || '';
+const matrizLinks = d => ((d || {}).rowData || []).map(r => (r.values || []).map(linkDe));
+
 /** Links de las celdas de un rango: matriz de textos ('' si no hay). Toma el link de la celda o el del primer tramo de texto. */
 export async function leerLinks(env, id, rango, f = fetch) {
   const url = SHEETS + id + '?includeGridData=true&ranges=' + encodeURIComponent(rango) +
     '&fields=' + encodeURIComponent('sheets(data(startRow,startColumn,rowData(values(hyperlink,textFormatRuns(format(link(uri)))))))');
   const j = await pedir(env, url, f);
-  const filas = (((j.sheets || [])[0] || {}).data || [])[0] || {};
-  return (filas.rowData || []).map(r => (r.values || []).map(v => v.hyperlink || ((v.textFormatRuns || []).map(t => t.format && t.format.link && t.format.link.uri).find(Boolean)) || ''));
+  return matrizLinks((((j.sheets || [])[0] || {}).data || [])[0]);
+}
+
+/** Links de varios rangos, cada uno en una pestaña distinta, en UN pedido (cuenta como una sola lectura de la cuota).
+ *  Devuelve una matriz por rango, en el mismo orden. */
+export async function leerLinksVarios(env, id, rangos, f = fetch) {
+  if (!rangos.length) return [];
+  const url = SHEETS + id + '?includeGridData=true&' + rangos.map(r => 'ranges=' + encodeURIComponent(r)).join('&') +
+    '&fields=' + encodeURIComponent('sheets(properties(title),data(startRow,startColumn,rowData(values(hyperlink,textFormatRuns(format(link(uri)))))))');
+  const j = await pedir(env, url, f), porHoja = {};
+  (j.sheets || []).forEach(s => { porHoja[s.properties.title] = matrizLinks((s.data || [])[0]); });
+  return rangos.map(r => porHoja[hojaDeRango(r)] || []);
+}
+export const hojaDeRango = r => { const m = /^'((?:[^']|'')+)'!|^([^!]+)!/.exec(r); return m ? (m[1] ? m[1].replace(/''/g, "'") : m[2]) : r; };
+
+/** Nombres de las pestañas de la planilla (un pedido). Lo usa datos.js para no pedir pestañas que no existen
+ *  (una sola que falte hace fallar todo el batchGet). */
+export async function leerTitulos(env, id, f = fetch) {
+  const j = await pedir(env, SHEETS + id + '?fields=' + encodeURIComponent('sheets.properties.title'), f);
+  return (j.sheets || []).map(s => s.properties.title);
 }
 
 /** Número de serie de Sheets → fecha (como la devuelve getValues en la zona de la Base). */

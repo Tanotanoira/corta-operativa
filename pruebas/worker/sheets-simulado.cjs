@@ -5,7 +5,8 @@
  *    o FORMATTED_VALUE (como getDisplayValues);
  *  - recorta celdas vacías al final de cada fila y filas vacías al final (como la API real);
  *  - una pestaña que no existe hace fallar TODO el batchGet con 400 "Unable to parse range" (como la API real);
- *  - includeGridData: link de cada celda (texto con link o =HYPERLINK) en `hyperlink`.
+ *  - includeGridData: link de cada celda (texto con link o =HYPERLINK) en `hyperlink`, uno o varios rangos;
+ *  - la lista de pestañas (fields=sheets.properties.title).
  * Archivo .cjs a propósito: el CI corre como prueba cada pruebas/worker/*.mjs, y esto no es una prueba. */
 'use strict';
 
@@ -57,17 +58,21 @@ function googleDe(B, op = {}) {
           return values.length ? { range: a1, values } : { range: a1 };
         }) });
       }
-      if (url.includes('includeGridData')) {
-        const r = rango(u.searchParams.get('ranges'));
-        if (!r) return json({ error: { code: 400, message: 'Unable to parse range' } }, 400);
-        if (r.r2 < r.r1 || r.c2 < r.c1) return json({ sheets: [{ data: [{ startRow: r.r1 - 1, startColumn: r.c1 - 1 }] }] });
-        const g = r.sh.getRange(r.r1, r.c1, r.r2 - r.r1 + 1, r.c2 - r.c1 + 1), rich = g.getRichTextValues(), fo = g.getFormulas();
-        const rowData = rich.map((fila, i) => ({ values: fila.map((rt, j) => {
-          const l = (rt && rt.getLinkUrl()) || ((/^=HYPERLINK\("([^"]+)"/i.exec(fo[i][j] || '') || [])[1]) || '';
-          return l ? { hyperlink: l } : {};
-        }) }));
-        return json({ sheets: [{ data: [{ startRow: r.r1 - 1, startColumn: r.c1 - 1, rowData }] }] });
+      if (url.includes('includeGridData')) { // uno o varios rangos; la respuesta va por pestaña, con su título
+        const rs = u.searchParams.getAll('ranges').map(rango);
+        if (rs.some(r => !r)) return json({ error: { code: 400, message: 'Unable to parse range' } }, 400);
+        return json({ sheets: rs.map(r => {
+          const props = { title: r.sh.getName() };
+          if (r.r2 < r.r1 || r.c2 < r.c1) return { properties: props, data: [{ startRow: r.r1 - 1, startColumn: r.c1 - 1 }] };
+          const g = r.sh.getRange(r.r1, r.c1, r.r2 - r.r1 + 1, r.c2 - r.c1 + 1), rich = g.getRichTextValues(), fo = g.getFormulas();
+          const rowData = rich.map((fila, i) => ({ values: fila.map((rt, j) => {
+            const l = (rt && rt.getLinkUrl()) || ((/^=HYPERLINK\("([^"]+)"/i.exec(fo[i][j] || '') || [])[1]) || '';
+            return l ? { hyperlink: l } : {};
+          }) }));
+          return { properties: props, data: [{ startRow: r.r1 - 1, startColumn: r.c1 - 1, rowData }] };
+        }) });
       }
+      if (u.searchParams.get('fields') === 'sheets.properties.title') return json({ sheets: B.ss.getSheets().map(h => ({ properties: { title: h.getName() } })) });
       return json({ error: { code: 404, message: 'no simulado: ' + url } }, 404);
     }
   };
