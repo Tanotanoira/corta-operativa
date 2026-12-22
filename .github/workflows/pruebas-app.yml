@@ -1,0 +1,58 @@
+name: Pruebas de la app
+
+# La app en la demo (datos inventados), en un iPhone virtual (Safari), un Android virtual (Chrome) y una PC, con y sin señal.
+# Corre SOLO si el cambio toca la app o sus pruebas (así no gasta minutos en cambios del Worker o del script de la Base).
+# Los tres dispositivos en una sola tarea: se instala una vez y los navegadores quedan en caché.
+# Las capturas quedan como artefacto de la corrida (Actions → Pruebas de la app → la corrida → Artifacts).
+env:
+  TZ: America/Argentina/Buenos_Aires
+
+on:
+  pull_request:
+    paths:
+      - 'app-corta/public/**'
+      - 'app-corta/demo/**'
+      - 'pruebas/app/**'
+      - 'pruebas/package.json'
+      - 'pruebas/package-lock.json'
+      - '.github/workflows/pruebas-app.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: pruebas-app-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App en iPhone, Android y PC
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Navegadores en caché
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('pruebas/package.json') }}
+      - name: Instalar Playwright
+        working-directory: pruebas
+        run: |
+          npm install --no-audit --no-fund
+          if [ "${{ steps.cache.outputs.cache-hit }}" = "true" ]; then npx playwright install-deps chromium webkit; else npx playwright install --with-deps chromium webkit; fi
+      - name: Probar en los tres
+        env:
+          CAPTURAS: ${{ runner.temp }}/capturas
+        run: |
+          mkdir -p "$CAPTURAS"; mal=0
+          for d in iphone android pc; do DISPOSITIVO=$d node pruebas/app/correr.js || mal=1; done
+          exit $mal
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas
+          path: ${{ runner.temp }}/capturas
+          retention-days: 7

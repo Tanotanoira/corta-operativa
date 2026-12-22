@@ -1,9 +1,9 @@
 name: Pruebas
 
-# Prueba todo sin que nadie tenga que hacerlo a mano, en cada pull request y en cada publicación:
-# - el script de la Base en un simulador de Google Sheets con datos inventados (no toca la Base real);
-# - la app en la demo, en un iPhone virtual (Safari), un Android virtual (Chrome) y una PC, con y sin señal.
-# Las capturas quedan como artefacto de la corrida (Actions → Pruebas → la corrida → Artifacts).
+# Script de la Base (simulador con datos inventados, no toca la Base real), sintaxis y Worker, en cada pull request y en cada
+# push a main. Las de la app en iPhone, Android y PC están en pruebas-app.yml y corren solo si el cambio toca la app.
+# Cuota: el repo es privado y GitHub da 2.000 minutos gratis por mes (límite de gasto en 0: si se acaban, se frenan; no se paga).
+# Por eso: una sola tarea, y si llega otro push al mismo PR, la corrida vieja se cancela. Antes de subir, correr pruebas/todo.sh.
 env:
   TZ: America/Argentina/Buenos_Aires
 
@@ -13,45 +13,25 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: pruebas-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   base:
-    name: Script de la Base (simulador)
+    name: Sintaxis, script de la Base y Worker
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node pruebas/simulador/prueba-base.js
-      - run: for f in pruebas/worker/*.mjs; do echo "== $f"; node "$f" || exit 1; done
-      - run: node pruebas/worker/prueba-push.mjs
-      - run: node pruebas/worker/prueba-convocatorias.mjs
-
-  app:
-    name: App en ${{ matrix.dispositivo }}
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        dispositivo: [iphone, android, pc]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Instalar Playwright y los navegadores
-        working-directory: pruebas
+      - name: Sintaxis (lo que hacía el workflow Chequeo)
         run: |
-          npm install --no-audit --no-fund
-          npx playwright install --with-deps ${{ matrix.dispositivo == 'iphone' && 'webkit' || 'chromium' }}
-      - name: Probar
-        env:
-          DISPOSITIVO: ${{ matrix.dispositivo }}
-          CAPTURAS: ${{ runner.temp }}/capturas
-        run: mkdir -p "$CAPTURAS" && node pruebas/app/correr.js
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: capturas-${{ matrix.dispositivo }}
-          path: ${{ runner.temp }}/capturas
-          retention-days: 14
+          cat base-operativa/*.js > /tmp/todo.js && node --check /tmp/todo.js
+          for f in app-corta/public/*.js app-corta/demo/*.js; do node --check "$f" || exit 1; done
+      - name: Script de la Base (simulador)
+        run: node pruebas/simulador/prueba-base.js
+      - name: Worker
+        run: for f in pruebas/worker/*.mjs; do echo "== $f"; node "$f" || exit 1; done
