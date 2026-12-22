@@ -74,6 +74,7 @@ if (tiene('opPlata_')) intento('seña y saldo', () => {
   ok(plata(B.links.beto, { sena: '1000' }).estado === 'error', 'Beto no carga la plata de un show que no es suyo');
   const r = plata(B.links.tano, { sena: '$ 150.000', senaVence: dia(-2), saldo: '350000,50', saldoVence: dia(10), moneda: 'ARS' });
   ok(r.estado === 'ok' && r.plata.sena === 150000 && r.plata.saldo === 350000.5, 'montos con formato argentino se leen bien: ' + r.resumen);
+  ok(B.ctx.leerPlanes_(B.ss).S01.saldo === 350000.5, 'y al volver a leerlos de la pestaña conservan los centavos (antes volvía 3500005)');
   const fila = () => B.tabla('Cobros').find(x => x.ID === 'S01');
   ok(fila() && fila().Cobro === 'Sin cobrar' && 'Seña vence' in fila(), 'queda en la pestaña Cobros, con las columnas nuevas a la derecha');
   ok(plata(B.links.tano, { sena: 'mucho' }).estado === 'error' && B.ctx.leerPlanes_(B.ss).S01.sena === 150000, 'un monto con letras no borra lo que había');
