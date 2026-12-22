@@ -9,6 +9,7 @@ import { tokenGoogle } from './google.js';
 import { leerCrudo } from './datos.js';
 import { quienEs } from './identidad.js';
 import { paginaAvance } from './avance.js';
+import { rutaDatos } from './api-datos.js';
 const SCRIPT = 'https://script.google.com/macros/s/AKfycbzx_phBC_qa1C25HzTl1zuMjaJd1QEkRAUumwTnRG_wzz9I0IOalDH01AAdoLoeBvIx/exec';
 const CACHE_SEG = 1800;
 const json = (x, st) => new Response(JSON.stringify(x), { status: st || 200, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -21,6 +22,7 @@ export default {
       const yo = await quienEs(k);
       return new Response(JSON.stringify(yo ? { ok: true, nombre: yo.nombre, esTano: !!yo.esTano } : { ok: false, error: 'auth' }), { status: yo ? 200 : 401, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
     }
+    if (u.pathname === '/api/datos') return rutaDatos(req, env); // Fase 2: los datos armados en el Worker (la app todavía no lo usa)
     if (u.pathname === '/api/diag') return diagLectura(env, ctx); // Fase 2: ¿la cuenta de servicio lee la Base? (solo cantidades y tiempos)
     if (u.pathname === '/push/clave') return env.VAPID_PUBLIC ? json({ key: env.VAPID_PUBLIC }) : json({ error: 'sin claves' }, 503);
     if (u.pathname === '/push/ya') {

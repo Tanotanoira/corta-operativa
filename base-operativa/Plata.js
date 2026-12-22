@@ -26,7 +26,8 @@ function colsPlata_(h) {
   return out;
 }
 
-const montoPlata_ = v => { const s = String(v == null ? '' : v).replace(/[^\d,.-]/g, ''); if (!s) return ''; const n = Number(s.replace(/\./g, '').replace(',', '.')); return isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : ''; };
+// Un número de la planilla (getValues) ya es el monto: si se pasara a texto, su punto decimal se tomaría como separador de miles (350000.5 → 3500005)
+const montoPlata_ = v => { if (typeof v === 'number') return isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : ''; const s = String(v == null ? '' : v).replace(/[^\d,.-]/g, ''); if (!s) return ''; const n = Number(s.replace(/\./g, '').replace(',', '.')); return isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : ''; };
 const diaPlata_ = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
 
 /** {ID: {sena, senaVence, senaCob, saldo, saldoVence, saldoCob, moneda}} (fechas en aaaa-mm-dd) */

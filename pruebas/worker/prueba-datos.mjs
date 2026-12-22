@@ -7,7 +7,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import vm from 'node:vm';
 import { leerCrudo, asignados, ve, idFila, giraFila, porId, valorCrudo, letra, fechasDe } from '../../app-corta/datos.js';
 import { olvidarToken } from '../../app-corta/google.js';
-import { olvidarTitulos, datosParciales } from '../../app-corta/datos.js';
+import { olvidarTitulos, datosParciales, datosCompletos, pedirArchivos } from '../../app-corta/datos.js';
 const require = createRequire(import.meta.url);
 const { armar, dia } = require('../simulador/base-prueba.js');
 const { googleDe } = require('./sheets-simulado.cjs');
@@ -87,6 +87,11 @@ B.ss.getSheetByName('Listas').getRange(2, 1, 1, 3).setValues([['Solista Demo', '
 {
   const sync = (k, op) => { const r = B.sync(k, op); const x = (r.res || [])[0] || r; if (x.estado !== 'ok') throw new Error(op.tipo + ': ' + (x.msg || JSON.stringify(x))); return x; };
   sync(B.links.tano, { tipo: 'plata', show: 'S01', base: {}, cambios: { sena: '$ 150.000', senaVence: '2027-01-02', saldo: '350000,50', moneda: 'ARS' } });
+  // staff en las planillas de Staff y seguro (parte 4b), con la operación real de la app
+  sync(B.links.ana, { tipo: 'staff', show: 'S01', accion: 'agregar', puesto: 'Sonidista', nombre: 'Zeta Sonido', conf: 'Sí' });
+  sync(B.links.ana, { tipo: 'staff', show: 'S01', accion: 'agregar', puesto: 'Luces', nombre: 'Lumi Inventada', conf: 'Pendiente' });
+  sync(B.links.ana, { tipo: 'staff', show: 'S04', accion: 'agregar', puesto: 'Stage', nombre: 'Esteban Escenario', conf: 'Sí' });
+  sync(B.links.beto, { tipo: 'staff', show: 'S02', accion: 'agregar', puesto: 'Fotógrafo', nombre: 'Foto Ficticia', conf: 'Sí' });
   sync(B.links.tano, { tipo: 'plata', show: 'S02', base: {}, cambios: { saldo: '90000' } });
   sync(B.links.ana, { tipo: 'invitado', accion: 'crear', id: 'I-aaaa0001', show: 'S01', datos: { lista: 'Invitados', nombre: 'Zoe Inventada', acomp: 1, de: 'Banda' } });
   sync(B.links.ana, { tipo: 'invitado', accion: 'crear', id: 'I-aaaa0002', show: 'S01', datos: { lista: 'Prensa', nombre: 'Mara Ficticia', medio: 'Radio Inventada' } });
@@ -239,9 +244,7 @@ for (const [quien, yo] of Object.entries(gente)) {
   const t = datosParciales(w, gente.Tano), an = datosParciales(w, gente.Ana), be = datosParciales(w, gente.Beto), ba = datosParciales(w, gente['integrante de banda']);
   const pS01 = t.fechas.find(f => f.id === 'S01').plata;
   ok(pS01.sena === 150000 && t.fechas.find(f => f.id === 'S02').plata.saldo === 90000, 'seña y saldo con formato argentino');
-  // BUG que YA ESTÁ en Apps Script (montoPlata_ de Plata.js), copiado tal cual: un monto con centavos se guarda como número
-  // (350000.5) y al leerlo el punto decimal se toma como separador de miles → 3500005. Si se arregla, cambiar los dos lados y esto.
-  ok(pS01.saldo === 3500005, 'conocido: un saldo con centavos vuelve ×10 en Apps Script y acá igual (' + pS01.saldo + ')');
+  ok(pS01.saldo === 350000.5, 'un saldo con centavos vuelve con sus centavos, no ×10 (' + pS01.saldo + ')');
   ok(an.fechas.filter(f => f.plata).map(f => f.id).join() === 'S02' && be.fechas.every(f => f.plata) && !an.fechas.find(f => f.id === 'S01').plata, 'la plata solo la ven Tano y el responsable de una producción (Ana, por S02 donde es 3°)');
   ok(an.invitados.S01.length === 2 && !be.invitados.S01 && be.invitados.S02.length === 1, 'invitados solo de los shows que cada uno ve');
   ok(an.setlists.S01.canciones.map(c => c.t).join('|') === 'Canción A|Canción B|Canción C' && an.setlists.S01.canciones[2].bis, 'setlist ordenado, sin renglones vacíos y con bis');
@@ -256,6 +259,40 @@ for (const [quien, yo] of Object.entries(gente)) {
   ok(t.equipo.join('|') === 'Ana Prueba|Beto Prueba', 'equipo sin Tano');
   ok(an.pasos.G01 && an.pasos.G01[diaIso(40)].carga.hecho === true && !an.pasos.S03 && t.pasos.S03, 'pasos del día de gira de lo que cada uno ve');
   ok(ba.yo.conta === false && ba.fechas.every(f => !f.plata && !f.contactos.length) && !Object.keys(ba.invitados).length && !ba.staffDir.length && !ba.posteos.length, 'la banda: sin plata, contactos, invitados, staff ni posteos');
+}
+
+/* ---------- 4b. Todo junto: lo de la Base (Worker) + lo de otros archivos (op 'archivos' de Apps Script) ---------- */
+const sinTs = d => { const o = { ...d }; delete o.ts; return o; };
+for (const [quien, k] of [['Tano', B.links.tano], ['Ana', B.links.ana], ['Beto', B.links.beto]]) { // por el camino real: doPost con el link
+  reiniciarAS();
+  const yoAS = B.api(k, { op: 'quien' }).yo, a = B.api(k, { op: 'datos' });
+  reiniciarAS(); olvidarTitulos();
+  const x = await datosCompletos(env, k, yoAS, { f: google.fetch, id: B.BASE_ID, archivos: () => { const r = B.api(k, { op: 'archivos' }); if (!r.ok) throw new Error(r.msg); return r.archivos; } });
+  const e = dif(sinTs(a.datos), sinTs(x.datos));
+  ok(a.ok && !e, quien + ' (con su link): la respuesta completa del Worker es igual a la de Apps Script' + (e ? ' → ' + e : '') + ' · tiempos ' + JSON.stringify(Object.keys(x.tiempos)));
+}
+for (const quien of ['road manager', 'integrante de banda', 'sin nada asignado']) {
+  const yo = gente[quien]; reiniciarAS();
+  const a = deVm(as('datosApp_(' + JSON.stringify(yo) + ')')); reiniciarAS();
+  const x = await datosCompletos(env, 'sin-link', yo, { f: google.fetch, id: B.BASE_ID, archivos: y => deVm(as('datosApp_(' + JSON.stringify(y) + ', { soloArchivos: true })')) });
+  const e = dif(sinTs(a), sinTs(x.datos));
+  ok(!e, quien + ': la respuesta completa del Worker es igual a la de Apps Script' + (e ? ' → ' + e : ''));
+}
+{
+  reiniciarAS();
+  const tano = B.api(B.links.tano, { op: 'datos' }).datos, arch = B.api(B.links.tano, { op: 'archivos' });
+  ok(arch.ok && Object.keys(arch.archivos).join() === 'conta,staff,hojas,gastos,fin,liq', 'op archivos: solo staff, hojas, gastos, finalizados y liquidaciones');
+  ok(tano.fechas.filter(f => f.staff.length).length === 3 && tano.fechas.filter(f => f.staff.length).every(f => JSON.stringify(arch.archivos.staff[f.id]) === JSON.stringify(f.staff)), 'el staff de cada fecha es el mismo que en datos');
+  ok(!JSON.stringify(arch.archivos).match(/"(dni|nacimiento)"/i), 'no manda DNI ni nacimiento');
+  const ana = B.api(B.links.ana, { op: 'archivos' }).archivos;
+  ok(Object.keys(ana.staff).every(id => ['S01', 'S02', 'S04', 'S05', 'S09', 'S11'].includes(id)) && !ana.staff.S03 && !ana.staff.S06, 'a Ana solo le manda el staff de lo que ve (' + Object.keys(ana.staff).join(' ') + ')');
+  ok(B.api('linkInventadoQueNoExiste000000', { op: 'archivos' }).error === 'auth', 'con un link que no existe: no manda nada');
+  const pedidos = [];
+  const ff = async (u, o) => { pedidos.push(JSON.parse(o.body)); return new Response(JSON.stringify(B.api(JSON.parse(o.body).k, JSON.parse(o.body)))); };
+  const r = await pedirArchivos(B.links.beto, ff);
+  ok(pedidos.length === 1 && pedidos[0].op === 'archivos' && r.staff && 'fin' in r, 'el Worker le pide archivos a Apps Script con el link de la persona');
+  let error = ''; try { await pedirArchivos('linkInventadoQueNoExiste000000', ff); } catch (e) { error = e.message; }
+  ok(/archivos/.test(error), 'si Apps Script dice que no, el Worker no inventa nada: da error');
 }
 
 /* ---------- La lectura nunca escribe ---------- */

@@ -36,7 +36,7 @@ function doPost(e) {
 }
 
 /** Pedidos que solo leen: no esperan la copia de seguridad de una versión nueva (va en una tarea aparte). */
-const LECTURA_ = ['datos', 'tiempos', 'medir', 'panel', 'conta', 'quien'];
+const LECTURA_ = ['datos', 'tiempos', 'medir', 'panel', 'conta', 'quien', 'archivos', 'compararTano'];
 
 function doPostApp_(e) {
   let req;
@@ -48,6 +48,13 @@ function doPostApp_(e) {
       const ok = respaldoClaveOk_(req.token) || ((quienApp_(req.k) || {}).esTano);
       if (!ok) return jsonOut_({ ok: false, error: 'auth' });
       return jsonOut_({ ok: true, tiempos: req.op === 'medir' ? medirApp_() : resumenTiempos_() });
+    }
+    if (req.op === 'compararTano') { // Fase 2, prueba de igualdad en la Base real: GitHub (corta-respaldos) → Worker → acá, con la clave del respaldo
+      if (!respaldoClaveOk_(req.token)) return jsonOut_({ ok: false, error: 'auth' }); // la misma clave ya baja la Base entera (op respaldo): no expone nada nuevo
+      const t = tanoP_(base_()), yo = { nombre: t.nombre, mail: OWNER, esTano: true };
+      PERF_.rol = 'medir';
+      const datos = datosApp_(yo), archivos = datosApp_(yo, { soloArchivos: true });
+      return jsonOut_({ ok: true, yo: yo, datos: datos, archivos: archivos, ms: Date.now() - PERF_.t0 });
     }
     if (req.op === 'respaldo') { // GitHub Actions, con su propia clave (Respaldo.js); no usa links personales
       const r = respaldoApp_(req.token);
@@ -72,6 +79,12 @@ function doPostApp_(e) {
     if (req.op === 'datos') {
       const datos = datosApp_(yo);
       return jsonOut_({ ok: true, datos: datos, tiempos: { total: Date.now() - PERF_.t0, partes: partesPerf_() } }); // Tiempos.js
+    }
+    // Fase 2 (lectura directa): el Worker arma solo lo que está en la Base y le pide acá lo que sale de otros archivos
+    // (staff de cada fecha, hojas de ruta, gastos, finalizados, liquidaciones). Solo lee; mismos permisos que 'datos'.
+    if (req.op === 'archivos') {
+      const archivos = datosApp_(yo, { soloArchivos: true });
+      return jsonOut_({ ok: true, archivos: archivos, tiempos: { total: Date.now() - PERF_.t0, partes: partesPerf_() } });
     }
     if (req.op === 'bandaLink') return jsonOut_(bandaLinkApp_(yo, req));
   if (req.op === 'bandaLista') return jsonOut_(bandaListaApp_(yo, String(req.artista || '')));
@@ -218,8 +231,11 @@ function hojaRutaApp_(docId) {
   }, 21600); // Fase 1: 6 h (antes 1 h). Si alguien edita el doc a mano, limpiarEditados_ la borra; si se edita desde la app, también
 }
 
-function datosApp_(yo) {
-  if (yo.banda) return datosBandaApp_(yo); // GiraDia.js
+/** op.soloArchivos (Fase 2, op 'archivos'): devuelve solo lo que sale de otros archivos, para que el Worker arme el resto
+ *  ({conta, staff: {idFecha: [...]}, hojas, gastos, fin, liq}). Sin op, igual que siempre. */
+function datosApp_(yo, op) {
+  op = op || {};
+  if (yo.banda) return op.soloArchivos ? { conta: false, staff: {}, hojas: {}, gastos: [], fin: { shows: [] }, liq: {} } : datosBandaApp_(yo); // GiraDia.js
   const ss = base_(), nom = yo.nombre.toLowerCase();
   const hoy = soloDia_(new Date()), desde = new Date(hoy.getTime() - APP.diasAtras * 86400000);
   marca_('antes de leer (link, respaldo)');
@@ -269,7 +285,7 @@ function datosApp_(yo) {
   marca_('fechas (' + fechas.length + ') sin staff ni hojas');
   if (PERF_) Object.keys(PERF_.suma).forEach(n => { const x = PERF_.p[PERF_.p.length - 1]; x[1] -= PERF_.suma[n].ms; }); // las sumas van aparte
   fechas.sort((a, b) => (a.fecha || '9999') < (b.fecha || '9999') ? -1 : (a.fecha || '9999') > (b.fecha || '9999') ? 1 : numId_(a.id) - numId_(b.id));
-  const staffDir = cacheJson_('sdir_' + verCache_('base'), () => staffBase_(ss).filter(r => String(r[0]).trim()).map(r => ({ n: String(r[0]).trim(), rol: String(r[3] || ''), tel: String(r[4] || '') }))
+  const staffDir = op.soloArchivos ? [] : cacheJson_('sdir_' + verCache_('base'), () => staffBase_(ss).filter(r => String(r[0]).trim()).map(r => ({ n: String(r[0]).trim(), rol: String(r[3] || ''), tel: String(r[4] || '') }))
     .sort((a, b) => a.n.localeCompare(b.n, 'es')), CRUDO.seg); // Fase 1 (B): se renueva con lo crudo
   marca_('directorio de staff');
   const gastos = [];
@@ -282,6 +298,12 @@ function datosApp_(yo) {
   marca_('gastos (planillas de los road managers)');
   // finalizados: 30 min en caché por persona; un cobro marcado desde la app la renueva
   const fin = cacheJson_('fin_' + verCache_('fin') + '_' + nom, () => finalizadosApp_(ss, yo, { dS: dS, dG: dG }), 21600); // Fase 1: 6 h; se renueva con cada cambio de la app y cada edición a mano de la Base marca_('finalizados');
+  if (op.soloArchivos) {
+    let liq0 = {}; try { liq0 = liqApp_(ss, yo, fechas.filter(f => f.conta).map(f => f.id).concat(fin.shows.filter(x => x.liq).map(x => x.id))); } catch (e) { console.error('liquidación app: ' + e); }
+    marca_('liquidaciones');
+    const staff = {}; fechas.forEach(f => { staff[f.id] = f.staff; });
+    return { conta: !!yo.esTano || fechas.some(f => f.conta) || fin.shows.some(x => x.liq), staff: staff, hojas: hojas, gastos: gastos, fin: fin, liq: liq0 };
+  }
   let posteos = []; try { posteos = posteosApp_(ss); } catch (e) { console.error('posteos: ' + e); } marca_('posteos');
   try { plataApp_(ss, yo, fechas); } catch (e) { console.error('plata: ' + e); } marca_('plata'); // Plata.js: seña y saldo (Tano y producciones propias)
   let invitados = {}; try { invitados = invitadosApp_(ss, fechas); } catch (e) { console.error('invitados: ' + e); } marca_('invitados');
