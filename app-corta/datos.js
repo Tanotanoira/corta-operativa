@@ -1,6 +1,6 @@
 /* Fase 2, paso 3 del plan de velocidad (docs/plan-velocidad-lectura-directa.md): datosApp_ (base-operativa/Api.js)
  * portado al Worker de Cloudflare, parte por parte. Cada parte tiene su prueba de igualdad contra el simulador
- * (pruebas/worker/prueba-datos.mjs): misma Base → mismo resultado que Apps Script. Todavía no lo usa la app.
+ * (pruebas/worker/prueba-datos.mjs): misma Base → mismo resultado que Apps Script. La app lo usa solo si Tano lo activa.
  *
  * Hecho:
  *  1. Lo crudo (= crudoApp_ sin la caché): Shows y Giras como datosBase_ / datosHoja_ ({enc, vals, disp, urls}),
@@ -11,6 +11,7 @@
  * Copiado tal cual, sin "mejorarlo": si hay que cambiar una regla de permisos, se cambia en los dos lados y en la prueba.
  * Solo lee (la cuenta de servicio es Lector).
  */
+import { conCopia, claveBase, claveArchivos } from './copia.js';
 import { leerRangos, leerLinksVarios, leerTitulos, fechaDeSerie } from './google.js';
 import { SCRIPT } from './identidad.js';
 
@@ -494,15 +495,18 @@ export function juntar(p, a, ahora = Date.now()) {
 }
 
 /** Lo mismo que devuelve la op 'datos' de Apps Script, armado en el Worker. op.archivos(yo) y op.f se reemplazan en las pruebas.
- *  Devuelve también los tiempos de cada parte (sin nombres). */
+ *  op.cache: usa la copia rápida de 60 s (copia.js); op.fresco: la saltea y la renueva. Sin op.cache lee siempre todo.
+ *  Devuelve también los tiempos de cada parte (sin nombres) y qué salió de la copia. */
 export async function datosCompletos(env, k, yo, op = {}) {
-  const f = op.f || fetch, ahora = op.ahora || Date.now(), t0 = Date.now(), tiempos = {};
-  const medir = (nombre, p) => { const t = Date.now(); return p.then(x => { tiempos[nombre] = Date.now() - t; return x; }); };
+  const f = op.f || fetch, ahora = op.ahora || Date.now(), t0 = Date.now(), tiempos = {}, copia = {}, id = op.id || BASE_ID;
+  if (op.fresco) olvidarTitulos(); // lo que se acaba de subir pudo crear una pestaña
+  const medir = async (nombre, clave, leer) => { const t = Date.now(), r = await conCopia(op.cache, clave, op.fresco, leer); tiempos[nombre] = Date.now() - t; copia[nombre] = r.copia; return r.x; };
+  const base = medir('base', claveBase(id), () => leerCrudo(env, f, id));
   if (yo.banda) {
-    const cr = await medir('base', leerCrudo(env, f, op.id || BASE_ID));
-    return { datos: Object.assign(datosParciales(cr, yo, ahora), { ts: new Date(ahora).toISOString() }), tiempos: Object.assign(tiempos, { total: Date.now() - t0 }) };
+    const cr = await base;
+    return { datos: Object.assign(datosParciales(cr, yo, ahora), { ts: new Date(ahora).toISOString() }), copia, tiempos: Object.assign(tiempos, { total: Date.now() - t0 }) };
   }
-  const [cr, a] = await Promise.all([medir('base', leerCrudo(env, f, op.id || BASE_ID)), medir('archivos', op.archivos ? Promise.resolve(op.archivos(yo)) : pedirArchivos(k, f))]);
+  const [cr, a] = await Promise.all([base, claveArchivos(k).then(c => medir('archivos', c, async () => op.archivos ? op.archivos(yo) : pedirArchivos(k, f)))]);
   const t = Date.now(), datos = juntar(datosParciales(cr, yo, ahora), a, ahora); tiempos.armar = Date.now() - t;
-  return { datos, tiempos: Object.assign(tiempos, { total: Date.now() - t0 }) };
+  return { datos, copia, tiempos: Object.assign(tiempos, { total: Date.now() - t0 }) };
 }

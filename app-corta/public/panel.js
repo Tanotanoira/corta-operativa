@@ -37,7 +37,7 @@ function vistaPanel() {
   };
   const tit = { pct: '% listo · próximos 30 días', venc: 'Pendientes vencidos por responsable', staff: 'Staff sin cubrir · próximos 15 días', cob: 'Cobros vencidos o por vencer', anio: 'Resultado del año', prob: 'Problemas de sincronización' };
   if (S.panAb && det[S.panAb]) h += '<h2 class="sec">' + tit[S.panAb] + '</h2><div class="card pdet">' + det[S.panAb] + '</div>';
-  h += cardVelocidad();
+  h += cardVelocidad() + cardLectura();
   const meses = Object.keys(d.porMes).sort().slice(0, 12);
   h += '<h2 class="sec">Shows por mes</h2><div class="card">' + (meses.length ? barras(meses.map(m => { const xs = d.porMes[m], arts = {}; xs.forEach(f => { arts[f.artista] = (arts[f.artista] || 0) + 1; });
     return [mesTxt(m), xs.length, '<div class="t2">' + esc(Object.entries(arts).map(([a, n]) => a + ' ' + n).join(' · ')) + '</div>' + xs.map(f => lnShow(f)).join('')]; }), 'm') : '<div class="t2">Sin fechas cargadas.</div>') + '</div>';

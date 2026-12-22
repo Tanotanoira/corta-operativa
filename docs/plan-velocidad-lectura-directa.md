@@ -156,11 +156,15 @@ Antes de la Fase 2 se hizo la **"B"** (PR #42): la copia de una versión nueva v
 - **Siguiente:** que el respaldo dé `iguales: true` varias veces seguidas en la Base real. Después, **paso 5** (copia rápida en KV, 60 s, `fresco=1` después de un `sync`; también cuida la cuota de 60 lecturas por minuto) y **paso 6** (la app usa `/api/datos`, primero solo Tano, con vuelta a Apps Script si falla o tarda más de 8 s).
   - Ojo, velocidad: mientras `archivos` vaya por Apps Script, el Worker tarda lo que tarde la más lenta de las dos (Base ~1 s, `archivos` = lo que hoy tarda Apps Script sin las partes de pestañas). La ganancia grande llega con KV, y después portando staff, hojas, gastos y finalizados (necesita compartir esas carpetas con la cuenta de servicio).
 
-**Próximos pasos del agente:**
-- (2) op `tokens` en Apps Script y su secreto compartido.
-- (3) `datos.js`, portado parte por parte con prueba de igualdad contra el simulador.
-- (4) Copia rápida en KV.
-- (5) Activación gradual, primero Tano, con vuelta a Apps Script si falla.
+- **Pasos 5 y 6 armados (22/12, agente de Tano; rama `claude/fase2-copia-rapida`).** Las partes 4a y 4b y el arreglo de los centavos (#55, #56, #57) están publicados.
+  - **Copia rápida de 60 s** (`app-corta/copia.js`): en la caché del Worker, **no en KV**. KV puede tardar 60 s en mostrar un cambio y no asegura leer lo recién guardado. La Base cruda es una copia para todos (los permisos se aplican en cada pedido); lo de `archivos` es por persona, bajo la huella del link. `fresco: true` la saltea, la renueva y vuelve a leer la lista de pestañas. Prueba: `prueba-copia.mjs`.
+  - **La app** (`public/lectura.js`): apagada de fábrica. En Panel → "Lectura nueva (en prueba)", Tano compara contra la Base real con su propio link y, si da igual, puede prenderla en ese dispositivo. Si una comparación deja de dar igual, se apaga sola. Si falla o tarda más de 8 s, baja por Apps Script y no reintenta por 10 min. Prueba: `pruebas/app/lectura.js`.
+  - **Comparación automática frenada:** `corta-respaldos` es privado y GitHub no corre sus Actions por la facturación (falla desde el 21/12 a la tarde, el respaldo de cada 6 h incluido). Su PR #2 (medir la igualdad) espera eso.
+
+**Próximos pasos:**
+- Tano compara varias veces en días distintos; si siempre da igual, una semana prendida solo para él.
+- Después, para todo el equipo (sacar el `esTano` de `bajarDatos`).
+- Portar staff, hojas, gastos y finalizados, que es lo que sigue atado a Apps Script.
 
 ## Fase 3 (después): mandar solo lo que cambió
 - `datos` con `desde=<marca de tiempo>`: devolver solo filas con "Última modificación" posterior, más las bajas. Requiere marcar fecha de modificación en todas las pestañas que la app lee.

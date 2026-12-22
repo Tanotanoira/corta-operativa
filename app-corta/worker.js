@@ -22,7 +22,7 @@ export default {
       const yo = await quienEs(k);
       return new Response(JSON.stringify(yo ? { ok: true, nombre: yo.nombre, esTano: !!yo.esTano } : { ok: false, error: 'auth' }), { status: yo ? 200 : 401, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
     }
-    if (u.pathname === '/api/datos') return rutaDatos(req, env); // Fase 2: los datos armados en el Worker (la app todavía no lo usa)
+    if (u.pathname === '/api/datos') return rutaDatos(req, env); // Fase 2: los datos armados en el Worker (la app lo usa si Tano lo activa en su Panel)
     if (u.pathname === '/api/diag') return diagLectura(env, ctx); // Fase 2: ¿la cuenta de servicio lee la Base? (solo cantidades y tiempos)
     if (u.pathname === '/push/clave') return env.VAPID_PUBLIC ? json({ key: env.VAPID_PUBLIC }) : json({ error: 'sin claves' }, 503);
     if (u.pathname === '/push/ya') {
