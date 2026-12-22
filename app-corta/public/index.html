@@ -205,6 +205,11 @@ header h1{min-width:0}header h1 small{white-space:nowrap;overflow:hidden;text-ov
 .banner.ios{font-size:13px;line-height:1.6}
 .esq{display:grid;gap:10px;margin-bottom:16px}.esq i{display:block;height:92px;border-radius:16px;background:linear-gradient(90deg,var(--card) 0%,var(--card2) 50%,var(--card) 100%);background-size:200% 100%;animation:esq 1.2s infinite linear}@keyframes esq{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){.esq i{animation:none}}
+/* Guía de la primera vez (guia.js) */
+#guia{position:fixed;inset:0;z-index:20}#guia[hidden]{display:none}#guia .foco{position:fixed;border-radius:14px;outline:2px solid var(--n);box-shadow:0 0 0 200vmax rgba(0,0,0,.66);transition:all .18s ease-out;pointer-events:none}
+#guia .paso{position:fixed;left:14px;right:14px;max-width:440px;margin:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;color:var(--tx)}
+#guia .paso h2{font-size:17px;margin:4px 0 6px}#guia .paso p{margin:0;font-size:15px;line-height:1.5}#guia .cta{display:flex;gap:8px;margin-top:14px}#guia .cta .btn{flex:1;justify-content:center}#guia .arr{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}#guia .arr button{background:none;border:0;color:var(--mut);font:inherit;font-size:13px;min-height:44px;margin:-10px -8px -10px 0;padding:0 8px;text-decoration:underline;cursor:pointer}
+@media (prefers-reduced-motion:reduce){#guia .foco{transition:none}}
 @media (max-width:899px){.persona{flex-wrap:wrap}.persona .nom{flex:1 1 100%}}
 .stf svg{width:22px;height:22px;flex:none}.stf .fila span{white-space:nowrap}
 .finb{width:100%;background:none;border:0;color:var(--tx);font:inherit;padding:0;cursor:pointer;text-align:left}.nota-c{margin-top:4px;color:var(--warn)}
@@ -303,6 +308,7 @@ header h1{min-width:0}header h1 small{white-space:nowrap;overflow:hidden;text-ov
 <main id="main"><div class="vacio">Cargando…</div></main>
 <div id="toast" class="toast" role="status" hidden></div>
 <nav id="nav"></nav>
+<div id="guia" role="dialog" aria-modal="true" aria-labelledby="guiaT" hidden></div>
 <div id="impresa"></div>
 <script src="/vendor/sentry.min.js"></script>
 <script src="/sentry-init.js"></script>
@@ -330,6 +336,7 @@ header h1{min-width:0}header h1 small{white-space:nowrap;overflow:hidden;text-ov
 <script src="/recibos.js"></script>
 <script src="/panel.js"></script>
 <script src="/lectura.js"></script>
+<script src="/guia.js"></script>
 <script src="/grilla.js"></script>
 <script src="/pulido.js"></script>
 <script src="/pagotodos.js"></script>

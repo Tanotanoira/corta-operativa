@@ -85,7 +85,7 @@ async function sincronizar() {
         const o = lote.find(y => y.uid === x.uid); if (!o) continue;
         if (x.estado === 'ok') {
           await DB.sacar(o.uid);
-          if (x.staff && S.datos) { const f = S.datos.fechas.find(z => z.id === o.op.show); if (f) f.staff = x.staff; }
+          if (x.staff && S.datos) { const f = S.datos.fechas.find(z => z.id === o.op.show); if (f) { f.staff = x.staff; if (x.staffUrl) f.staffUrl = x.staffUrl; } }
           if (o.op.tipo === 'pendiente' && S.datos) aplicarPend(o.op);
           if (S.datos) alSubir(o.op, x);
           if (S.datos && esAlta(o.op)) altaSubida(o.op, x);
@@ -117,7 +117,7 @@ async function sincronizar() {
     }
     // 2) bajar lo último
     const t0 = Date.now(), r = await bajarDatos();
-    if (r.ok) { try { anotarTiempoDatos(Date.now() - t0, r.tiempos); } catch (e) {} S.datos = r.datos; try { window.Sentry && window.Sentry.setTag('rol', r.datos.yo && r.datos.yo.esTano ? 'tano' : r.datos.yo && r.datos.yo.banda ? 'banda' : 'equipo'); } catch (e) {} S.ult = new Date(); try { await alBajarDatos(S.datos); } catch (e) { console.warn(e); } await DB.set('datos', S.datos); await DB.set('ult', S.ult.toISOString()); S.authMal = ''; }
+    if (r.ok) { try { anotarTiempoDatos(Date.now() - t0, r.tiempos); } catch (e) {} if (!S.datos) setTimeout(guiaPrimeraVez, 500); /* guia.js */ S.datos = r.datos; try { window.Sentry && window.Sentry.setTag('rol', r.datos.yo && r.datos.yo.esTano ? 'tano' : r.datos.yo && r.datos.yo.banda ? 'banda' : 'equipo'); } catch (e) {} S.ult = new Date(); try { await alBajarDatos(S.datos); } catch (e) { console.warn(e); } await DB.set('datos', S.datos); await DB.set('ult', S.ult.toISOString()); S.authMal = ''; }
     S.online = true;
   } catch (e) {
     S.online = navigator.onLine && !(e && e.name === 'AbortError') ? S.online : false;
@@ -412,7 +412,7 @@ function puestoHtml(f, p, lista) {
       if (!gente.length && !noVa) h += '<div class="t2" style="margin-top:6px">Sin asignar · <a href="#" data-nova="' + esc(p) + '" style="color:var(--mut)">este show no lleva</a>' + (fechasNoVa(f, p).length ? ' · <button class="enl" data-p="novaGira" data-x="' + esc(p) + '">la gira no lleva</button>' : '') + '</div>';
       if (S.agregando === p) {
         h += '<div style="margin-top:8px"><input list="dir" id="nuevoNom" placeholder="Nombre y apellido" autocomplete="off"><datalist id="dir">' + S.datos.staffDir.map(x => '<option value="' + esc(x.n) + '">' + esc(x.rol) + '</option>').join('') + '</datalist>' +
-          '<select id="nuevoConf" style="margin-top:8px">' + S.datos.conf.filter(c => c !== 'No va').map(c => '<option>' + c + '</option>').join('') + '</select>' + tildeGira('nuevoGira', otrasGira(f).filter(g => g.staffUrl).length, 'También en') +
+          '<select id="nuevoConf" style="margin-top:8px">' + S.datos.conf.filter(c => c !== 'No va').map(c => '<option>' + c + '</option>').join('') + '</select>' + tildeGira('nuevoGira', otrasGira(f).filter(g => !g.nuevo).length, 'También en') +
           '<div class="accesos"><button data-a="cancelar">Cancelar</button><button class="pri" data-guardar-staff="' + esc(p) + '">Guardar</button></div></div>';
       }
       h += '</div>';
@@ -421,9 +421,10 @@ function puestoHtml(f, p, lista) {
 
 function tabStaff(f) {
   let h = '<div class="card">';
-  if (!f.staffUrl) h += '<div class="t2">Este show todavía no tiene planilla de staff.</div>';
+  if (f.nuevo) h += '<div class="t2">Cuando se suba la fecha vas a poder cargar el staff.</div>';
   else {
     const lista = staffVista(f), puestos = S.datos.puestos.concat(lista.map(x => x.puesto).filter((p, i, a) => p && S.datos.puestos.indexOf(p) < 0 && a.indexOf(p) === i));
+    if (!f.staffUrl) h += '<div class="t2" style="padding-bottom:10px">La planilla de staff se crea sola cuando cargás a la primera persona.</div>';
     puestos.forEach(p => { h += puestoHtml(f, p, lista); });
     if (resumenSeguro(f)) h = '<div class="card">' + resumenSeguro(f) + '</div>' + h;
   }

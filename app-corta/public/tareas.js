@@ -35,7 +35,7 @@ function cardAhora(f, esHoy, filas) {
   return '<div class="card ahora tap" data-show="' + esc(f.id) + '"><div class="k">' + esc(k) + '</div><div class="q">' + esc(q) + '</div><div class="h">' + esc([q !== f.venue ? f.venue : '', f.artista, f.ciudad].filter(Boolean).join(' · ')) + '</div></div>';
 }
 function cardStaff(f, titulo) {
-  const ps = hayPend() && f.staffUrl ? pendientes(f).filter(x => x.staff) : []; if (!ps.length) return '';
+  const ps = hayPend() && !f.nuevo ? pendientes(f).filter(x => x.staff) : []; if (!ps.length) return '';
   const st = staffVista(f), act = ps.filter(x => x.v !== 'N/A');
   return '<div class="card"><div class="fila" style="justify-content:space-between"><div class="t1">' + esc(titulo) + '</div><span class="t2">' + act.filter(x => x.ok).length + ' de ' + act.length + ' confirmados</span></div>' + ps.map(x => {
     const g = st.filter(y => y.puesto === x.r && y.nombre && y.conf !== 'No' && y.conf !== 'No va');

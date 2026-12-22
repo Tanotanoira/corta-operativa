@@ -424,11 +424,17 @@ function formulasStaffFila_(ss, st, f) {
 
 /** op: {show, accion: agregar | editar | quitar, puesto, nombre, conf, base: {nombre, conf}} */
 function opStaff_(yo, op) {
-  const ss = base_(), s = showApp_(ss, op.show, yo);
+  const ss = base_(); let s = showApp_(ss, op.show, yo);
   if (!s) return { estado: 'error', msg: 'No encuentro el show ' + op.show };
   if (!s.puede) return { estado: 'error', msg: 'No tenés asignado ' + op.show };
-  const fid = idDeLink_(s.sh.getRange(s.fila, s.enc.indexOf('Staff y seguro') + 1));
-  if (!fid) return { estado: 'error', msg: op.show + ' todavía no tiene planilla de staff' };
+  const linkStaff = () => idDeLink_(s.sh.getRange(s.fila, s.enc.indexOf('Staff y seguro') + 1));
+  let fid = linkStaff(), creada = false;
+  if (!fid) { // el show no tiene planilla: se crea ahora (asegurarArchivosFila_)
+    const mal = ['Shows', GIRA.hoja].indexOf(s.sh.getName()) < 0 ? op.show + ' ya está terminado y no tiene planilla de staff' : asegurarArchivosFila_(s.sh, s.fila);
+    if (!mal) s = showApp_(ss, op.show, yo); // en una gira se pueden haber reordenado las filas
+    fid = mal ? null : linkStaff(); if (!fid) return { estado: 'error', msg: mal || op.show + ' todavía no tiene planilla de staff' };
+    creada = true;
+  }
   if (!propsP_().getProperty('stv3_' + fid)) migrarStaffArchivo_(fid);
   const sss = SpreadsheetApp.openById(fid), st = hojaStaffShow_(sss);
   const v = st.getRange(STF.fila0, 1, STF.nFilas, STF.nCols).getDisplayValues();
@@ -473,7 +479,8 @@ function opStaff_(yo, op) {
   SpreadsheetApp.flush();
   CacheService.getScriptCache().remove('stf_' + fid);
   try { staffDeShow_(s.sh, s.enc, s.fila, fid, listaStaff_(ss)); } catch (e) { console.error(e); }
-  return { estado: 'ok', resumen: resumen, antes: antes, staff: staffApp_(fid) };
+  if (creada) { try { const d = s.sh.getName() === 'Shows' ? datosBase_() : datosHoja_(ss, GIRA.hoja); compartirArchivosShow_(d, filaIdx_(d, op.show), equipo_(ss)); } catch (e) { console.error('compartir ' + op.show + ': ' + e); } }
+  return Object.assign({ estado: 'ok', resumen: resumen + (creada ? ' (se creó la planilla)' : ''), antes: antes, staff: staffApp_(fid) }, creada ? { staffUrl: SpreadsheetApp.openById(fid).getUrl() } : {});
 }
 
 function carpetaFotos_(art, rm) {
