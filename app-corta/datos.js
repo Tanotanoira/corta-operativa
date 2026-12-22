@@ -287,7 +287,7 @@ function fechasBanda(cr, yo, ahora) {
  * fin, liq y yo.conta. */
 const PUESTOS = ['Productor de campo', 'Sonidista', 'Monitorista', 'Luces', 'Stage', 'Fotógrafo']; // STF.puestos
 const CONF = ['Pendiente', 'Sí', 'No', 'No va']; // STF.conf
-const OWNERS = [OWNER, 'itanoira72@gmail.com']; // Permisos.js
+const OWNERS = [OWNER, String.fromCharCode(105, 116, 97, 110, 111, 105, 114, 97, 55, 50, 64, 103, 109, 97, 105, 108, 46, 99, 111, 109)]; // Permisos.js (el Gmail de Tano, sin escribirlo: el repo es público)
 const ESTADOS_COBRO = ['Sin cobrar', 'Parcial', 'Cobrado']; // CIERRE.estados
 const ENC_COBROS = 8; // CIERRE.enc.length
 const ALIM_OPC = ['Celíaco', 'Vegetariano', 'Vegano', 'Otro']; // ALIM.opciones
