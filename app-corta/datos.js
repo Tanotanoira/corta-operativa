@@ -18,7 +18,7 @@ import { SCRIPT } from './identidad.js';
 export const BASE_ID = '1kEZ2IO61ljtJ34__TAKR_JjSkwEUI786BZVjuj7VjYQ';
 export const TZ = 'America/Argentina/Buenos_Aires';
 export const FILA_ENC = 3; // CFG.filaEncabezados: Shows, Giras y Contactos tienen los encabezados en la fila 3
-export const HOJAS = { shows: 'Shows', giras: 'Giras', contactos: 'Contactos', listas: 'Listas', reemplazos: 'Reemplazos (app)', equipo: 'Equipo', misShowsTano: 'Mis shows (Tano)' };
+export const HOJAS = { shows: 'Shows', giras: 'Giras', contactos: 'Contactos', listas: 'Listas', reemplazos: 'Reemplazos (app)', accesos: 'Accesos (app)', equipo: 'Equipo', misShowsTano: 'Mis shows (Tano)' };
 export const OWNER = 'ignacio@cortaproducciones.ar'; // Permisos.js: la cuenta de Tano (liquidacionVisible_ y tanoP_ usan esta, no OWNERS)
 const LINKS = ['Hoja de ruta', 'Staff y seguro', 'Contabilidad']; // PERS.links + Contabilidad, como urlsFilas_
 const COL_GIRA = 'Gira'; // GIRA.colGira
@@ -98,6 +98,13 @@ export function tercerosDe(disp) {
   return out;
 }
 
+/** Accesos extra de "Accesos (app)", como accesos_ (Accesos.js): {ID de show o de gira: [nombres]}. */
+export function accesosDe(disp) {
+  const out = {};
+  (disp || []).forEach(r => { const id = String(r[0] || '').trim(), x = String(r[1] || '').trim(); if (id && x) (out[id] = out[id] || []).push(x); });
+  return out;
+}
+
 /** Contactos por ID de show o gira, ordenados por rol (= porId_ de Contactos.js). */
 export function porId(dc) {
   const m = {}, orden = r => { const k = ROLES.indexOf(r); return k < 0 ? 99 : k; };
@@ -121,7 +128,7 @@ async function titulos(env, f, id) {
 
 /** Pestañas que se leen enteras desde A1 (encabezados en la fila 1, salvo Shows/Giras/Contactos en la 3). Las que no existen
  *  quedan vacías, como en Apps Script cuando getSheetByName da null. */
-const LEER = [HOJAS.shows, HOJAS.giras, HOJAS.contactos, HOJAS.listas, HOJAS.equipo, HOJAS.reemplazos,
+const LEER = [HOJAS.shows, HOJAS.giras, HOJAS.contactos, HOJAS.listas, HOJAS.equipo, HOJAS.reemplazos, HOJAS.accesos,
   'Cobros', 'Invitados', 'Setlists', 'Convocatorias', 'Posteos', 'Hojas de ruta (app)', 'Pendientes (app)', 'Lugares (app)',
   'Adjuntos (app)', 'Alimentación', 'Pasos (app)', 'Base de staff'];
 
@@ -141,7 +148,7 @@ export async function leerCrudo(env, f = fetch, id = BASE_ID, reintento = false)
   const ms = await leerLinksVarios(env, id, pedir.map(x => x.rango), f);
   completarLinks(dS, lS, lS ? ms[pedir.indexOf(lS)] : []); if (dG) completarLinks(dG, lG, lG ? ms[pedir.indexOf(lG)] : []);
   return { dS, dG, dc: hojas[HOJAS.contactos] ? contactosDeHoja(hojas[HOJAS.contactos]) : null, rms: roadManagersDe(h(HOJAS.listas).disp),
-    terceros: tercerosDe(h(HOJAS.reemplazos).disp.slice(1)), tano: tanoDe(h(HOJAS.equipo).disp.slice(1), hay.indexOf(HOJAS.misShowsTano) >= 0), hojas };
+    terceros: tercerosDe(h(HOJAS.reemplazos).disp.slice(1)), accesos: accesosDe(h(HOJAS.accesos).disp.slice(1)), tano: tanoDe(h(HOJAS.equipo).disp.slice(1), hay.indexOf(HOJAS.misShowsTano) >= 0), hojas };
 }
 
 /** Nombre de Tano, como tanoP_ (Giras.js): su fila de Equipo (por mail) si existe la pestaña "Mis shows (Tano)"; si no, "Tano". */
@@ -167,6 +174,16 @@ export function terceroFila(cr, d, i) {
 /** Nombres (en minúscula) que ven y editan la fila, = asignados_ de Personas.js:
  *  Responsable, 2° responsable, road manager del artista (Listas) y 3° responsable (reemplazo). */
 export function asignados(cr, d, i) {
+  const out = asignadosSinExtra(cr, d, i);
+  accesosFila(cr, d, i).forEach(x => { if (out.indexOf(x.toLowerCase()) < 0) out.push(x.toLowerCase()); });
+  return out;
+}
+/** = accesosFila_: los del show más los de su gira. */
+export function accesosFila(cr, d, i) {
+  const id = celda(d, i, 'ID'), gid = celda(d, i, COL_GIRA);
+  return (cr.accesos[id] || []).concat(gid ? (cr.accesos[gid] || []) : []).filter((x, k, t) => t.findIndex(y => y.toLowerCase() === x.toLowerCase()) === k);
+}
+function asignadosSinExtra(cr, d, i) {
   const out = ['Responsable', '2° responsable'].map(nm => String(d.disp[i][d.enc.indexOf(nm)] || '').trim().toLowerCase()).filter(Boolean);
   const cA = d.enc.indexOf('Artista');
   if (cA >= 0) { const rm = rmDe(cr, d.disp[i][cA]).toLowerCase(); if (rm && out.indexOf(rm) < 0) out.push(rm); }
@@ -212,6 +229,8 @@ export function desdeDe(ahora = Date.now()) {
 /** Liquidación visible para quien no es Tano (= liquidacionVisible_ de Personas.js). */
 export function liquidacionVisible(cr, d, i, yo, tanoNom) {
   if (yo.mail === OWNER) return true;
+  const nom = String(yo.nombre || '').toLowerCase(); // soloAcceso_: con acceso extra se ve todo menos la plata
+  if (accesosFila(cr, d, i).some(x => x.toLowerCase() === nom) && asignadosSinExtra(cr, d, i).indexOf(nom) < 0) return false;
   if (d.enc.indexOf('Artista') >= 0 && rmDe(cr, d.disp[i][d.enc.indexOf('Artista')])) return false; // artista con road manager: liquidación solo Tano
   const tipo = String(d.disp[i][d.enc.indexOf('Tipo')] || '').trim();
   const resp = String(d.disp[i][d.enc.indexOf('Responsable')] || '').trim().toLowerCase();
@@ -251,7 +270,8 @@ export function fechasDe(cr, yo, ahora = Date.now()) {
     };
     o.tipo = esGira ? 'Gira' : g('Tipo');
     o.lug = claveLugar(o.venue, o.ciudad);
-    o.equipo = o.resp.concat(rmDe(cr, o.artista), tano).filter((x, k, a) => x && a.findIndex(y => y.toLowerCase() === x.toLowerCase()) === k);
+    o.acc = accesosFila(cr, d, i);
+    o.equipo = o.resp.concat(rmDe(cr, o.artista), tano, o.acc).filter((x, k, a) => x && a.findIndex(y => y.toLowerCase() === x.toLowerCase()) === k);
     o.cat = ['Producción', 'Booking'].indexOf(o.tipo) >= 0 ? 'Corta Producciones' : (g('Artista') || 'Sin artista');
     if (yo.esTano) { o.arreglo = g('Arreglo') || ''; o.pago = g('Estado de pago'); o.conta = d.urls[i]['Contabilidad'] || ''; }
     else if (liquidacionVisible(cr, d, i, yo, tano.toLowerCase())) o.conta = d.urls[i]['Contabilidad'] || '';

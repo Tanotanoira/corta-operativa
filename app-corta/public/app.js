@@ -389,7 +389,7 @@ function vistaShow() {
   h += cardImportante(f) + cardCobro(f) + cardPendientes(f) + cardHosp(f) + cardLugar(f);
   h += '<h2 class="sec">Datos</h2><div class="card">' +
     kv('Fecha', d ? DIAS[d.getDay()] + ' ' + d.toLocaleDateString('es-AR') : f.fechaTxt || (f.estado === 'A confirmar' ? 'A confirmar' : '[A COMPLETAR]')) + kv('Ciudad', f.ciudad) + kv('ID', f.id + (g ? ' · ' + f.gira + ' ' + (g.nombre || '') : '')) +
-    kv('Estado', f.estado) + kv('Formato', f.formato) + kvResp(f) + '</div>';
+    kv('Estado', f.estado) + kv('Formato', f.formato) + kvResp(f) + kvAcceso(f) + '</div>';
   h += '<div class="links">' + (f.hdr ? '<a href="' + esc(f.hdr) + '" target="_blank">Hoja de ruta (Drive)</a>' : '') + (f.staffUrl ? '<a href="' + esc(f.staffUrl) + '" target="_blank">Planilla de staff</a>' : '') +
     (f.conta ? '<a href="' + esc(f.conta) + '" target="_blank">Liquidación (Sheets)</a>' : '') + botonLiq(f.id) + botonAvance(f) + '</div>' + avanceInfo(f);
   h += pieShow(f);
@@ -488,6 +488,7 @@ function vistaEquipo() {
   let h = '<h2 class="sec">Links del equipo (solo vos)</h2>';
   if (!S.equipo) { if (!S.cargandoEq) cargarEquipo(); return h + '<div class="vacio">' + (navigator.onLine ? 'Cargando…' : 'Necesitás señal para ver y renovar links.') + '</div>'; }
   h += '<div class="t2" style="margin:0 4px 10px">Cada link es personal y funciona como contraseña. Si alguien pierde el celu o lo compartió, tocá <b>Renovar</b>: el viejo deja de andar y le mandás el nuevo.</div>';
+  h += formEquipo(); // accesos.js: sumar persona
   S.equipo.forEach(p => {
     const txt = 'Hola ' + p.nombre + '! Esta es tu app de Corta (funciona sin señal). Abrí este link en el celu, es personal, no lo compartas: ' + p.link +
       ' — En iPhone: copiá el link, Compartir → Agregar a inicio, abrila desde el ícono y pegalo.';
@@ -495,7 +496,7 @@ function vistaEquipo() {
     h += '<div class="card"><div class="t1">' + esc(p.nombre) + (p.nombre.toLowerCase() === S.datos.yo.nombre.toLowerCase() ? ' (vos)' : '') + '</div><div class="t2" style="word-break:break-all">' + esc(p.link) + '</div>' +
       '<a class="btn s p" href="https://wa.me/' + tel + '?text=' + encodeURIComponent(txt) + '" target="_blank">Mandar por WhatsApp</a>' +
       '<button class="btn s" data-copiar="' + esc(p.link) + '">Copiar</button>' +
-      '<button class="btn s peligro" data-renovar="' + esc(p.nombre) + '">Renovar</button></div>';
+      '<button class="btn s peligro" data-renovar="' + esc(p.nombre) + '">Renovar</button>' + (p.nombre.toLowerCase() === S.datos.yo.nombre.toLowerCase() ? '' : '<button class="btn s peligro" data-acc="baja" data-x="' + esc(p.nombre) + '">Dar de baja</button>') + '</div>';
   });
   return h;
 }
