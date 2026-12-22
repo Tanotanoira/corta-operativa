@@ -2,7 +2,7 @@
  * Arranca APAGADA. La prende Tano en su Panel, por dispositivo, y solo si la última comparación dio igual.
  * Si falla o tarda más de 8 s, se baja como siempre (Apps Script) y no se vuelve a intentar por 10 minutos.
  * Los cambios (op 'sync') siguen siempre por Apps Script. */
-const LEC = { max: 8000, pausa: 10 * 60000, hasta: 0 };
+const LEC = { max: 8000, pausa: 10 * 60000, hasta: 0, espera: 8000, viejas: 0, t: 0 };
 const lecGet = (k, v) => { try { return JSON.parse(localStorage.getItem(k)) || v; } catch (e) { return v; } };
 // cuántos pedidos que no son bajar datos se hicieron y hasta cuál ya se bajó: queda guardado por si la app se cierra en el medio
 const lecN = k => Number(localStorage.getItem(k)) || 0;
@@ -20,17 +20,25 @@ async function bajarDatos() {
   const c = lecN('lecCambio'), visto = () => { try { localStorage.setItem('lecVisto', c); } catch (e) {} };
   if (lecturaPrendida() && S.datos && S.datos.yo && S.datos.yo.esTano && Date.now() > LEC.hasta) {
     try {
-      const r = await pedirLectura({ fresco: c !== lecN('lecVisto') }, LEC.max);
+      const r = await pedirLectura({ fresco: c !== lecN('lecVisto') || LEC.viejas > 1 }, LEC.max);
       if (r && r.ok && r.datos && r.datos.fechas) {
-        visto(); const t = r.tiempos || {};
+        visto(); seguirSiVieja(r.vieja); const t = r.tiempos || {};
         return Object.assign(r, { tiempos: { total: t.total || 0, partes: { 'Planilla (lectura nueva)': t.base || 0, 'Otros archivos (Apps Script)': t.archivos || 0, 'Armar': t.armar || 0 } } });
       }
     } catch (e) {}
     LEC.hasta = Date.now() + LEC.pausa; // falló: como siempre, y se vuelve a probar en 10 minutos
   }
   const r = await api({ op: 'datos' }, 90000);
-  if (r.ok) visto();
+  if (r.ok && !lecturaPrendida()) visto(); // con la lectura nueva prendida, la copia sigue sin mis cambios: lo próximo va fresco
   return r;
+}
+
+/** Llegó algo viejo (staff, hojas, gastos o finalizados) que se está renovando por detrás: se vuelve a pedir en unos segundos.
+ *  Si a la segunda sigue viejo, se pide fresco: si eso falla, baja como siempre. */
+function seguirSiVieja(vieja) {
+  clearTimeout(LEC.t);
+  if (!vieja) { LEC.viejas = 0; return; }
+  LEC.viejas++; LEC.t = setTimeout(sincronizar, LEC.espera);
 }
 
 function cardLectura() {

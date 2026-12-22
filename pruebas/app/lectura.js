@@ -5,14 +5,14 @@ const log = [], errs = []; const ok = (c, m) => log.push((c ? 'OK   ' : 'FALLA '
 (async () => {
   const b = await abrir(); const c = await contexto(b, { serviceWorkers: 'block' }); const p = await c.newPage(); // con el service worker activo, Safari saltea p.route y /api/datos no se puede simular
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/404|502|Failed to load resource/.test(m.text()) && errs.push(m.text()));
-  const pedidos = []; let modo = 'bien', cmp = { ok: true, iguales: false, diferencias: ['.fechas[0].venue'], tiempos: { worker: { total: 1200 }, appsScript: 3400 } }; let viejos = 0;
+  const pedidos = []; let modo = 'bien', cmp = { ok: true, iguales: false, diferencias: ['.fechas[0].venue'], tiempos: { worker: { total: 1200 }, appsScript: 3400 } }; let viejos = 0, vieja = false;
   await p.route('**/api/datos', async r => {
     const q = JSON.parse(r.request().postData()); pedidos.push(q);
     if (q.comparar) return r.fulfill({ json: cmp });
     if (modo === 'falla') return r.fulfill({ status: 502, json: { ok: false, error: 'worker' } });
     if (modo === 'cuelga') return; // no contesta nunca
     const j = await (await r.fetch({ url: URL + '/api-demo', postData: JSON.stringify({ op: 'datos', k: q.k }) })).json();
-    return r.fulfill({ json: Object.assign(j, { tiempos: { base: 400, archivos: 700, armar: 3, total: 750 }, via: 'worker' }) });
+    return r.fulfill({ json: Object.assign(j, { tiempos: { base: 400, archivos: 700, armar: 3, total: 750 }, vieja, via: 'worker' }) });
   });
   p.on('request', q => { if (/api-demo/.test(q.url()) && /"op":"datos"/.test(q.postData() || '')) viejos++; });
   const quieto = async () => { await p.waitForTimeout(150); await p.waitForFunction(() => !S.sync && !S.cola.length, null, { timeout: 30000 }); };
@@ -37,9 +37,16 @@ const log = [], errs = []; const ok = (c, m) => log.push((c ? 'OK   ' : 'FALLA '
   ok(pedidos.length === 1 && pedidos[0].fresco === true, 'después de subir algo, pide lo fresco');
   pedidos.length = 0; await sync(); ok(pedidos[0].fresco === false, 'y una sola vez');
 
+  // llegó algo viejo: se muestra y se vuelve a pedir solo
+  await p.evaluate(() => { LEC.espera = 200; }); vieja = true; pedidos.length = 0; await sync(); await p.waitForTimeout(900); vieja = false; await p.waitForTimeout(700); await quieto();
+  ok(pedidos.length >= 3 && pedidos[0].fresco === false && pedidos[1].fresco === false && pedidos[2].fresco === true, 'si llega algo viejo, vuelve a pedir solo; si sigue viejo, pide fresco');
+  const n0 = pedidos.length; await p.waitForTimeout(700); ok(pedidos.length === n0, 'y cuando llega renovado, para');
+
   modo = 'falla'; pedidos.length = 0; viejos = 0; await sync();
   ok(pedidos.length === 1 && viejos === 1 && await p.evaluate(() => S.online), 'si falla, baja como siempre');
   await sync(); ok(pedidos.length === 1 && viejos === 2, 'y no insiste por 10 minutos');
+  modo = 'bien'; await p.evaluate(() => { LEC.hasta = 0; }); pedidos.length = 0; await p.evaluate(() => { LEC.hasta = Date.now() + 60000; return api({ op: 'pushProbar' }); }); await sync(); await p.evaluate(() => { LEC.hasta = 0; }); await sync();
+  ok(pedidos.length === 1 && pedidos[0].fresco === true, 'si subí algo mientras estaba en pausa, al volver pide fresco');
   modo = 'cuelga'; pedidos.length = 0; viejos = 0; await p.evaluate(() => { LEC.hasta = 0; LEC.max = 500; }); await sync();
   ok(pedidos.length === 1 && viejos === 1, 'si se cuelga, corta y baja como siempre');
 
