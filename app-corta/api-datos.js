@@ -2,7 +2,7 @@
  * (datos.js: la Base por la API de Sheets + lo de otros archivos por la op 'archivos'). La app lo usa solo si Tano
  * lo activa en su Panel (paso 6 del plan), con vuelta a Apps Script si falla. Con fresco: true saltea la copia rápida (copia.js).
  *
- * POST /api/datos {k, comparar: true} (solo Tano): arma las dos respuestas, la del Worker y la de Apps Script, y devuelve
+ * POST /api/datos {k, comparar: true} (Tano y el equipo, cada uno con lo suyo; la banda no): arma las dos respuestas, la del Worker y la de Apps Script, y devuelve
  * SOLO si son iguales, dónde difieren (rutas como "fechas[3].staff[0].conf", sin valores) y cuánto tardó cada una.
  * Es la prueba de igualdad contra la Base real (paso 4 del plan).
  *
@@ -44,7 +44,7 @@ export async function rutaDatos(req, env, dep = {}) {
   if (cuerpo.token && cuerpo.comparar) return compararConClave(env, String(cuerpo.token), f, dep);
   const yo = await (dep.quien || quienEs)(k);
   if (!yo) return json({ ok: false, error: 'auth', msg: 'Este link no es válido. Pedile a Tano el tuyo.' }, 401);
-  if (cuerpo.comparar && !yo.esTano) return json({ ok: false, error: 'permiso', msg: 'Solo Tano.' }, 403);
+  if (cuerpo.comparar && yo.banda) return json({ ok: false, error: 'permiso', msg: 'Tu link es de solo lectura.' }, 403);
   const op = { f, archivos: dep.archivos, ahora: dep.ahora, id: dep.id, fresco: true }; // comparar lee siempre todo, sin copia
   try {
     if (!cuerpo.comparar) {

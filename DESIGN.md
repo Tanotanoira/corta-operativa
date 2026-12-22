@@ -71,7 +71,7 @@ Colores semánticos **solo** con su significado. Avatares de artistas: colores p
 - **Cobro del show** (`cobros.js`, en el Resumen; solo Tano y producciones propias): seña y saldo con monto, vencimiento y "Cobré la seña / el saldo" con Deshacer; chip de vencimiento (rojo solo si venció) y estado Sin cobrar / Parcial / Cobrado calculado solo. En Hoy, "Cobros que vencen" (vencidos y próximos 7 días).
 - **Viajes y hotel como datos** (`hoja.js`): en cada día de la hoja de ruta, tramos (Vuelo/Micro/Van/Auto/Tren, número, desde → hasta, sale/llega, reserva con "Copiar", quiénes viajan) y hotel con check-in, check-out y reserva. Salen en la hoja, en "Compartir día" y en el Mapa del día.
 - **Mapa del día** (`mapa.js`, en Hoy): los lugares del día en orden (encuentro, viajes, hotel, horarios con dirección, lugar) con "Cómo llegar" a cada uno, "Recorrido en Google Maps", el mapa solo si se pide y hay señal, y "Cerca del lugar" (farmacia, comida, cajero, estacionamiento, súper, guardia).
-- **Lectura nueva** (`lectura.js`, en el Panel, solo Tano): última comparación con chip Iguales / N diferencias, tiempos, "Comparar ahora" y tilde para usarla en ese dispositivo.
+- **Lectura nueva** (`lectura.js`: Tano en el Panel; el equipo en Más, sin la tilde): última comparación con chip Iguales / N diferencias, tiempos, "Comparar ahora" y tilde para usarla en ese dispositivo.
 - **Banners**: avisos que requieren acción (instalar en iPhone, conflictos). No para decorar.
 
 ## Prohibido (estética genérica de IA y errores comunes)

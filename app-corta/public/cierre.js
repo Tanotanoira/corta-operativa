@@ -125,7 +125,8 @@ function vistaMas() {
     (esBanda() ? '' : '<button class="stf" data-v="post"><span class="fila" style="gap:12px">' + svg('<path d="M5 12.5l4 4L19 6.5"/><path d="M4 20h16"/>') + '<span>Postulaciones: mercados y showcases</span></span><span class="t2">' + (typeof postPorHacer === 'function' && postPorHacer() ? postPorHacer() + ' por hacer >' : '>') + '</span></button>') +
     '<button class="stf" data-v="avisos"><span class="fila" style="gap:12px">' + svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/>') + '<span>Avisos</span></span><span class="t2">' + (typeof avCfg === 'function' && avCfg() && avCfg().on ? 'Activados >' : '>') + '</span></button>' +
     '<button class="stf" data-v="calsus"><span class="fila" style="gap:12px">' + ICO.cal + '<span>Sumar a mi calendario</span></span><span class="t2">›</span></button>' +
-    '<button class="stf" id="tema"><span class="fila" style="gap:12px">' + svg('<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>') + '<span>' + (document.documentElement.dataset.tema === 'claro' ? 'Pasar a modo oscuro' : 'Pasar a modo claro') + '</span></span><span class="t2">›</span></button></div>';
+    '<button class="stf" id="tema"><span class="fila" style="gap:12px">' + svg('<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>') + '<span>' + (document.documentElement.dataset.tema === 'claro' ? 'Pasar a modo oscuro' : 'Pasar a modo claro') + '</span></span><span class="t2">›</span></button></div>' +
+    (S.datos && !S.datos.yo.esTano && !esBanda() ? cardLectura() : ''); // lectura.js: el equipo compara con sus permisos
 }
 
 document.addEventListener('click', async ev => {

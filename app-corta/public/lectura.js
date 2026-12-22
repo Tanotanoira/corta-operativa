@@ -41,15 +41,17 @@ function seguirSiVieja(vieja) {
   LEC.viejas++; LEC.t = setTimeout(sincronizar, LEC.espera);
 }
 
+/** Tano la ve en el Panel, con el interruptor. El equipo la ve en Más, solo para comparar con sus permisos: no cambia nada en su app. */
 function cardLectura() {
+  const esT = !!S.datos.yo.esTano;
   const u = lecGet('comparaLectura', [])[0], s = ms => ((ms || 0) / 1000).toFixed(1).replace('.', ',') + ' s', on = lecturaPrendida(), puede = on || (u && u.iguales);
   return '<h2 class="sec">Lectura nueva (en prueba)</h2><div class="card">' +
-    '<div class="t2">Baja los datos por un camino más rápido. Compará primero: tiene que traer lo mismo que la de siempre.</div>' +
+    '<div class="t2">' + (esT ? 'Baja los datos por un camino más rápido. Compará primero: tiene que traer lo mismo que la de siempre.' : 'Tocá "Comparar ahora" y mandale una captura del resultado a Tano. No cambia nada en tu app.') + '</div>' +
     (u ? '<div class="kv"><span>Última comparación</span><span class="chip ' + (u.iguales ? 'ok' : 'bad') + '" style="margin:0">' + (u.iguales ? 'Iguales' : u.n + (u.n === 1 ? ' diferencia' : ' diferencias')) + '</span></div>' +
       '<div class="kv"><span>Lectura nueva</span><span class="num">' + s(u.nueva) + '</span></div><div class="kv"><span>La de siempre</span><span class="num">' + s(u.siempre) + '</span></div>' +
       (u.dif && u.dif.length ? '<details><summary>Dónde difieren</summary><div class="t2" style="overflow-wrap:anywhere">' + u.dif.map(esc).join('<br>') + '</div></details>' : '') : '') +
-    '<div class="accesos"><button data-lec="comparar"' + (S.lecCargando ? ' disabled' : '') + '>' + (S.lecCargando ? 'Comparando…' : 'Comparar ahora') + '</button></div>' +
-    '<label class="tilde"><input type="checkbox" data-lec="usar"' + (on ? ' checked' : '') + (puede ? '' : ' disabled') + '><span>Usar la lectura nueva en este dispositivo' + (puede ? '' : ' (se habilita cuando la comparación da igual)') + '</span></label></div>';
+    '<div class="accesos"><button data-lec="comparar"' + (S.lecCargando ? ' disabled' : '') + '>' + (S.lecCargando ? 'Comparando…' : 'Comparar ahora') + '</button></div>' + (!esT ? '' :
+    '<label class="tilde"><input type="checkbox" data-lec="usar"' + (on ? ' checked' : '') + (puede ? '' : ' disabled') + '><span>Usar la lectura nueva en este dispositivo' + (puede ? '' : ' (se habilita cuando la comparación da igual)') + '</span></label>') + '</div>';
 }
 
 document.addEventListener('click', async ev => {
@@ -64,7 +66,7 @@ document.addEventListener('click', async ev => {
     localStorage.setItem('comparaLectura', JSON.stringify([u].concat(lecGet('comparaLectura', [])).slice(0, 5)));
     if (!u.iguales && lecturaPrendida()) { localStorage.removeItem('lecturaDirecta'); toast('No dio igual: volviste a la lectura de siempre.'); }
   } catch (e) { toast('No se pudo comparar: ' + (e.name === 'AbortError' ? 'tardó demasiado.' : e.message || e)); }
-  S.lecCargando = false; if (S.vista === 'panel') render();
+  S.lecCargando = false; if (S.vista === 'panel' || S.vista === 'mas') render();
 });
 document.addEventListener('change', ev => {
   if (!ev.target.matches('[data-lec="usar"]')) return;

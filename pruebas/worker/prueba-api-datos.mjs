@@ -42,7 +42,9 @@ const anaAS = B.api(B.links.ana, { op: 'datos' }).datos; // primero Apps Script:
 r = await pedir({ k: B.links.ana });
 ok(r.st === 200 && r.j.ok && r.j.via === 'worker' && !diferencias(sinTs(anaAS), sinTs(r.j.datos)).length, 'Ana: la misma respuesta que la op datos de Apps Script' + (r.j.ok ? ' ' + JSON.stringify(diferencias(sinTs(anaAS), sinTs(r.j.datos))) : ' → ' + r.txt.slice(0, 200)));
 ok(r.j.tiempos && r.j.tiempos.base >= 0 && r.j.tiempos.archivos >= 0 && r.j.tiempos.total >= 0, 'con los tiempos de cada parte (base, archivos, armar, total)');
-ok((await pedir({ k: B.links.ana, comparar: true })).st === 403, 'comparar: solo Tano');
+for (const n of ['ana', 'beto']) { B.api(B.links[n], { op: 'datos' }); const c = await pedir({ k: B.links[n], comparar: true }); ok(c.j.ok && c.j.iguales === true && !('datos' in c.j), n + ' compara con sus permisos: iguales, sin devolver datos'); }
+tocarAS = d => { d.fechas[0].venue = 'VENUE-DISTINTO-SECRETO'; }; { const c = await pedir({ k: B.links.ana, comparar: true }); ok(c.j.iguales === false && !/VENUE-DISTINTO/.test(c.txt), 'el equipo también ve solo dónde difiere, sin valores'); } tocarAS = null;
+{ const r2 = await rutaDatos(new Request('https://app.cortaproducciones.ar/api/datos', { method: 'POST', body: JSON.stringify({ k: 'x', comparar: true }) }), env, { quien: async () => ({ nombre: 'Integrante', banda: 'La Banda' }), f, id: B.BASE_ID }); ok(r2.status === 403, 'comparar: la banda no'); }
 
 r = await pedir({ k: B.links.tano, comparar: true });
 ok(r.j.ok && r.j.iguales === true && r.j.diferencias.length === 0 && r.j.tiempos.appsScript >= 0, 'Tano comparar: iguales en el simulador · ' + r.txt.slice(0, 160));
