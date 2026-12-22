@@ -161,10 +161,13 @@ Antes de la Fase 2 se hizo la **"B"** (PR #42): la copia de una versión nueva v
   - **La app** (`public/lectura.js`): apagada de fábrica. En Panel → "Lectura nueva (en prueba)", Tano compara contra la Base real con su propio link y, si da igual, puede prenderla en ese dispositivo. Si una comparación deja de dar igual, se apaga sola. Si falla o tarda más de 8 s, baja por Apps Script y no reintenta por 10 min. Prueba: `pruebas/app/lectura.js`.
   - **Comparación automática frenada:** `corta-respaldos` es privado y GitHub no corre sus Actions por la facturación (falla desde el 21/12 a la tarde, el respaldo de cada 6 h incluido). Su PR #2 (medir la igualdad) espera eso.
 
+- **Abrir al instante (22/12, rama `claude/lectura-al-instante`).** Lo que sale de otros archivos (staff, hojas, gastos, finalizados, liquidaciones) se devuelve con hasta 6 h de antigüedad y `vieja: true`, y se renueva por detrás (`ctx.waitUntil`). La app vuelve a pedir a los 8 s; si sigue viejo, pide fresco. Con esto **no hace falta compartir esas carpetas (DNI y montos) con la cuenta de servicio**.
+- **Tano comparó desde varios dispositivos y dio igual (22/12).** Eso prueba su vista; la del equipo está probada solo en el simulador.
+
 **Próximos pasos:**
 - Tano compara varias veces en días distintos; si siempre da igual, una semana prendida solo para él.
 - Después, para todo el equipo (sacar el `esTano` de `bajarDatos`).
-- Portar staff, hojas, gastos y finalizados, que es lo que sigue atado a Apps Script.
+- Portar staff, hojas, gastos y finalizados solo si, con lo anterior, la primera apertura del día sigue molestando.
 
 ## Fase 3 (después): mandar solo lo que cambió
 - `datos` con `desde=<marca de tiempo>`: devolver solo filas con "Última modificación" posterior, más las bajas. Requiere marcar fecha de modificación en todas las pestañas que la app lee.

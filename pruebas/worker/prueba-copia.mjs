@@ -23,7 +23,7 @@ const f = async (url, o) => {
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const env = { GSHEETS_SA: JSON.stringify({ client_email: 'x@y.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) }) };
 const quien = async k => { const r = B.api(k, { op: 'quien' }); return r.ok ? r.yo : null; };
-const pedir = async (k, cache, mas) => JSON.parse(await (await rutaDatos(new Request('https://app.cortaproducciones.ar/api/datos', { method: 'POST', body: JSON.stringify(Object.assign({ k }, mas)) }), env, { quien, f, id: B.BASE_ID, cache })).text());
+let aparte; const pedir = async (k, cache, mas) => JSON.parse(await (await rutaDatos(new Request('https://app.cortaproducciones.ar/api/datos', { method: 'POST', body: JSON.stringify(Object.assign({ k }, mas)) }), env, { quien, f, id: B.BASE_ID, cache, aparte })).text());
 const sinTs = d => { const o = { ...d }; delete o.ts; return o; }, igual = (a, b) => !diferencias(sinTs(a), sinTs(b)).length;
 
 const cr = await leerCrudo(env, f, B.BASE_ID);
@@ -57,6 +57,19 @@ ok((await conCopia(c3, 'https://cache.corta/p', false, async () => v, h)).x === 
 let soltar; const lenta = conCopia(c3, 'https://cache.corta/p', true, () => new Promise(r => { soltar = () => r('lectura vieja'); }), h);
 await new Promise(r => setTimeout(r, 5)); reloj += 1000; await conCopia(c3, 'https://cache.corta/p', true, async () => 'después de subir', h); soltar(); await lenta;
 ok((await conCopia(c3, 'https://cache.corta/p', false, async () => 'x', h)).x === 'después de subir', 'una lectura lenta que arrancó antes no pisa la que se hizo después de subir cambios');
+
+// lo de otros archivos, viejo al instante y renovado por detrás
+const c4 = nuevaCache(), detras = []; aparte = p => detras.push(p);
+await pedir(B.links.ana, c4, { fresco: true });
+const envejecer = h2 => { for (const [u, t] of c4.mem) { const o = JSON.parse(t); o.desde -= h2 * 3600000; c4.mem.set(u, JSON.stringify(o)); } };
+envejecer(2); nG = nA = 0; let vj = await pedir(B.links.ana, c4);
+ok(vj.ok && vj.vieja === true && vj.copia.archivos && !vj.copia.base && nG > 0 && detras.length === 1, 'con 2 horas: la Base se lee de nuevo y lo de otros archivos sale al instante, avisando que es viejo');
+await Promise.all(detras); nA = 0; vj = await pedir(B.links.ana, c4);
+ok(vj.vieja === false && nA === 0 && igual(B.api(B.links.ana, { op: 'datos' }).datos, vj.datos), 'a los segundos ya está renovado, igual que Apps Script');
+envejecer(2); detras.length = 0; nA = 0; vj = await pedir(B.links.ana, c4, { fresco: true });
+ok(!vj.vieja && nA === 1 && !detras.length, 'fresco nunca devuelve algo viejo');
+envejecer(7); vj = await pedir(B.links.ana, c4); ok(!vj.vieja && !vj.copia.archivos, 'con más de 6 horas no se muestra: se lee en el momento');
+const bt = await pedir(B.links.beto, c4); ok(!bt.copia.archivos && igual(B.api(B.links.beto, { op: 'datos' }).datos, bt.datos), 'lo viejo de una persona nunca le sale a otra');
 
 console.log(res.join('\n')); const fa = res.filter(x => x.startsWith('FALLA'));
 console.log('\n' + (fa.length ? fa.length + ' FALLAS' : 'Todo bien') + ' · ' + (res.length - fa.length) + ' pruebas OK'); process.exit(fa.length ? 1 : 0);

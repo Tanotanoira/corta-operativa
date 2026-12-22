@@ -6,6 +6,9 @@
  * - fresco: saltea la copia y la renueva. La app lo pide después de subir cambios.
  * - Si la caché falla, se lee como si no existiera: nunca rompe un pedido. */
 export const COPIA_SEG = 60;
+/* Lo de otros archivos (Apps Script, lo más lento) se puede mostrar viejo hasta 6 h mientras se renueva por detrás: la respuesta sale
+ * al instante con `vieja: true` y la app vuelve a pedir a los segundos. Lo que se ve de cada fecha sale siempre de la Base. */
+export const VIEJA_SEG = 6 * 3600;
 
 /** JSON que conserva las fechas (Date), porque lo crudo de la Base las trae. */
 export const aTexto = x => JSON.stringify(x, function (k, v) { const o = this[k]; return o instanceof Date ? { $fecha: o.getTime() } : v; });
@@ -20,15 +23,21 @@ export const claveArchivos = async k => 'https://cache.corta/datos/archivos/' + 
 
 const abrir = async (cache, clave) => { try { const r = await cache.match(new Request(clave)); return r ? deTexto(await r.text()) : null; } catch (e) { return null; } };
 
-/** {x, copia}: lo guardado si tiene menos de 60 s; si no, leer() y se guarda. Un error de leer() no se guarda. */
-export async function conCopia(cache, clave, fresco, leer, ahora = Date.now) {
+/** {x, copia, vieja}: lo guardado si tiene menos de 60 s; si no, leer() y se guarda. Un error de leer() no se guarda.
+ *  op.aparte (ctx.waitUntil): lo guardado hace menos de op.vieja segundos se devuelve igual, con vieja: true, y se renueva aparte. */
+export async function conCopia(cache, clave, fresco, leer, ahora = Date.now, op = {}) {
+  const dura = Math.max(COPIA_SEG, op.aparte && op.vieja || 0);
   const vieja = fresco || !cache ? null : await abrir(cache, clave);
-  if (vieja && ahora() - vieja.desde < COPIA_SEG * 1000) return { x: vieja.x, copia: true };
+  if (vieja && ahora() - vieja.desde < COPIA_SEG * 1000) return { x: vieja.x, copia: true, vieja: false };
+  if (vieja && op.aparte && ahora() - vieja.desde < dura * 1000) {
+    op.aparte(conCopia(cache, clave, true, leer, ahora, op).catch(() => {}));
+    return { x: vieja.x, copia: true, vieja: true };
+  }
   const desde = ahora(), x = await leer();
   if (cache) {
     // una lectura que arrancó antes que la guardada (y tardó más) no pisa a la más nueva
     const ya = await abrir(cache, clave);
-    if (!ya || ya.desde <= desde) { try { await cache.put(new Request(clave), new Response(aTexto({ desde, x }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=' + COPIA_SEG } })); } catch (e) {} }
+    if (!ya || ya.desde <= desde) { try { await cache.put(new Request(clave), new Response(aTexto({ desde, x }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=' + dura } })); } catch (e) {} }
   }
-  return { x, copia: false };
+  return { x, copia: false, vieja: false };
 }

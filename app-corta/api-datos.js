@@ -49,8 +49,8 @@ export async function rutaDatos(req, env, dep = {}) {
   try {
     if (!cuerpo.comparar) {
       const cache = 'cache' in dep ? dep.cache : typeof caches !== 'undefined' ? caches.default : null;
-      const r = await datosCompletos(env, k, yo, Object.assign(op, { cache, fresco: !!cuerpo.fresco }));
-      return json({ ok: true, datos: r.datos, tiempos: r.tiempos, copia: r.copia, via: 'worker' });
+      const r = await datosCompletos(env, k, yo, Object.assign(op, { cache, fresco: !!cuerpo.fresco, aparte: dep.aparte }));
+      return json({ ok: true, datos: r.datos, tiempos: r.tiempos, copia: r.copia, vieja: !!r.vieja, via: 'worker' });
     }
     const tAS = Date.now();
     const [w, as] = await Promise.all([

@@ -11,7 +11,7 @@
  * Copiado tal cual, sin "mejorarlo": si hay que cambiar una regla de permisos, se cambia en los dos lados y en la prueba.
  * Solo lee (la cuenta de servicio es Lector).
  */
-import { conCopia, claveBase, claveArchivos } from './copia.js';
+import { conCopia, claveBase, claveArchivos, VIEJA_SEG } from './copia.js';
 import { leerRangos, leerLinksVarios, leerTitulos, fechaDeSerie } from './google.js';
 import { SCRIPT } from './identidad.js';
 
@@ -496,17 +496,19 @@ export function juntar(p, a, ahora = Date.now()) {
 
 /** Lo mismo que devuelve la op 'datos' de Apps Script, armado en el Worker. op.archivos(yo) y op.f se reemplazan en las pruebas.
  *  op.cache: usa la copia rápida de 60 s (copia.js); op.fresco: la saltea y la renueva. Sin op.cache lee siempre todo.
+ *  op.aparte (ctx.waitUntil): lo de otros archivos puede salir viejo (vieja: true) mientras se renueva por detrás.
  *  Devuelve también los tiempos de cada parte (sin nombres) y qué salió de la copia. */
 export async function datosCompletos(env, k, yo, op = {}) {
   const f = op.f || fetch, ahora = op.ahora || Date.now(), t0 = Date.now(), tiempos = {}, copia = {}, id = op.id || BASE_ID;
   if (op.fresco) olvidarTitulos(); // lo que se acaba de subir pudo crear una pestaña
-  const medir = async (nombre, clave, leer) => { const t = Date.now(), r = await conCopia(op.cache, clave, op.fresco, leer); tiempos[nombre] = Date.now() - t; copia[nombre] = r.copia; return r.x; };
+  let vieja = false;
+  const medir = async (nombre, clave, leer, mas) => { const t = Date.now(), r = await conCopia(op.cache, clave, op.fresco, leer, Date.now, mas); tiempos[nombre] = Date.now() - t; copia[nombre] = r.copia; if (r.vieja) vieja = true; return r.x; };
   const base = medir('base', claveBase(id), () => leerCrudo(env, f, id));
   if (yo.banda) {
     const cr = await base;
     return { datos: Object.assign(datosParciales(cr, yo, ahora), { ts: new Date(ahora).toISOString() }), copia, tiempos: Object.assign(tiempos, { total: Date.now() - t0 }) };
   }
-  const [cr, a] = await Promise.all([base, claveArchivos(k).then(c => medir('archivos', c, async () => op.archivos ? op.archivos(yo) : pedirArchivos(k, f)))]);
+  const [cr, a] = await Promise.all([base, claveArchivos(k).then(c => medir('archivos', c, async () => op.archivos ? op.archivos(yo) : pedirArchivos(k, f), { aparte: op.aparte, vieja: VIEJA_SEG }))]);
   const t = Date.now(), datos = juntar(datosParciales(cr, yo, ahora), a, ahora); tiempos.armar = Date.now() - t;
-  return { datos, copia, tiempos: Object.assign(tiempos, { total: Date.now() - t0 }) };
+  return { datos, copia, vieja, tiempos: Object.assign(tiempos, { total: Date.now() - t0 }) };
 }
