@@ -244,9 +244,7 @@ for (const [quien, yo] of Object.entries(gente)) {
   const t = datosParciales(w, gente.Tano), an = datosParciales(w, gente.Ana), be = datosParciales(w, gente.Beto), ba = datosParciales(w, gente['integrante de banda']);
   const pS01 = t.fechas.find(f => f.id === 'S01').plata;
   ok(pS01.sena === 150000 && t.fechas.find(f => f.id === 'S02').plata.saldo === 90000, 'seña y saldo con formato argentino');
-  // BUG que YA ESTÁ en Apps Script (montoPlata_ de Plata.js), copiado tal cual: un monto con centavos se guarda como número
-  // (350000.5) y al leerlo el punto decimal se toma como separador de miles → 3500005. Si se arregla, cambiar los dos lados y esto.
-  ok(pS01.saldo === 3500005, 'conocido: un saldo con centavos vuelve ×10 en Apps Script y acá igual (' + pS01.saldo + ')');
+  ok(pS01.saldo === 350000.5, 'un saldo con centavos vuelve con sus centavos, no ×10 (' + pS01.saldo + ')');
   ok(an.fechas.filter(f => f.plata).map(f => f.id).join() === 'S02' && be.fechas.every(f => f.plata) && !an.fechas.find(f => f.id === 'S01').plata, 'la plata solo la ven Tano y el responsable de una producción (Ana, por S02 donde es 3°)');
   ok(an.invitados.S01.length === 2 && !be.invitados.S01 && be.invitados.S02.length === 1, 'invitados solo de los shows que cada uno ve');
   ok(an.setlists.S01.canciones.map(c => c.t).join('|') === 'Canción A|Canción B|Canción C' && an.setlists.S01.canciones[2].bis, 'setlist ordenado, sin renglones vacíos y con bis');
