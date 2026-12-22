@@ -15,7 +15,7 @@ function pendientes(f) {
     .concat(cfg.filter(c => c.extra && !(c.soloPropios && /festival/i.test(f.formato || ''))).map(c => { const g = reg[c.i] || {}; return { r: c.i, v: g.v || 'No', d: g.d || '', resp: g.resp || '', vence: g.vence || '', g: c.g, dias: c.dias, extra: true, siempre: !!c.siempre, porFecha: !!c.porFecha, staff: false }; }));
   S.cola.forEach(o => { if (o.op.tipo === 'pendiente' && o.op.show === f.id) { const x = xs.find(y => y.r === o.op.i); if (x) Object.assign(x, o.op.cambios, { pend: true }); } });
   // staff: misma regla que la Base, con lo que todavía no se subió
-  const st = f.staffUrl ? staffVista(f) : [];
+  const st = staffVista(f);
   xs.filter(x => x.staff).forEach(x => {
     const g = st.filter(y => y.puesto === x.r), con = g.filter(y => y.nombre); if (!g.length) return;
     x.v = !con.length ? (g.some(y => y.conf === 'No va') ? 'N/A' : 'No') : con.some(y => y.conf === 'Sí') && !con.some(y => y.conf !== 'Sí' && y.conf !== 'No va') ? 'Resuelto' : 'No';
@@ -60,7 +60,7 @@ function filaPend(f, x, edita) {
   if (x.staff) {
     const rot = ' data-p="abrir" data-i="' + esc(x.r) + '" aria-expanded="' + abierto + '"';
     return '<div class="pen' + (x.ok ? ' ok' : '') + '"><button class="tic auto"' + rot + ' aria-label="Elegir o confirmar ' + esc(x.r) + '">' + (x.ok ? '✓' : '+') + '</button><button class="cu"' + rot + '>' + cu + '</button>' + chip + '</div>' +
-      (abierto ? '<div class="panel">' + (f.staffUrl ? puestoHtml(f, x.r, staffVista(f)) : '<div class="t2" style="padding-top:8px">Este show todavía no tiene planilla de staff.</div>') + '</div>' : '');
+      (abierto ? '<div class="panel">' + puestoHtml(f, x.r, staffVista(f)) + '</div>' : '');
   }
   let h = '<div class="pen' + (x.ok ? ' ok' : '') + (abierto ? ' ab' : '') + '"><button class="tic" data-p="tic" data-i="' + esc(x.r) + '" aria-pressed="' + x.ok + '" aria-label="' + (x.ok ? 'Volver a dejar pendiente: ' : 'Marcar resuelto: ') + esc(x.r) + '">' + (x.ok ? '✓' : '') + '</button>' +
     '<button class="cu" data-p="abrir" data-i="' + esc(x.r) + '" aria-expanded="' + abierto + '">' + cu + '</button>' + chip + '</div>';
@@ -128,7 +128,7 @@ const nFechas = n => n === 1 ? 'la otra fecha' : 'las otras ' + n + ' fechas';
 const tildeGira = (id, n, t) => n ? '<label class="tilde" for="' + id + '"><input type="checkbox" id="' + id + '"><span>' + t + ' ' + nFechas(n) + ' de la gira</span></label>' : '';
 /** Fechas de la gira donde se puede sumar a la persona: no se pisa a otra, ni un "No va", ni a quien dijo que no. */
 function fechasPara(f, puesto, nombre, conf) {
-  return otrasGira(f).filter(g => g.staffUrl).filter(g => {
+  return otrasGira(f).filter(g => !g.nuevo).filter(g => {
     const xs = staffVista(g).filter(x => x.puesto === puesto), suya = xs.find(x => x.nombre.toLowerCase() === nombre.toLowerCase());
     if (suya) return suya.conf !== conf && suya.conf === 'Pendiente';
     return !xs.some(x => (x.nombre && x.conf !== 'No') || (!x.nombre && x.conf === 'No va'));
@@ -140,11 +140,11 @@ async function staffGira(f, puesto, nombre, conf) {
   avisoGira(gs.length, otrasGira(f).length);
 }
 /** "No lleva" en el resto de la gira: solo donde no hay nadie cargado. */
-const fechasNoVa = (f, puesto) => otrasGira(f).filter(g => g.staffUrl && !staffVista(g).some(x => x.puesto === puesto && (x.nombre || x.conf === 'No va')));
+const fechasNoVa = (f, puesto) => otrasGira(f).filter(g => !g.nuevo && !staffVista(g).some(x => x.puesto === puesto && (x.nombre || x.conf === 'No va')));
 /** Abre un pendiente; si es de staff y no hay nadie, va directo a elegir. */
 function abrirPen(f, r) {
   const x = f && hayPend() && pendientes(f).find(y => y.r === r); S.pen = x ? r : '';
-  S.agregando = x && x.staff && f.staffUrl && !x.d && x.v !== 'N/A' ? r : '';
+  S.agregando = x && x.staff && !x.d && x.v !== 'N/A' ? r : '';
 }
 
 /* ---------- Seguro del staff ---------- */

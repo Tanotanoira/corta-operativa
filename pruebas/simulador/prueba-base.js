@@ -382,6 +382,30 @@ if (tiene('historialStaff_')) intento('historial de freelancers', () => {
   ok(!B.api(B.links.tano, { op: 'historial', nombre: ' ' }).ok, 'sin nombre no busca');
 });
 
+if (tiene('asegurarArchivosFila_')) intento('show sin planilla de staff', () => {
+  const B = require('./base-prueba').armar(), corre = c => require('vm').runInContext(c, B.ctx), enc = n => B.enc(n);
+  const celda = (hoja, id, col) => { const h = B.ss.getSheetByName(hoja), e = enc(hoja), v = h.getRange(4, e.indexOf('ID') + 1, h.getLastRow() - 3, 1).getDisplayValues().map(r => r[0]); return h.getRange(4 + v.indexOf(id), e.indexOf(col) + 1); };
+  const add = (k, show, nombre, puesto) => r0(B.sync(k, { tipo: 'staff', show: show, accion: 'agregar', puesto: puesto || 'Sonidista', nombre: nombre, conf: 'Pendiente' }));
+  const fecha = (k, id) => B.api(k, { op: 'datos' }).datos.fechas.find(f => f.id === id);
+  celda('Shows', 'S01', 'Staff y seguro').setValue(''); celda('Shows', 'S01', 'Hoja de ruta').setValue(''); corre("subirVer_('base'); subirVer_('fin');");
+  ok(fecha(B.links.ana, 'S01').staffUrl === '', 'el show arranca sin planilla');
+  const r = add(B.links.ana, 'S01', 'Persona Inventada');
+  ok(r.estado === 'ok' && /docs\.google\.com/.test(r.staffUrl || '') && r.staff.some(x => x.nombre === 'Persona Inventada'), 'la Responsable carga a la primera persona: se crea la planilla y queda cargada' + (r.msg ? ' → ' + r.msg : ''));
+  const f1 = fecha(B.links.ana, 'S01'); ok(f1.staffUrl === r.staffUrl && f1.staff.some(x => x.nombre === 'Persona Inventada') && celda('Shows', 'S01', 'Hoja de ruta').getDisplayValue() === 'Abrir', 'queda linkeada en la Base, con su hoja de ruta');
+  const r2 = add(B.links.tano, 'S01', 'Otra Inventada', 'Luces'); ok(r2.estado === 'ok' && !r2.staffUrl && fecha(B.links.ana, 'S01').staffUrl === r.staffUrl, 'la segunda persona va a la misma planilla');
+  celda('Giras', 'S05', 'Staff y seguro').setValue(''); const rg = add(B.links.tano, 'S05', 'Gira Inventada'); ok(rg.estado === 'ok' && !!rg.staffUrl && fecha(B.links.tano, 'S05').staff.some(x => x.nombre === 'Gira Inventada'), 'también en una fecha de gira' + (rg.msg ? ' → ' + rg.msg : ''));
+  celda('Shows', 'S02', 'Staff y seguro').setValue(''); celda('Shows', 'S02', 'Artista').setValue('');
+  ok(/Falta el artista/.test(add(B.links.tano, 'S02', 'X Inventada').msg), 'sin artista: dice qué falta');
+  ok(add(B.links.ana, 'S03', 'X Inventada').estado === 'error', 'quien no tiene el show no puede crearle la planilla');
+  // reparación de cada hora
+  celda('Shows', 'S03', 'Staff y seguro').setValue(''); ok(corre('repararArchivos_(base_())') === 1 && celda('Shows', 'S03', 'Staff y seguro').getDisplayValue() === 'Abrir', 'cada hora se crean las que falten');
+  ok(corre('repararArchivos_(base_())') === 0, 'y si no falta nada, no hace nada');
+  celda('Shows', 'S03', 'Staff y seguro').setValue(''); corre("globalThis.__cr = crearArchivosFila_; crearArchivosFila_ = () => { throw new Error('Drive no respondió (prueba)'); };");
+  const mal = add(B.links.tano, 'S03', 'X Inventada'); corre('repararArchivos_(base_())'); corre('crearArchivosFila_ = __cr');
+  ok(/Drive no respondió/.test(mal.msg) && B.tabla('Problemas app').some(x => Object.values(x).some(y => /Drive no respondió/.test(y))), 'si Drive falla, dice por qué y queda en los problemas del Panel');
+  const n = corre("nuevoShow_({ nombre: 'Ana Prueba' })"); ok(celda('Shows', n.id, 'Tipo').getDisplayValue() === 'Producción', 'un show cargado desde la planilla personal queda como Producción, igual que en la app');
+});
+
 if (tiene('opResp_')) intento('responsables y reemplazo', () => {
   const op = (k, x, uid) => r0(B.sync(k, Object.assign({ uid: uid, tipo: 'resp' }, x)));
   const ve = (k, id) => (B.api(k, { op: 'datos' }).datos.fechas || []).some(f => f.id === id);

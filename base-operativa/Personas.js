@@ -300,6 +300,7 @@ function nuevoShow_(p) {
   bs.getRange(s.fila, c('ID')).setValue(s.id);
   bs.getRange(s.fila, c('Responsable')).setValue(p.nombre);
   bs.getRange(s.fila, c('Estado')).setValue('A confirmar');
+  if (c('Tipo')) bs.getRange(s.fila, c('Tipo')).setValue('Producción'); // igual que en la app y al cargarlo a mano; el Tipo lo cambia solo Tano
   if (c(PAGO.col)) bs.getRange(s.fila, c(PAGO.col)).setValue('Pendiente');
   REQUISITOS.forEach(nm => bs.getRange(s.fila, c(nm)).setValue('No'));
   bs.getRange(s.fila, c('Creado')).setValue(ahora);
@@ -378,7 +379,7 @@ function alEditarPersonal(e) {
     tocadas.forEach(t => {
       const art = bs.getRange(t.filaB, encB.indexOf('Artista') + 1).getDisplayValue().trim();
       const hdr = bs.getRange(t.filaB, encB.indexOf('Hoja de ruta') + 1), stf = bs.getRange(t.filaB, encB.indexOf('Staff y seguro') + 1);
-      if (art && (celdaVacia_(hdr) || celdaVacia_(stf))) { try { crearArchivosFila_(bs, t.filaB, false); creados = true; } catch (err) { console.error(err); } }
+      if (art && (celdaVacia_(hdr) || celdaVacia_(stf))) { const mal = asegurarArchivosFila_(bs, t.filaB); if (!mal) creados = true; else anotarProblema_(yo, { uid: 'arch-' + t.id + '-' + Date.now(), tipo: 'archivos', show: t.id }, { estado: 'error', msg: mal }); }
     });
     if (creados) SpreadsheetApp.flush();
 
@@ -407,6 +408,7 @@ function sincronizarEquipo() {
     if (!propsP_().getProperty('staffV3OK')) { try { configurarStaffV3(); SpreadsheetApp.flush(); } catch (err) { console.error(err); } }
     try { sincronizarStaff_(); SpreadsheetApp.flush(); } catch (err) { console.error('staff: ' + err); }
     try { moverPagados_(); SpreadsheetApp.flush(); } catch (err) { console.error(err); }
+    try { if (repararArchivos_(base_())) SpreadsheetApp.flush(); } catch (err) { console.error('archivos: ' + err); }
     const d = datosBase_(), pers = personas_(d.ss), eq = equipo_(d.ss), staff = staffBase_(d.ss);
     const dt = datosTerminados_(d.ss);
     pers.forEach(p => { if (!p.fileId) return; sincronizarPersona_(d, p); if (p.fileId !== BASE_ID) { escribirStaff_(p, staff); try { terminadosPersona_(dt, p); } catch (err) { console.error(err); } } });
