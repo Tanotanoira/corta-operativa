@@ -1,6 +1,6 @@
 /** Respaldo de todo lo cargado, en lugares independientes de Claude y de la app:
  *  1. Google Drive: copia completa de la Base (fórmulas, formatos, pestañas ocultas) en "Respaldos de la Base" (solo Tano):
- *     - una por día (la pide el respaldo de GitHub), y
+ *     - una por día: la pide el respaldo de GitHub o, si GitHub no corre, el aviso de Cloudflare de cada 5 minutos (respaldoDiarioAparte_), y
  *     - ANTES de que la versión nueva del script toque algo: la primera vez que corre un código publicado nuevo (CODIGO_VERSION),
  *       copia la Base tal como estaba. Así cada publicación tiene su copia para volver atrás.
  *     Se guardan las últimas 90 copias; las más viejas van a la papelera.
@@ -8,7 +8,7 @@
  *     el staff de cada show y el texto de cada hoja de ruta. Cada respaldo es un commit.
  *  3. Liquidaciones de cada show y gira, Staff y seguro, hojas de ruta y lo que haya en la carpeta de cada integrante:
  *     copia en Drive cada vez que cambian, como mucho una por archivo por día, en "Respaldos de la Base/Liquidaciones y equipo/<fecha>".
- *     Corre en cada pedido de GitHub (cada 6 horas) y en la copia diaria. No borra copias viejas.
+ *     Corre en cada pedido de GitHub (cada 6 horas) y con la copia diaria. No borra copias viejas.
  *  La clave del pedido vive en corta-respaldos (quien la lee ya ve los datos); acá solo está su huella SHA-256.
  *  Cómo recuperar: RESPALDO.md.
  */
@@ -40,8 +40,36 @@ function activarRespaldo() {
 
 /** Disparador diario. */
 function respaldoDiario() {
-  try { respaldoDrive_(); } catch (e) { console.error('respaldo drive: ' + e); MailApp.sendEmail(OWNER, '[Corta] Falló la copia diaria de la Base', String(e)); }
+  try { respaldoDrive_('diario'); propsP_().setProperty('respaldoDriveUlt', String(Date.now())); } catch (e) { console.error('respaldo drive: ' + e); MailApp.sendEmail(OWNER, '[Corta] Falló la copia diaria de la Base', String(e)); }
   try { respaldoArchivos_(); } catch (e) { console.error('respaldo liquidaciones y equipo: ' + e); }
+}
+
+/** La copia diaria no depende de GitHub (22/12: sus minutos gratis se acabaron y la copia diaria dejó de salir). Lo llama la op
+ *  pushCola, que Cloudflare pide cada 5 minutos: si pasaron más de 20 horas de la última, programa la copia en una tarea aparte
+ *  para no demorar los avisos. Si falla, se reintenta a la hora y avisa por mail a Tano (una vez por día). */
+function respaldoDiarioAparte_() {
+  const pr = propsP_(), ahora = Date.now();
+  if (ahora - Number(pr.getProperty('respaldoDriveUlt') || 0) <= RESP.diaria) return false;
+  if (ahora - Number(pr.getProperty('respaldoDiarioProg') || 0) < 3600 * 1000) return false; // ya programada, o falló hace menos de una hora
+  pr.setProperty('respaldoDiarioProg', String(ahora));
+  ScriptApp.newTrigger('respaldoDiarioAhora').timeBased().after(1000).create();
+  return true;
+}
+function respaldoDiarioAhora() {
+  const pr = propsP_();
+  try {
+    ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'respaldoDiarioAhora') ScriptApp.deleteTrigger(t); });
+    if (Date.now() - Number(pr.getProperty('respaldoDriveUlt') || 0) <= RESP.diaria) return; // ya la hizo GitHub
+    respaldoDrive_('diario'); pr.setProperty('respaldoDriveUlt', String(Date.now()));
+  } catch (e) {
+    console.error('copia diaria: ' + e);
+    if (Date.now() - Number(pr.getProperty('respaldoDiarioAviso') || 0) > RESP.diaria) {
+      pr.setProperty('respaldoDiarioAviso', String(Date.now()));
+      try { MailApp.sendEmail(OWNER, '[Corta] Falló la copia diaria de la Base', String(e)); } catch (e2) {}
+    }
+  }
+  // sin GitHub esto corre una vez por día y no cada 6 horas: se repite hasta terminar (cada vuelta tiene tope de tiempo)
+  try { for (let i = 0; i < 3 && respaldoArchivos_().pendientes > 0; i++) {} } catch (e) { console.error('respaldo liquidaciones y equipo: ' + e); }
 }
 
 /** Copia completa de la Base en Drive. Devuelve el link. motivo: 'diario', 'antes de <versión>', etc. */

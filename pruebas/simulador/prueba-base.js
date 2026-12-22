@@ -447,6 +447,25 @@ if (tiene('respaldoApp_')) intento('respaldo', () => {
   ok(r && r.hojas && r.hojas.Shows && r.hojas.Equipo && r.hojas.Equipo.length >= 4, 'con la clave buena devuelve todas las pestañas (' + Object.keys(r.hojas).length + ')');
   const url = B.ctx.respaldoDrive_('prueba');
   ok(/docs\.google\.com/.test(url), 'la copia en Drive se crea');
+  // copia diaria sin GitHub: la dispara el aviso de Cloudflare de cada 5 minutos (op pushCola)
+  const pr = B.ctx.PropertiesService.getScriptProperties(), corre = c => require('vm').runInContext(c, B.ctx);
+  const tareas = () => corre('ScriptApp.getProjectTriggers()').filter(t => t.getHandlerFunction() === 'respaldoDiarioAhora').length;
+  const cola = t => B.api('', { op: 'pushCola', token: t }), HORA = 3600 * 1000, hace = h => String(Date.now() - h * HORA);
+  corre("AVISO.huella = huella_('tokenPushPrueba')"); B.g.registro.triggers.length = 0; pr.deleteProperty('respaldoDiarioProg');
+  pr.setProperty('respaldoDriveUlt', hace(5)); cola('tokenPushPrueba');
+  ok(tareas() === 0, 'copia diaria: con una de hace 5 horas no hace otra');
+  pr.setProperty('respaldoDriveUlt', hace(21)); cola('clave-mala');
+  ok(tareas() === 0, 'copia diaria: con la clave equivocada no se programa');
+  ok(cola('tokenPushPrueba').ok && tareas() === 1, 'copia diaria: pasadas 20 horas, el aviso de Cloudflare la programa');
+  cola('tokenPushPrueba'); ok(tareas() === 1, 'copia diaria: el aviso siguiente no la programa dos veces');
+  corre("globalThis.__copias = []; globalThis.__rd = respaldoDrive_; respaldoDrive_ = m => { __copias.push(m); return ''; };");
+  corre('respaldoDiarioAhora()');
+  ok(corre('__copias.join()') === 'diario' && tareas() === 0 && Date.now() - Number(pr.getProperty('respaldoDriveUlt')) < 60000, 'copia diaria: la hace, anota la hora y borra la tarea');
+  corre('respaldoDiarioAhora()'); ok(corre('__copias.length') === 1, 'copia diaria: si ya está hecha, no la repite');
+  pr.setProperty('respaldoDriveUlt', hace(21)); corre("respaldoDrive_ = () => { throw new Error('Drive lleno (prueba)'); }; respaldoDiarioAhora();");
+  ok(Number(pr.getProperty('respaldoDriveUlt')) < Date.now() - 20 * HORA, 'copia diaria: si falla, no queda como hecha');
+  pr.setProperty('respaldoDiarioProg', hace(2)); cola('tokenPushPrueba'); ok(tareas() === 1, 'copia diaria: y se reintenta después de una hora');
+  corre('respaldoDrive_ = __rd'); B.g.registro.triggers.length = 0;
 });
 
 if (tiene('opPaso_')) intento('modo gira y banda', () => {

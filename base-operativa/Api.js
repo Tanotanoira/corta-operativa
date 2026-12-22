@@ -67,6 +67,7 @@ function doPostApp_(e) {
     }
     if (req.op === 'pushCola' || req.op === 'pushHecho') { // Worker de Cloudflare, con PUSH_TOKEN (Avisos.js)
       const r = req.op === 'pushCola' ? pushColaApp_(req.token) : pushHechoApp_(req.token, req.res);
+      if (r && req.op === 'pushCola') { try { respaldoDiarioAparte_(); } catch (e) { console.error('copia diaria: ' + e); } } // Respaldo.js: sin depender de GitHub
       return jsonOut_(r ? Object.assign({ ok: true }, r) : { ok: false, error: 'auth' });
     }
     const yo = quienApp_(req.k);
