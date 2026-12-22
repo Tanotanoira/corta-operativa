@@ -36,7 +36,7 @@ const deVm = x => x instanceof Object && typeof x.getTime === 'function' && Obje
 const B = armar();
 const as = codigo => vm.runInContext(codigo, B.ctx);
 B.ctx.console.error = () => {}; // Apps Script avisa por consola de las filas rotas que se cargan a propósito
-const reiniciarAS = () => as("TERC_ = null; RM_CACHE_ = null; subirVer_('base'); subirVer_('fin');"); // cachés por ejecución de Apps Script
+const reiniciarAS = () => as("TERC_ = null; ACC_ = null; RM_CACHE_ = null; subirVer_('base'); subirVer_('fin');"); // cachés por ejecución de Apps Script
 const S = B.ss.getSheetByName('Shows'), G = B.ss.getSheetByName('Giras'), cS = n => B.enc('Shows').indexOf(n) + 1, cG = n => B.enc('Giras').indexOf(n) + 1;
 const filaDe = (h, c, id) => h.getRange(4, c, h.getLastRow() - 3, 1).getDisplayValues().findIndex(r => r[0] === id) + 4;
 // links de los tres tipos: texto con link (ya están en Staff y seguro), =HYPERLINK y Contabilidad
@@ -119,13 +119,13 @@ B.ss.getSheetByName('Listas').getRange(2, 1, 1, 3).setValues([['Solista Demo', '
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const env = { GSHEETS_SA: JSON.stringify({ client_email: 'lector@prueba.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) }) };
 const google = googleDe(B);
-const ASCrudo = () => { reiniciarAS(); return deVm(as('(() => { const ss = base_(); return { dS: datosBase_(), dG: datosHoja_(ss, GIRA.hoja), dc: datosContactos_(ss), rms: roadManagers_(), terceros: terceros_() }; })()')); };
+const ASCrudo = () => { reiniciarAS(); return deVm(as('(() => { const ss = base_(); return { dS: datosBase_(), dG: datosHoja_(ss, GIRA.hoja), dc: datosContactos_(ss), rms: roadManagers_(), terceros: terceros_(), accesos: accesos_() }; })()')); };
 const sinHoja = d => d && { enc: d.enc, vals: d.vals, disp: d.disp, urls: d.urls }; // sh y ss son de Apps Script
 
 async function comparar(titulo) {
   olvidarToken(); olvidarTitulos(); google.pedidos.length = 0;
   const w = await leerCrudo(env, google.fetch, B.BASE_ID), a = ASCrudo();
-  const partes = [['Shows', sinHoja(a.dS), w.dS], ['Giras', sinHoja(a.dG), w.dG], ['Contactos', { enc: a.dc.enc, filas: a.dc.filas }, w.dc], ['road managers (Listas)', a.rms, w.rms], ['3° responsables', a.terceros, w.terceros]];
+  const partes = [['Shows', sinHoja(a.dS), w.dS], ['Giras', sinHoja(a.dG), w.dG], ['Contactos', { enc: a.dc.enc, filas: a.dc.filas }, w.dc], ['road managers (Listas)', a.rms, w.rms], ['3° responsables', a.terceros, w.terceros], ['accesos extra', a.accesos, w.accesos]];
   partes.forEach(([n, x, y]) => { const d = dif(x, y); ok(!d, titulo + ': ' + n + ' igual que Apps Script' + (d ? ' → ' + d : '')); });
   return { w, a };
 }
@@ -293,6 +293,16 @@ for (const quien of ['road manager', 'integrante de banda', 'sin nada asignado']
   ok(pedidos.length === 1 && pedidos[0].op === 'archivos' && r.staff && 'fin' in r, 'el Worker le pide archivos a Apps Script con el link de la persona');
   let error = ''; try { await pedirArchivos('linkInventadoQueNoExiste000000', ff); } catch (e) { error = e.message; }
   ok(/archivos/.test(error), 'si Apps Script dice que no, el Worker no inventa nada: da error');
+}
+
+/* ---------- Accesos extra (Accesos.js): mismo resultado que Apps Script, y sin plata ---------- */
+as("(() => { const h = hojaOculta_(base_(), ACCESO.hoja, ACCESO.enc, true); [['S01', 'Beto Prueba'], ['G01', 'Beto Prueba'], ['S04', 'Beto Prueba'], ['S03', 'Ana Prueba'], ['', 'Nadie'], ['S03', '']].forEach(r => h.appendRow(r.concat('Tano', ''))); })()");
+await comparar('con accesos extra');
+for (const [quien, yo] of Object.entries(gente)) {
+  reiniciarAS(); const a = deVm(as('datosApp_(' + JSON.stringify(yo) + ')')); reiniciarAS(); olvidarTitulos();
+  const x = await datosCompletos(env, 'sin-link', yo, { f: google.fetch, id: B.BASE_ID, archivos: y => deVm(as('datosApp_(' + JSON.stringify(y) + ', { soloArchivos: true })')) });
+  const e = dif(sinTs(a), sinTs(x.datos)); ok(!e, 'con accesos extra, ' + quien + ': igual que Apps Script' + (e ? ' → ' + e : ''));
+  if (/^Beto/i.test(yo.nombre) && !yo.esTano) { const f = x.datos.fechas.filter(z => ['S01', 'S04', 'S05'].includes(z.id)); ok(f.length === 3 && f.every(z => !('conta' in z) && !('plata' in z) && !('arreglo' in z)), 'Beto, con acceso extra a S01 y a la gira G01, los ve sin plata'); }
 }
 
 /* ---------- La lectura nunca escribe ---------- */

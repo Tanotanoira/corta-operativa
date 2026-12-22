@@ -20,6 +20,8 @@ La Fase 2 necesita que Tano cree la cuenta de servicio de Google (está guiado e
 
 **Al 22/12:** publicados logos (#61), Fase 2 partes 4a y 4b (#55, #56) y centavos (#57). El #58 se cerró sin mergear (lo reemplazó el #59). En la rama `claude/fase2-copia-rapida`: copia rápida y Panel → "Lectura nueva". Detalle y próximos pasos, en el plan. **Urgente:** el respaldo de cada 6 h de `corta-respaldos` no corre desde el 21/12 a la tarde, por la facturación de GitHub.
 
+**Accesos del equipo (22/12, rama `claude/accesos-equipo`):** Tano le da acceso a cualquier show o gira a quien quiera y suma o da de baja gente (`Accesos.js`, `accesos.js`, pestaña oculta "Accesos (app)"). El acceso extra da todo lo operativo y NUNCA la plata (`soloAcceso_`). Si se tocan los permisos, cambiarlos también en `app-corta/datos.js`.
+
 ## Reglas de trabajo
 - Repo Tanotanoira/corta-operativa en D:\Corta Scripts. La rama claude/<tema> se crea desde origin/main: el main local puede estar viejo, así que hacer `git fetch` y `git reset --hard origin/main` en la rama nueva. Después: PR → esperar "Pruebas" verde → `gh pr merge N --squash` → Publicar sale solo.
 - Commits: `git -c user.name="Claude (agente de Tano)" -c user.email="noreply@anthropic.com" commit`. Push con `git -c "credential.helper=!gh auth git-credential" push`.
