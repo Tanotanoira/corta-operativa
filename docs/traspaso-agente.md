@@ -82,3 +82,13 @@ La Fase 2 necesita que Tano cree la cuenta de servicio de Google (está guiado e
 - La clave que pasó por el chat (0f7730b7…) ya no existe.
 - La clave activa es 63aca892…: Tano confirmó que no la mandó a ningún lado. Está cargada como secreto `GSHEETS_SA` en el Worker corta-app, verificado en el panel de Cloudflare el 20/12.
 - Para poder crear claves se anuló la política `iam.managed.disableServiceAccountKeyCreation` en el proyecto. Confirmar que quedó solo ahí.
+
+## Logos (21/12, pedido de Tano)
+- Ícono de la app: el isotipo de Corta, sin letras, sobre negro. Está en app-corta/public/icons/ (icon-192, icon-512, apple-touch-icon). PR #59.
+- Logos blancos con fondo transparente: app-corta/public/logos/corta-isotipo-blanco.png y la-grecia-blanco.png.
+- PENDIENTE (agente): Tano pidió que, dentro de la app, cada evento muestre su logo en la tarjeta del show, en el encabezado de la ficha y en Hoy.
+  - Eventos de la productora (Tipo = Producción): isotipo de Corta.
+  - Eventos de La Grecia: su logo.
+  - Usar esos PNG y sumarlos al SHELL de sw.js. Son blancos: ponerles fondo oscuro detrás, y en modo claro invertirlos con CSS (filter: invert(1)).
+  - Ver si hdrlogos.js (logos del PDF de la hoja de ruta) puede reusar los mismos archivos.
+- OJO: el otro agente también usa C:\Users\Public\edNN.js con la misma numeración. Usar nombres únicos (por ejemplo, ed-<tema>.js).
