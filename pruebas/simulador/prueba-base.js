@@ -425,6 +425,18 @@ if (tiene('opResp_')) intento('responsables y reemplazo', () => {
   ok(!ve(B.links.ana, 'S02'), 'al sacarla, Ana deja de ver S02');
 });
 
+if (tiene('formatoAlta_')) intento('formato que la Base no acepta (S29)', () => {
+  const B = require('./base-prueba').armar(), corre = c => require('vm').runInContext(c, B.ctx);
+  corre("['Shows','Giras'].forEach(n => { const s = base_().getSheetByName(n), k = encab_(s).indexOf('Formato') + 1; s.getRange(4, k, s.getMaxRows() - 3, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Show propio', 'Festival'], true).setAllowInvalid(false).build()); })");
+  let corta = false; try { corre("const zz = base_().getSheetByName('Shows'); zz.getRange(4, encab_(zz).indexOf('Formato') + 1).setValue('Banda completa')"); } catch (e) { corta = /infringen/.test(e.message); }
+  ok(corta, 'el simulador rechaza como Google un valor fuera de la lista');
+  const alta = (cid, formato) => r0(B.sync(B.links.ana, { tipo: 'fecha', accion: 'crear', cid: cid, artista: 'Banda Formato', fecha: '2027-03-14', venue: 'Club', ciudad: 'Tandil', formato: formato })), fila = id => B.tabla('Shows').find(x => x.ID === id) || {};
+  const a = alta('nFORM1', 'Banda completa'), fa = fila(a.id); ok(a.estado === 'ok' && fa.Estado === 'A confirmar' && fa.Tipo === 'Producción' && fa.Formato === '' && /Formato: Banda completa/.test(fa.Notas) && fa['Staff y seguro'], 'un formato libre no corta el alta: queda completa, con archivos, y el texto va a Notas' + (a.msg ? ' → ' + a.msg : ''));
+  const b = alta('nFORM2', 'festival'); ok(fila(b.id).Formato === 'Festival', 'reconoce "festival" en minúsculas');
+  const g = r0(B.sync(B.links.ana, { tipo: 'gira', accion: 'crear', cid: 'nFG', artista: 'Banda Formato', nombre: 'Gira F', fechas: [{ cid: 'nFG1', fecha: '2027-04-01', venue: 'Bar', ciudad: 'Azul', formato: 'Dúo' }] }));
+  const h = r0(B.sync(B.links.ana, { tipo: 'fecha', accion: 'crear', gira: g.gid, cid: 'nFG2', ciudad: 'Tandil', formato: 'Acústico' })); ok(g.estado === 'ok' && h.estado === 'ok', 'tampoco corta las fechas de gira' + (h.msg ? ' → ' + h.msg : ''));
+});
+
 if (tiene('opAcceso_')) intento('accesos del equipo', () => {
   const B = require('./base-prueba').armar(); // Base limpia: otras pruebas ya movieron shows a giras
   const op = (k, x) => r0(B.sync(k, Object.assign({ tipo: 'acceso', sumar: [], sacar: [] }, x))), T = B.links.tano;

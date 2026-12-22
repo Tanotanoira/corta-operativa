@@ -17,9 +17,10 @@ const ok = (c, m) => log.push((c ? 'OK   ' : 'FALLA ') + m);
   await p.click('[data-al="guardar"]'); await p.waitForTimeout(200);
   ok(await p.evaluate(() => S.vista === 'alta'), 'sin artista no guarda');
   await p.fill('#aArt', 'Luna Ficticia'); await p.fill('#aF0', '2027-03-14'); await p.fill('#aC0', 'Tandil'); await p.fill('#aV0', 'Club Nuevo');
+  ok(await p.evaluate(() => [...document.querySelectorAll('#aForm option')].map(o => o.value).join() === ',Show propio,Festival'), 'Formato se elige de la lista que acepta la Base'); await p.selectOption('#aForm', 'Festival');
   await p.click('[data-al="guardar"]'); await quieto();
   const nueva = await p.evaluate(() => S.datos.fechas.find(f => f.venue === 'Club Nuevo'));
-  ok(nueva && /^S\d+$/.test(nueva.id) && !nueva.nuevo, 'fecha suelta creada en la Base como ' + (nueva && nueva.id));
+  ok(nueva && /^S\d+$/.test(nueva.id) && !nueva.nuevo, 'fecha suelta creada en la Base como ' + (nueva && nueva.id)); ok(nueva && nueva.formato === 'Festival', 'con su formato');
   // 2) gira con 2 fechas (y una de más que se saca)
   await p.click('[data-al="abrir"]'); await p.click('[data-al-modo="gira"]');
   await p.fill('#aArt', 'Los Ejemplos'); await p.fill('#aNom', 'Gira Costa');
