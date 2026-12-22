@@ -25,7 +25,7 @@ App: `app-corta/public/` (PWA offline: `index.html` con los estilos, `app.js` co
 | `--warn` / `--warnbg` | `#f5b83d` | `#9a6b00` | a confirmar, por subir |
 | `--bad` / `--badbg` | `#ff6b5e` | `#c23a2e` | falta, error, borrar |
 
-Colores semánticos **solo** con su significado. Avatares de artistas: colores planos de una paleta fija sin naranjas (o foto); "Corta Producciones" usa el cuadrado naranja con la C.
+Colores semánticos **solo** con su significado. Avatares de artistas: colores planos de una paleta fija sin naranjas (o foto); "Corta Producciones" usa el cuadrado naranja con el **isotipo** (antes la C). Los que tienen logo (`LOGOS` en `app.js`, PNG blancos en `public/logos/`, en el SHELL de `sw.js`) lo muestran en vez de las iniciales, sobre un fondo fijo que no cambia entre modo oscuro y claro (así el logo blanco siempre se lee): Corta, cuadrado naranja; La Grecia, círculo `#141416` con borde de 1px `--line`. Para sumar otro artista: su PNG blanco en `logos/`, una línea en `LOGOS` y el archivo en el SHELL.
 
 ## Tipografía
 - Stack del sistema, a propósito (cero descargas, nítida en cada plataforma): `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`, con `-webkit-font-smoothing: antialiased`.

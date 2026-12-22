@@ -86,9 +86,9 @@ La Fase 2 necesita que Tano cree la cuenta de servicio de Google (está guiado e
 ## Logos (21/12, pedido de Tano)
 - Ícono de la app: el isotipo de Corta, sin letras, sobre negro. Está en app-corta/public/icons/ (icon-192, icon-512, apple-touch-icon). PR #59.
 - Logos blancos con fondo transparente: app-corta/public/logos/corta-isotipo-blanco.png y la-grecia-blanco.png.
-- PENDIENTE (agente): Tano pidió que, dentro de la app, cada evento muestre su logo en la tarjeta del show, en el encabezado de la ficha y en Hoy.
-  - Eventos de la productora (Tipo = Producción): isotipo de Corta.
-  - Eventos de La Grecia: su logo.
-  - Usar esos PNG y sumarlos al SHELL de sw.js. Son blancos: ponerles fondo oscuro detrás, y en modo claro invertirlos con CSS (filter: invert(1)).
-  - Ver si hdrlogos.js (logos del PDF de la hoja de ruta) puede reusar los mismos archivos.
+- HECHO (22/12, agente de Tano, PR "Logos de cada evento"): cada evento muestra su logo donde antes iban las iniciales: tarjeta del show, encabezado del show, Hoy, filtros y el resto de los lugares que usan `avatar()`.
+  - Producciones de Corta (categoría "Corta Producciones": Tipo Producción o Booking): isotipo en el cuadrado naranja de siempre. La Grecia: su logo en un círculo casi negro con borde de 1px.
+  - En vez de invertir en modo claro, el fondo del avatar es el mismo en los dos modos. Invertir un logo blanco lo vuelve negro, y negro sobre el fondo oscuro no se lee.
+  - Los dos PNG están en el SHELL de sw.js (versión corta-v45): se ven sin señal. Prueba: `pruebas/app/logos.js`.
+  - hdrlogos.js NO reusa los archivos: el PDF lleva el logotipo con letras, que es otra pieza, embebido para que jsPDF lo use sin señal. El isotipo cambiaría la marca del PDF. Si Tano quiere el logo de La Grecia en el PDF de sus hojas de ruta, es un pedido aparte.
 - OJO: el otro agente también usa C:\Users\Public\edNN.js con la misma numeración. Usar nombres únicos (por ejemplo, ed-<tema>.js).

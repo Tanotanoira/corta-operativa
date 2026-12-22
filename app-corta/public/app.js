@@ -248,9 +248,19 @@ const ICO = {
 };
 const PALETA = ['#6a48f0', '#18796f', '#c7354a', '#2563eb', '#0b7e7d', '#8b3fd9', '#087a57', '#c42f7c']; // mismos tonos, más oscuros: iniciales blancas legibles (4,5:1) // sin naranjas: el naranja es Corta
 function colorCat(cat) { if (cat === 'Corta Producciones') return '#FF5A1F'; let n = 0; for (const c of String(cat)) n = (n * 31 + c.charCodeAt(0)) >>> 0; return PALETA[n % PALETA.length]; }
+// Logos de cada evento (pedido de Tano, 21/12): PNG blancos con transparencia, en el SHELL de sw.js (se ven sin señal).
+// El fondo del avatar es el mismo en modo oscuro y claro, así el logo blanco siempre se lee: Corta sigue siendo el cuadrado
+// naranja (DESIGN.md), con el isotipo en vez de la C; La Grecia, círculo casi negro. alto/ancho: cuánto ocupa el logo.
+const LOGOS = {
+  'corta producciones': { src: '/logos/corta-isotipo-blanco.png', fondo: '#CC4410', alto: 0.6, cuadrado: true },
+  'la grecia': { src: '/logos/la-grecia-blanco.png', fondo: '#141416', ancho: 0.76, borde: true } // borde: en modo oscuro el círculo casi negro se perdería contra la tarjeta
+};
 function avatar(cat, tam) {
   tam = tam || 40;
   const st = 'width:' + tam + 'px;height:' + tam + 'px;font-size:' + Math.round(tam * 0.38) + 'px;';
+  const lg = LOGOS[String(cat || '').trim().toLowerCase()];
+  if (lg) return '<div class="av av-logo' + (lg.borde ? ' av-borde' : '') + '" aria-hidden="true" style="' + st + 'background:' + lg.fondo + (lg.cuadrado ? ';border-radius:' + Math.round(tam * 0.3) + 'px' : '') + '">' +
+    '<img src="' + lg.src + '" alt="" style="' + (lg.alto ? 'height:' + Math.round(tam * lg.alto) + 'px' : 'width:' + Math.round(tam * lg.ancho) + 'px') + '" decoding="async"></div>'; // en px: en una grilla sin alto fijo, el % no se aplica
   if (cat === 'Corta Producciones') return '<div class="av" aria-hidden="true" style="' + st + 'background:#CC4410;border-radius:' + Math.round(tam * 0.3) + 'px">C</div>';
   const foto = S.datos && S.datos.fotos && S.datos.fotos[cat];
   const ini = String(cat).split(/\s+/).filter(w => w.length > 2 || /^[A-Z]/.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase() || String(cat).slice(0, 2).toUpperCase();
