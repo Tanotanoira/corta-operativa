@@ -55,6 +55,15 @@ const log = [], errs = []; const ok = (c, m) => log.push((c ? 'OK   ' : 'FALLA '
   ok(!(await p.evaluate(() => lecturaPrendida())), 'si una comparación deja de dar igual, se apaga sola');
   await p.evaluate(() => { localStorage.setItem('lecturaDirecta', '1'); LEC.hasta = 0; S.datos.yo.esTano = false; }); pedidos.length = 0; viejos = 0; await sync();
   ok(pedidos.length === 0 && viejos === 1, 'a quien no es Tano no se le usa aunque esté prendida');
+  // equipo: compara desde Más, sin interruptor
+  const p2 = await (await contexto(b, { serviceWorkers: 'block' })).newPage(); p2.on('pageerror', e => errs.push(e.message)); const pe = [];
+  await p2.route('**/api/datos', r => { pe.push(JSON.parse(r.request().postData())); return r.fulfill({ json: { ok: true, iguales: true, diferencias: [], tiempos: { worker: { total: 900 }, appsScript: 2500 } } }); });
+  await p2.goto(URL + '/#k=otraotraotraotraotraotra'); await p2.waitForFunction(() => S.datos && S.ult && !S.sync, null, { timeout: 20000 }); await p2.evaluate(() => { S.vista = 'mas'; render(); });
+  ok(await p2.$('[data-lec="comparar"]') && !(await p2.$('[data-lec="usar"]')), 'el equipo ve la comparación en Más, sin interruptor');
+  await p2.click('[data-lec="comparar"]'); await p2.waitForFunction(() => !S.lecCargando && /Iguales/.test(document.querySelector('#main').innerText));
+  ok(pe.length === 1 && pe[0].comparar === true, 'compara con su propio link'); await p2.locator('[data-lec="comparar"]').scrollIntoViewIfNeeded(); await p2.screenshot({ path: (process.env.CAPTURAS || '/tmp') + '/' + DISP + '-lectura-equipo.png' });
+  await p2.goto('about:blank'); await p2.goto(URL + '/#k=bandabandabandabandabanda'); await p2.waitForFunction(() => S.datos && S.datos.yo.banda && !S.sync, null, { timeout: 20000 }); await p2.evaluate(() => { S.vista = 'mas'; render(); });
+  ok(!(await p2.$('[data-lec]')), 'la banda no la ve');
   await b.close(); ok(!errs.length, errs.length ? 'errores: ' + errs.join(' | ') : 'Sin errores de consola');
   console.log(log.join('\n')); process.exitCode = log.some(l => l.startsWith('FALLA')) ? 1 : 0;
 })().catch(e => { console.log(log.join('\n')); console.log('ROTO', e.message); process.exit(1); });

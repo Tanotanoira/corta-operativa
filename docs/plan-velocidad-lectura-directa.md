@@ -163,6 +163,7 @@ Antes de la Fase 2 se hizo la **"B"** (PR #42): la copia de una versión nueva v
 
 - **Abrir al instante (22/12, rama `claude/lectura-al-instante`).** Lo que sale de otros archivos (staff, hojas, gastos, finalizados, liquidaciones) se devuelve con hasta 6 h de antigüedad y `vieja: true`, y se renueva por detrás (`ctx.waitUntil`). La app vuelve a pedir a los 8 s; si sigue viejo, pide fresco. Con esto **no hace falta compartir esas carpetas (DNI y montos) con la cuenta de servicio**.
 - **Tano comparó desde varios dispositivos y dio igual (22/12).** Eso prueba su vista; la del equipo está probada solo en el simulador.
+- **Comparación del equipo (rama `claude/comparar-equipo`):** Jose, Cam, Abru y Muri comparan desde Más con su propio link y permisos. No les cambia la lectura.
 
 **Próximos pasos:**
 - Tano compara varias veces en días distintos; si siempre da igual, una semana prendida solo para él.
