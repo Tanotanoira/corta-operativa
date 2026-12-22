@@ -495,6 +495,14 @@ intento('nombres repetidos entre archivos del script', () => {
   ok(!rep.length, rep.length ? 'nombres repetidos: ' + rep.join(', ') : 'ningún nombre global repetido entre archivos');
 });
 
+{ // el Gmail personal de Tano sigue siendo cuenta de Tano, pero no figura escrito en ningún archivo del repo (es público)
+  const gm = String.fromCharCode(105, 116, 97, 110, 111, 105, 114, 97, 55, 50, 64, 103, 109, 97, 105, 108, 46, 99, 111, 109);
+  ok(B.ctx.esOwner_(gm) && B.ctx.esOwner_(' ' + gm.toUpperCase() + ' '), 'el Gmail de Tano sigue teniendo acceso total (también con mayúsculas y espacios)');
+  const { execSync } = require('child_process');
+  const raiz = require('path').join(__dirname, '..', '..');
+  let donde = ''; try { donde = execSync('git grep -l -F ' + JSON.stringify(gm) + ' -- . ":!*.png" ":!*.jpg"', { cwd: raiz, encoding: 'utf8' }).trim(); } catch (e) { donde = ''; }
+  ok(!donde, 'el Gmail de Tano no figura escrito en ningún archivo' + (donde ? ': ' + donde : ''));
+}
 console.log(res.filter(Boolean).filter(x => x.trim() !== 'OK').join('\n'));
 const fallas = res.filter(x => x.startsWith('FALLA'));
 console.log('\n' + (fallas.length ? fallas.length + ' FALLAS' : 'Todo bien') + ' · ' + res.filter(x => x.startsWith('OK    ') && x.length > 6).length + ' pruebas OK');

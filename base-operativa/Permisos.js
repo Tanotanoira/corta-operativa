@@ -4,7 +4,9 @@
  *  - Solo Tano puede cambiar la columna Responsable.
  */
 const OWNER = 'ignacio@cortaproducciones.ar';
-const OWNERS = [OWNER, 'itanoira72@gmail.com']; // cuentas de Tano: acceso total
+// Cuentas de Tano: acceso total. La segunda (su Gmail personal) va en códigos de letras para que no figure escrita en el repo,
+// que es público (no es un secreto: está en commits viejos). Se usa como dirección real: editor de las pestañas protegidas.
+const OWNERS = [OWNER, String.fromCharCode(105, 116, 97, 110, 111, 105, 114, 97, 55, 50, 64, 103, 109, 97, 105, 108, 46, 99, 111, 109)];
 function esOwner_(m) { return OWNERS.indexOf(String(m || '').trim().toLowerCase()) >= 0; }
 
 function activarPermisosContabilidad() {
