@@ -105,6 +105,7 @@ function doPostApp_(e) {
     if (req.op === 'calLink') return jsonOut_(calLinkApp_(yo, !!req.renovar));
     if (req.op === 'invitadosSheet') return jsonOut_(exportarInvitados_(yo, String(req.show || '')));
     if (req.op === 'seguro') return jsonOut_({ ok: true, seguro: planillaSeguro_(yo, String(req.show || '')) });
+    if (req.op === 'bandas') return jsonOut_(bandasApp_(yo)); // Bandas.js
     if (req.op === 'equipoAlta') return jsonOut_(equipoAlta_(yo, req)); // Accesos.js
     if (req.op === 'equipoBaja') return jsonOut_(equipoBaja_(yo, req));
     if (req.op === 'links' || req.op === 'renovar') {
@@ -378,6 +379,7 @@ function syncApp_(yo, ops) {
         else if (op.tipo === 'setlist') r = opSetlist_(yo, op); // Setlists.js
         else if (op.tipo === 'resp') r = opResp_(yo, op); // Responsables.js
         else if (op.tipo === 'acceso') r = opAcceso_(yo, op); // Accesos.js
+        else if (op.tipo === 'banda') r = opBanda_(yo, op); // Bandas.js
         else if (op.tipo === 'liq') r = opLiq_(yo, op); // Liquidacion.js
         else if (op.tipo === 'conv') r = opConv_(yo, op); // Convocatorias.js
         else if (op.tipo === 'pago') r = opPago_(yo, op); // PagoTodos.js
