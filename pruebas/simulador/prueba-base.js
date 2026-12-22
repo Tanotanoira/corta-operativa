@@ -401,6 +401,48 @@ if (tiene('opResp_')) intento('responsables y reemplazo', () => {
   ok(!ve(B.links.ana, 'S02'), 'al sacarla, Ana deja de ver S02');
 });
 
+if (tiene('opAcceso_')) intento('accesos del equipo', () => {
+  const B = require('./base-prueba').armar(); // Base limpia: otras pruebas ya movieron shows a giras
+  const op = (k, x) => r0(B.sync(k, Object.assign({ tipo: 'acceso', sumar: [], sacar: [] }, x))), T = B.links.tano;
+  const baja = k => { const d = B.api(k, { op: 'datos' }); return d.ok ? d.datos : null; }, ve = (k, id) => baja(k).fechas.some(f => f.id === id);
+  // alta de una persona
+  const alta = (k, x) => B.api(k, Object.assign({ op: 'equipoAlta' }, x));
+  ok(!alta(B.links.ana, { nombre: 'Caro Nueva', mail: 'caro@example.com' }).ok, 'alta: el equipo no puede sumar gente, solo Tano');
+  ok(alta(T, { nombre: 'Caro Nueva', mail: 'sin-arroba' }).campo === 'mail' && alta(T, { nombre: 'X', mail: 'x@example.com' }).campo === 'nombre', 'alta: avisa qué campo está mal');
+  ok(alta(T, { nombre: 'ana prueba', mail: 'otra@example.com' }).campo === 'nombre' && alta(T, { nombre: 'Otra Ana', mail: 'ANA.prueba@example.com' }).campo === 'mail', 'alta: no repite nombre ni mail');
+  const a = alta(T, { nombre: '  Caro   Nueva ', mail: 'Caro@Example.com', tel: '+54 9 11 3333-3333' }), caro = a.ok && a.equipo.find(p => p.nombre === 'Caro Nueva'), kC = caro && caro.link.split('#k=')[1];
+  ok(kC && caro.mail === 'caro@example.com' && caro.tel === '+54 9 11 3333-3333', 'alta: queda en Equipo y sale con su link');
+  ok(a.equipo.length === 4 && B.api(B.links.ana, { op: 'datos' }).ok, 'alta: los demás siguen con su link');
+  ok(baja(kC).fechas.length === 0 && !Object.keys(baja(kC).giras).length, 'recién sumada no ve ningún show');
+  // acceso a un show de producción: todo menos la plata
+  ok(op(B.links.beto, { show: 'S02', sumar: ['Caro Nueva'] }).estado === 'error', 'acceso: el Responsable no lo da, solo Tano');
+  ok(op(T, { show: 'S02', sumar: ['Nadie Conocido'] }).estado === 'error' && op(T, { show: 'S99', sumar: ['Caro Nueva'] }).estado === 'error', 'acceso: rechaza a quien no está en el equipo y shows que no existen');
+  const r = op(T, { show: 'S02', sumar: ['Caro Nueva', 'Ana Prueba'] });
+  ok(r.estado === 'ok' && ve(kC, 'S02') && ve(B.links.ana, 'S02') && !ve(kC, 'S01'), 'Tano le da acceso a dos personas a la vez: ven S02 y nada más');
+  const fB = baja(B.links.beto).fechas.find(f => f.id === 'S02'), dC = baja(kC), fC = dC.fechas.find(f => f.id === 'S02');
+  ok(fB.conta !== undefined && fC.conta === undefined && fC.plata === undefined && fC.arreglo === undefined && !dC.yo.conta && !Object.keys(dC.liq).length, 'con acceso extra NO le baja la plata; al Responsable sí');
+  ok(!B.api(kC, { op: 'pagoTodos', show: 'S02' }).ok && r0(B.sync(kC, { tipo: 'liq', accion: 'crear', id: 'L-acceso0001', show: 'S02', datos: { tipo: 'Gasto', concepto: 'x', monto: 1 } })).estado === 'error', 'y tampoco puede entrar a Pago a todos ni cargar la liquidación');
+  ok(r0(B.sync(kC, { tipo: 'invitado', accion: 'crear', id: 'I-acceso001', show: 'S02', datos: { nombre: 'Invitada Prueba', lista: 'Invitados' } })).msg !== 'La lista de invitados la cargan Tano, los responsables y el road manager del show', 'puede editar lo operativo (invitados)');
+  ok(fC.acc.length === 2 && fC.resp.indexOf('Caro Nueva') < 0 && fC.equipo.indexOf('Caro Nueva') >= 0, 'figura con acceso, no como responsable (no entra en el reparto)');
+  op(T, { show: 'S02', sumar: ['Caro Nueva'] }); ok(baja(kC).fechas.find(f => f.id === 'S02').acc.length === 2, 'darlo dos veces no lo duplica');
+  // gira entera y una sola fecha
+  op(T, { gira: 'G01', sumar: ['Caro Nueva'] });
+  ok(ve(kC, 'S04') && ve(kC, 'S05') && !!baja(kC).giras.G01, 'acceso a una gira: ve la gira y todas sus fechas');
+  op(T, { show: 'S04', sacar: ['Caro Nueva'] });
+  ok(!ve(kC, 'S04') && ve(kC, 'S05'), 'sacarla de una fecha le deja las otras de la gira');
+  op(T, { gira: 'G01', sacar: ['Caro Nueva'] }); ok(!ve(kC, 'S05') && !ve(kC, 'S04'), 'sacarla de la gira la saca de todas');
+  // baja
+  const baj = (k, n) => B.api(k, { op: 'equipoBaja', nombre: n });
+  ok(!baj(B.links.ana, 'Caro Nueva').ok && !baj(T, 'Tano').ok, 'baja: solo Tano, y no se puede dar de baja a sí mismo');
+  const mal = baj(T, 'Ana Prueba'); ok(!mal.ok && /S01/.test(mal.msg) && B.api(B.links.ana, { op: 'datos' }).ok, 'baja: si tiene shows a cargo, avisa cuáles y no hace nada');
+  const bj = baj(T, 'Caro Nueva');
+  ok(bj.ok && B.api(kC, { op: 'datos' }).error === 'auth' && bj.equipo.length === 3, 'baja: el link deja de andar y sale de Equipo');
+  ok(!B.tabla('Accesos (app)').some(x => x.Nombre === 'Caro Nueva') && B.api(B.links.beto, { op: 'datos' }).ok, 'baja: se borran sus accesos y los demás siguen igual');
+  const dn = alta(T, { nombre: 'Caro Nueva', mail: 'caro@example.com' }).equipo.find(p => p.nombre === 'Caro Nueva').link.split('#k=')[1];
+  ok(dn !== kC && baja(dn).fechas.length === 0, 'si vuelve a entrar, tiene otro link y arranca sin accesos'); baj(T, 'Caro Nueva');
+  op(T, { show: 'S02', sacar: ['Ana Prueba'] }); ok(!ve(B.links.ana, 'S02'), 'al sacarle el acceso, deja de verlo');
+});
+
 if (tiene('opSetlist_')) intento('setlist', () => {
   const op = (k, show, base, cs, uid) => r0(B.sync(k, { uid: uid, tipo: 'setlist', show: show, base: base, canciones: cs }));
   ok(op(B.links.ana, 'S02', '', [{ t: 'Nada' }], 'u-sl-0').estado === 'error', 'Ana no carga el setlist de un show que no tiene a cargo');

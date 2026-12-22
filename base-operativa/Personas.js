@@ -86,7 +86,13 @@ function urlsFilas_(sh, enc, n) {
 
 function idFila_(d, i) { return String(d.disp[i][d.enc.indexOf('ID')] || '').trim(); }
 function filaIdx_(d, id) { for (let i = 0; i < d.vals.length; i++) if (idFila_(d, i) === id) return i; return -1; }
+/** Quiénes ven y editan la fila: los que la tienen a cargo más los que tienen acceso extra (Accesos.js). */
 function asignados_(d, i) {
+  const out = asignadosSinExtra_(d, i);
+  accesosFila_(d, i).forEach(x => { if (out.indexOf(x.toLowerCase()) < 0) out.push(x.toLowerCase()); });
+  return out;
+}
+function asignadosSinExtra_(d, i) {
   const out = ['Responsable', '2° responsable'].map(nm => String(d.disp[i][d.enc.indexOf(nm)] || '').trim().toLowerCase()).filter(Boolean);
   // road manager del artista (Listas): ve todos sus shows y giras
   const cA = d.enc.indexOf('Artista');
@@ -151,12 +157,15 @@ function atajo_(carpetaId, fileId, crear) {
 function compartirArchivosShow_(d, i, eq) {
   if (i < 0 || i >= d.vals.length || !idFila_(d, i)) return;
   const asig = asignados_(d, i);
-  const desean = eq.filter(p => asig.indexOf(p.nombre.toLowerCase()) >= 0).map(p => p.mail);
+  const mailsDe = xs => eq.filter(p => xs.indexOf(p.nombre.toLowerCase()) >= 0).map(p => p.mail);
   const carpeta = {}; eq.forEach(p => carpeta[p.mail] = p.carpetaId);
   const props = propsP_();
   PERS.links.forEach(nm => {
     const m = /\/d\/([a-zA-Z0-9_-]+)/.exec(d.urls[i][nm] || ''); if (!m) return;
     const fid = m[1], clave = 'acc_' + fid;
+    // la hoja de ruta de una gira es una sola para todas sus fechas: la abre quien tenga acceso a cualquiera de ellas
+    const todos = asig.slice(); d.urls.forEach((u, j) => { if (j !== i && u[nm] && fidDe_(u[nm]) === fid) asignados_(d, j).forEach(x => { if (todos.indexOf(x) < 0) todos.push(x); }); });
+    const desean = mailsDe(todos);
     const previo = (props.getProperty(clave) || '').split(',').filter(Boolean);
     const sacar = previo.filter(x => desean.indexOf(x) < 0), poner = desean.filter(x => previo.indexOf(x) < 0);
     if (!sacar.length && !poner.length) return;
@@ -179,6 +188,7 @@ function fidDe_(url) { const m = /\/d\/([a-zA-Z0-9_-]+)/.exec(url || ''); return
 /** Liquidación visible: Tano siempre; el equipo solo en Producción/Booking con Responsable que no sea Tano. */
 function liquidacionVisible_(d, i, p, tanoNom) {
   if (p.mail === OWNER) return true;
+  if (soloAcceso_(d, i, p.nombre)) return false; // con acceso extra se ve todo lo operativo, nunca la plata (Accesos.js)
   if (d.enc.indexOf('Artista') >= 0 && rmDe_(d.disp[i][d.enc.indexOf('Artista')])) return false; // artista con road manager: liquidación solo Tano
   const tipo = String(d.disp[i][d.enc.indexOf('Tipo')] || '').trim();
   const resp = String(d.disp[i][d.enc.indexOf('Responsable')] || '').trim().toLowerCase();

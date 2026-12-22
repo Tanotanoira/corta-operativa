@@ -3,7 +3,7 @@
 const { spawn, execFileSync } = require('child_process');
 const path = require('path');
 const http = require('http');
-const suites = process.argv.slice(2).length ? process.argv.slice(2) : ['altas', 'giras', 'posteos', 'diseno', 'invitados', 'calendario', 'cobros', 'viajes', 'avisos', 'setlist', 'responsables', 'liquidacion', 'convocatorias', 'hospitality', 'anuncio', 'ficha', 'recibos', 'panel', 'grilla', 'pulido', 'pagotodos', 'gira', 'sentry', 'visitas', 'logos', 'lectura'];
+const suites = process.argv.slice(2).length ? process.argv.slice(2) : ['altas', 'giras', 'posteos', 'diseno', 'invitados', 'calendario', 'cobros', 'viajes', 'avisos', 'setlist', 'responsables', 'accesos', 'liquidacion', 'convocatorias', 'hospitality', 'anuncio', 'ficha', 'recibos', 'panel', 'grilla', 'pulido', 'pagotodos', 'gira', 'sentry', 'visitas', 'logos', 'lectura'];
 const espera = () => new Promise((ok, mal) => { let n = 0; const t = setInterval(() => { http.get('http://localhost:4173/', r => { r.resume(); clearInterval(t); ok(); }).on('error', () => { if (++n > 50) { clearInterval(t); mal(new Error('la demo no arrancó')); } }); }, 200); });
 (async () => {
   let mal = 0;

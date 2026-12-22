@@ -105,6 +105,8 @@ function doPostApp_(e) {
     if (req.op === 'calLink') return jsonOut_(calLinkApp_(yo, !!req.renovar));
     if (req.op === 'invitadosSheet') return jsonOut_(exportarInvitados_(yo, String(req.show || '')));
     if (req.op === 'seguro') return jsonOut_({ ok: true, seguro: planillaSeguro_(yo, String(req.show || '')) });
+    if (req.op === 'equipoAlta') return jsonOut_(equipoAlta_(yo, req)); // Accesos.js
+    if (req.op === 'equipoBaja') return jsonOut_(equipoBaja_(yo, req));
     if (req.op === 'links' || req.op === 'renovar') {
       if (!yo.esTano) return jsonOut_({ ok: false, error: 'permiso', msg: 'Solo Tano.' });
       if (req.op === 'renovar') borrarTokens_(String(req.nombre || ''));
@@ -271,7 +273,8 @@ function datosApp_(yo, op) {
     };
     o.tipo = esGira ? 'Gira' : g('Tipo');
     o.lug = claveLugar_(o.venue, o.ciudad);
-    o.equipo = o.resp.concat(rmDe_(o.artista), tano).filter((x, k, a) => x && a.findIndex(y => y.toLowerCase() === x.toLowerCase()) === k); // quiénes pueden quedar a cargo de un pendiente
+    o.acc = accesosFila_(d, i); // Accesos.js: gente con acceso extra
+    o.equipo = o.resp.concat(rmDe_(o.artista), tano, o.acc).filter((x, k, a) => x && a.findIndex(y => y.toLowerCase() === x.toLowerCase()) === k); // quiénes pueden quedar a cargo de un pendiente
     // categoría para la app: eventos de la productora aparte de los artistas de management
     o.cat = ['Producción', 'Booking'].indexOf(o.tipo) >= 0 ? 'Corta Producciones' : (g('Artista') || 'Sin artista');
     if (yo.esTano) { o.arreglo = g('Arreglo') || ''; o.pago = g(PAGO.col); o.conta = d.urls[i]['Contabilidad'] || ''; }
@@ -374,6 +377,7 @@ function syncApp_(yo, ops) {
         else if (op.tipo === 'invitado') r = opInvitado_(yo, op); // Invitados.js
         else if (op.tipo === 'setlist') r = opSetlist_(yo, op); // Setlists.js
         else if (op.tipo === 'resp') r = opResp_(yo, op); // Responsables.js
+        else if (op.tipo === 'acceso') r = opAcceso_(yo, op); // Accesos.js
         else if (op.tipo === 'liq') r = opLiq_(yo, op); // Liquidacion.js
         else if (op.tipo === 'conv') r = opConv_(yo, op); // Convocatorias.js
         else if (op.tipo === 'pago') r = opPago_(yo, op); // PagoTodos.js
