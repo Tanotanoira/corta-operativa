@@ -3,7 +3,7 @@
 const { abrir, contexto, URL, DISP } = require('./comun');
 const log = [], errs = []; const ok = (c, m) => log.push((c ? 'OK   ' : 'FALLA ') + m);
 (async () => {
-  const b = await abrir(); const c = await contexto(b); const p = await c.newPage();
+  const b = await abrir(); const c = await contexto(b, { serviceWorkers: 'block' }); const p = await c.newPage(); // con el service worker activo, Safari saltea p.route y /api/datos no se puede simular
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/404|502|Failed to load resource/.test(m.text()) && errs.push(m.text()));
   const pedidos = []; let modo = 'bien', cmp = { ok: true, iguales: false, diferencias: ['.fechas[0].venue'], tiempos: { worker: { total: 1200 }, appsScript: 3400 } }; let viejos = 0;
   await p.route('**/api/datos', async r => {
@@ -20,7 +20,7 @@ const log = [], errs = []; const ok = (c, m) => log.push((c ? 'OK   ' : 'FALLA '
   await p.goto(URL + '/#k=demodemodemodemodemodemo'); await p.waitForFunction(() => S.datos && S.ult, null, { timeout: 20000 }); await quieto();
   ok(pedidos.length === 0 && viejos >= 1, 'de fábrica está apagada: baja por Apps Script');
 
-  await p.evaluate(() => { S.vista = 'panel'; render(); }); await p.waitForSelector('[data-lec="comparar"]'); await p.waitForFunction(() => !S.panCargando); await quieto();
+  await p.evaluate(() => { S.vista = 'panel'; render(); }); await p.waitForSelector('[data-lec="comparar"]'); await p.waitForFunction(() => S.panel && !S.panCargando); await quieto(); await p.waitForTimeout(300); // el Panel se redibuja al terminar de cargar
   ok(await p.isDisabled('[data-lec="usar"]'), 'sin comparar no se puede prender');
   await p.click('[data-lec="comparar"]'); await p.waitForFunction(() => !S.lecCargando && /1 diferencia/.test(document.querySelector('#main').innerText));
   ok(await p.isDisabled('[data-lec="usar"]'), 'si no da igual, sigue bloqueada y dice cuántas diferencias');
