@@ -45,12 +45,12 @@ const cap = n => (process.env.CAPTURAS || '/tmp') + '/' + DISP + '-' + n + '.png
   await p.click('[data-show="' + idCorta + '"]'); await p.waitForTimeout(300);
   await esperarImgs(); l = await logos('.cab');
   ok(l.length === 1 && /corta-isotipo/.test(l[0].src) && l[0].cargado, 'encabezado de una producción: isotipo de Corta');
-  ok(await p.evaluate(() => { const a = document.querySelector('.cab .av-logo'); return a && getComputedStyle(a).backgroundColor === 'rgb(204, 68, 16)' && parseFloat(getComputedStyle(a).borderRadius) < a.offsetWidth / 2; }), 'Corta sigue siendo el cuadrado naranja (DESIGN.md)');
+  ok(await p.evaluate(() => { const a = document.querySelector('.cab .av-logo'); return a && getComputedStyle(a).backgroundColor === 'rgb(20, 20, 22)' && parseFloat(getComputedStyle(a).borderRadius) < a.offsetWidth / 2; }), 'Corta: cuadrado negro (pedido de Tano)');
 
   // Modo claro: el fondo del logo no cambia, así el logo blanco se sigue leyendo
   await p.evaluate(() => { document.documentElement.dataset.tema = 'claro'; render(); }); await p.waitForTimeout(200);
   await p.click('#nav button[data-v="fechas"]'); await p.waitForTimeout(250); await esperarImgs();
-  ok(await p.evaluate(() => [...document.querySelectorAll('.av-logo')].every(a => ['rgb(204, 68, 16)', 'rgb(20, 20, 22)'].includes(getComputedStyle(a).backgroundColor) && getComputedStyle(a.querySelector('img')).filter === 'none')), 'modo claro: mismo fondo oscuro o naranja detrás del logo blanco, sin invertir');
+  ok(await p.evaluate(() => [...document.querySelectorAll('.av-logo')].every(a => getComputedStyle(a).backgroundColor === 'rgb(20, 20, 22)' && a.classList.contains('av-borde') && getComputedStyle(a.querySelector('img')).filter === 'none')), 'modo claro: mismo fondo negro con borde detrás del logo blanco, sin invertir');
   await p.screenshot({ path: cap('l4-fechas-claro') });
   await p.evaluate(() => { document.documentElement.dataset.tema = 'oscuro'; render(); });
 

@@ -87,7 +87,7 @@ La Fase 2 necesita que Tano cree la cuenta de servicio de Google (está guiado e
 - Ícono de la app: el isotipo de Corta, sin letras, sobre negro. Está en app-corta/public/icons/ (icon-192, icon-512, apple-touch-icon). PR #59.
 - Logos blancos con fondo transparente: app-corta/public/logos/corta-isotipo-blanco.png y la-grecia-blanco.png.
 - HECHO (22/12, agente de Tano, PR "Logos de cada evento"): cada evento muestra su logo donde antes iban las iniciales: tarjeta del show, encabezado del show, Hoy, filtros y el resto de los lugares que usan `avatar()`.
-  - Producciones de Corta (categoría "Corta Producciones": Tipo Producción o Booking): isotipo en el cuadrado naranja de siempre. La Grecia: su logo en un círculo casi negro con borde de 1px.
+  - Producciones de Corta (categoría "Corta Producciones": Tipo Producción o Booking): isotipo blanco en un cuadrado negro (Tano lo pidió negro el 22/12). La Grecia: su logo en un círculo negro. Los dos con borde de 1px.
   - En vez de invertir en modo claro, el fondo del avatar es el mismo en los dos modos. Invertir un logo blanco lo vuelve negro, y negro sobre el fondo oscuro no se lee.
   - Los dos PNG están en el SHELL de sw.js (versión corta-v45): se ven sin señal. Prueba: `pruebas/app/logos.js`.
   - hdrlogos.js NO reusa los archivos: el PDF lleva el logotipo con letras, que es otra pieza, embebido para que jsPDF lo use sin señal. El isotipo cambiaría la marca del PDF. Si Tano quiere el logo de La Grecia en el PDF de sus hojas de ruta, es un pedido aparte.
