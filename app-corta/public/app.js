@@ -56,6 +56,7 @@ function toast(msg, deshacer, etiqueta) {
 
 /* ---------- Comunicación ---------- */
 async function api(cuerpo, ms) {
+  if (cuerpo.op !== 'datos') marcarCambio(); // lectura.js: después de cualquier otro pedido, lo próximo que baja no sale de la copia rápida
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms || 60000);
   try {
     const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ k: S.k }, cuerpo)), signal: ctl.signal, redirect: 'follow' });
@@ -115,7 +116,7 @@ async function sincronizar() {
       cola = await DB.cola();
     }
     // 2) bajar lo último
-    const t0 = Date.now(), r = await api({ op: 'datos' }, 90000);
+    const t0 = Date.now(), r = await bajarDatos();
     if (r.ok) { try { anotarTiempoDatos(Date.now() - t0, r.tiempos); } catch (e) {} S.datos = r.datos; try { window.Sentry && window.Sentry.setTag('rol', r.datos.yo && r.datos.yo.esTano ? 'tano' : r.datos.yo && r.datos.yo.banda ? 'banda' : 'equipo'); } catch (e) {} S.ult = new Date(); try { await alBajarDatos(S.datos); } catch (e) { console.warn(e); } await DB.set('datos', S.datos); await DB.set('ult', S.ult.toISOString()); S.authMal = ''; }
     S.online = true;
   } catch (e) {

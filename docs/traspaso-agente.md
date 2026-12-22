@@ -18,6 +18,8 @@ Seguir **docs/plan-velocidad-lectura-directa.md**, en este orden:
 
 La Fase 2 necesita que Tano cree la cuenta de servicio de Google (está guiado en el plan).
 
+**Al 22/12:** publicados logos (#61), Fase 2 partes 4a y 4b (#55, #56) y centavos (#57). El #58 se cerró sin mergear (lo reemplazó el #59). En la rama `claude/fase2-copia-rapida`: copia rápida y Panel → "Lectura nueva". Detalle y próximos pasos, en el plan. **Urgente:** el respaldo de cada 6 h de `corta-respaldos` no corre desde el 21/12 a la tarde, por la facturación de GitHub.
+
 ## Reglas de trabajo
 - Repo Tanotanoira/corta-operativa en D:\Corta Scripts. La rama claude/<tema> se crea desde origin/main: el main local puede estar viejo, así que hacer `git fetch` y `git reset --hard origin/main` en la rama nueva. Después: PR → esperar "Pruebas" verde → `gh pr merge N --squash` → Publicar sale solo.
 - Commits: `git -c user.name="Claude (agente de Tano)" -c user.email="noreply@anthropic.com" commit`. Push con `git -c "credential.helper=!gh auth git-credential" push`.
@@ -27,7 +29,7 @@ La Fase 2 necesita que Tano cree la cuenta de servicio de Google (está guiado e
   - app: `$env:DISPOSITIVO='pc'|'iphone'|'android'; node app\correr.js <suite>`;
   - worker: `node pruebas\worker\*.mjs`.
   - En las pruebas de la app, para casillas usar click en la `label`, no `p.check` (en el iPhone del CI se cuelga).
-- Subir la versión de app-corta/public/sw.js en cada cambio de la app. Va por corta-v39.
+- Subir la versión de app-corta/public/sw.js en cada cambio de la app. Va por corta-v46.
 - Apps Script: todos los .js de base-operativa comparten el mismo espacio de nombres. El simulador avisa si hay nombres repetidos.
 - Nunca pasar claves ni tokens por el chat ni dejarlos en archivos. No tocar datos reales de la Base sin OK de Tano. Mails y mensajes: solo borradores.
 
