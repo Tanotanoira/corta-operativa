@@ -3,7 +3,8 @@ name: Espejo en GitLab
 # Copia todo el repo (todas las ramas y etiquetas) a un proyecto privado de GitLab.
 # Es un respaldo, no un espejo exacto: lo que se borra o se reescribe en GitHub NO se borra en GitLab.
 # Si alguien reescribe la historia de main en GitHub, GitLab (main protegida) lo rechaza y el workflow falla: la copia vieja queda a salvo.
-# Corre en cada push, al terminar cada publicación (para llevar la etiqueta v-…), una vez por día y a mano.
+# Corre en cada push a main, con cada etiqueta, al terminar cada publicación (para llevar la etiqueta v-…), una vez por día
+# (ahí van también las ramas de trabajo) y a mano. Antes corría con cada push a cualquier rama: gastaba minutos de la cuota.
 # Configuración (la carga Tano, nunca va en el código):
 #   - Secreto GITLAB_SSH_KEY: clave privada de una "deploy key" con escritura del proyecto en GitLab (la pública está en GitLab →
 #     Settings → Repository → Deploy keys). Solo sirve para ese proyecto. Se generó en la PC y se cargó sin mostrarla.
@@ -11,7 +12,7 @@ name: Espejo en GitLab
 # Si falta algo o el token venció, el workflow falla y GitHub avisa por mail.
 on:
   push:
-    branches: ['**']
+    branches: [main]
     tags: ['**']
   workflow_run:
     workflows: [Publicar]
