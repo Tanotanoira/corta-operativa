@@ -71,6 +71,38 @@ function crearArchivosShow() {
 }
 
 /** Crea Staff y seguro, Hoja de ruta y (si conLiquidacion) Liquidación para una fila de Shows. Sin UI. */
+/** Hoja de ruta y Staff y seguro de una fila de Shows o Giras, si faltan. Devuelve '' si está todo, o por qué no se pudo.
+ *  Lo usan opStaff_ (la app: cargar a la primera persona crea la planilla) y la sincronización de cada hora: el 22/12 un show cargado
+ *  desde una planilla personal quedó sin archivos y no había nada que los creara después. */
+function asegurarArchivosFila_(sh, fila) {
+  const enc = encab_(sh), g = nm => { const c = enc.indexOf(nm) + 1; return c ? sh.getRange(fila, c).getDisplayValue().trim() : ''; };
+  const falta = nm => { const c = enc.indexOf(nm) + 1; return c > 0 && celdaVacia_(sh.getRange(fila, c)); };
+  if (!g('ID')) return 'La fila no tiene ID';
+  if (!falta('Hoja de ruta') && !falta('Staff y seguro')) return '';
+  if (!g('Artista')) return 'Falta el artista de ' + g('ID') + ': cargalo y se crea la planilla de staff';
+  try {
+    if (sh.getName() === GIRA.hoja) asegurarArchivosGira_(sh, g(GIRA.colGira)); else { const r = crearArchivosFila_(sh, fila, false); if (r.error) return r.error; }
+    SpreadsheetApp.flush();
+  } catch (e) { console.error('archivos ' + g('ID') + ': ' + e); return 'No se pudo crear la planilla de staff de ' + g('ID') + ': ' + String((e && e.message) || e).slice(0, 160); }
+  return falta('Staff y seguro') ? 'No se pudo crear la planilla de staff de ' + g('ID') : '';
+}
+
+/** Cada hora: crea lo que falte en los shows activos con fecha de hoy en adelante (como mucho 3 por vez). Si falla, queda en "Problemas app". */
+function repararArchivos_(ss) {
+  const d = datosBase_(), hoy = soloDia_(new Date()), g = (i, nm) => { const c = d.enc.indexOf(nm); return c < 0 ? '' : String(d.disp[i][c] || '').trim(); };
+  let n = 0;
+  d.vals.forEach((r, i) => {
+    const f = r[d.enc.indexOf('Fecha')], id = idFila_(d, i);
+    if (n >= 3 || !id || !g(i, 'Artista') || STF.cerrados.indexOf(g(i, 'Estado')) >= 0 || !(f instanceof Date) || f < hoy) return;
+    if (g(i, 'Staff y seguro') && g(i, 'Hoja de ruta')) return;
+    n++;
+    const mal = asegurarArchivosFila_(d.sh, CFG.filaEncabezados + 1 + i);
+    if (mal) anotarProblema_({ nombre: 'Sincronización' }, { uid: 'arch-' + id + '-' + Date.now(), tipo: 'archivos', show: id }, { estado: 'error', msg: mal });
+  });
+  if (n) { try { subirVer_('base'); subirVer_('fin'); } catch (e) {} }
+  return n;
+}
+
 function crearArchivosFila_(sh, fila, conLiquidacion) {
   const enc = sh.getRange(CFG.filaEncabezados, 1, 1, sh.getLastColumn()).getDisplayValues()[0];
   const col = n => { const i = enc.indexOf(n); if (i < 0) throw new Error('No encuentro la columna "' + n + '"'); return i + 1; };
