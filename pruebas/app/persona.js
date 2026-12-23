@@ -27,7 +27,7 @@ const cap = n => (process.env.CAPTURAS || '/tmp') + '/' + DISP + '-' + n + '.png
   await q.click('[data-al-de="Management"]'); ok(await q.$eval('#aBan', s => [...s.options].some(o => o.value === 'Los Ejemplos') && s.options[s.options.length - 1].text === '+ Añadir banda') && await q.inputValue('#aV0') === 'Sala Mgmt', 'Management: elige la banda de la lista, sin perder lo escrito'); await q.screenshot({ path: cap('pe2-alta') });
   await q.selectOption('#aBan', '+'); await q.fill('#bf_art', 'Banda Desde Alta'); await q.fill('#bf_0_nombre', 'Nora Nueva'); await q.click('[data-bf="guardar"]'); await q.waitForSelector('#aBan');
   ok(await q.inputValue('#aBan') === 'Banda Desde Alta' && await q.inputValue('#aV0') === 'Sala Mgmt', 'si la banda no está, la añade ahí mismo y vuelve al show con ella elegida');
-  await q.click('[data-al="guardar"]'); await q.waitForFunction(() => !S.sync && !S.cola.length, null, { timeout: 20000 });
-  ok(await q.evaluate(() => { const f = S.datos.fechas.find(x => x.venue === 'Sala Mgmt'); return f && f.artista === 'Banda Desde Alta' && f.tipo === 'Management'; }), 'el show queda como Management de esa banda');
+  await q.click('[data-al="guardar"]'); await q.waitForFunction(() => S.vista !== 'alta' && !S.sync && !S.cola.length && S.datos.fechas.some(x => x.venue === 'Sala Mgmt' && !x.nuevo && !x.subido), null, { timeout: 20000 });
+  ok(await q.evaluate(() => { const f = S.datos.fechas.find(x => x.venue === 'Sala Mgmt'); return /^S\d/.test(f.id) && f.artista === 'Banda Desde Alta' && f.tipo === 'Management'; }), 'el show queda como Management de esa banda');
   await b.close(); ok(!errs.length, errs.length ? 'errores: ' + errs.join(' | ') : 'Sin errores de consola'); console.log(log.join('\n')); process.exitCode = log.some(l => l.startsWith('FALLA')) ? 1 : 0;
 })().catch(e => { console.log(log.join('\n')); console.log('ROTO', e.message); process.exit(1); });
