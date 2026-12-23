@@ -129,7 +129,7 @@ function vistaAlta() {
   } else {
     h += campoFecha(0);
     h += '<div class="r2i"><div><label for="aEst">Estado</label><select id="aEst">' + ALTA_EST.map(x => '<option' + ((S.alta.v.aEst || 'A confirmar') === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></div>' +
-      '<div><label for="aForm">Formato <span class="opc">(opcional)</span></label><input id="aForm" value="' + valA('aForm') + '" placeholder="Banda completa" autocomplete="off"></div></div>';
+      '<div><label for="aForm">Formato <span class="opc">(opcional)</span></label><select id="aForm">' + ['', 'Show propio', 'Festival'].map(x => '<option value="' + x + '"' + ((S.alta.v.aForm || '') === x ? ' selected' : '') + '>' + (x || 'Sin definir') + '</option>').join('') + '</select></div></div>';
     if (a.modo === 'fecha' && yo.esTano) h += '<label for="aTipo">Tipo</label><select id="aTipo">' + ALTA_TIPOS.map(x => '<option' + ((S.alta.v.aTipo || 'Management') === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>';
     h += '</div>';
   }
