@@ -618,6 +618,43 @@ if (tiene('opPago_')) intento('pago a todos', () => {
   ok(vuelta.estado === 'ok' && v().estado === 'Pendiente', 'Tano lo vuelve a pendiente a mano');
 });
 
+intento('mis bandas: archivos, merch, tarifas y prensa (solo Tano)', () => {
+  const art = B.ctx.listaArtistas_(B.ss)[0] || (() => { const h = B.ss.getSheetByName('Listas'); h.getRange(2, 1).setValue('Banda Inventada'); return 'Banda Inventada'; })();
+  const mb = (k, x) => B.api(k, Object.assign({ op: 'mb', artista: art }, x)), op = (k, que, v, base) => r0(B.sync(k, { tipo: 'mb', artista: art, que: que, v: v, base: base }));
+  ok(mb(B.links.ana).ok === false && op(B.links.ana, 'prensa', { medio: 'X' }).estado === 'error', 'el equipo no lee ni escribe');
+  ok(mb(B.links.tano, { artista: 'No Existe' }).ok === false, 'una banda que no está en Listas no se busca');
+  const vacio = mb(B.links.tano); ok(vacio.ok && !vacio.merch && !vacio.tarifas && !vacio.prensa && !vacio.errores.length && !vacio.archivos.carpetas.length, 'sin planillas ni carpeta: vacío, sin error');
+  const hoja = (ss, n, enc, filas) => { const h = ss.insertSheet(n); h.getRange(4, 1, 1, enc.length).setValues([enc]); (filas || []).forEach((f, i) => h.getRange(5 + i, 1, 1, f.length).setValues([f])); return h; };
+  const M = B.g.planilla(art + ' – Merch'), T = B.g.planilla(art + ' – Tarifas y acuerdos'), P = B.g.planilla(art + ' – Prensa y lanzamientos');
+  const shows = hoja(M, 'Shows', ['Show', 'ID Base', 'Fecha', 'Remeras vendidas', 'Otros vendidos', 'Regalos y robos', 'Vendido (ARS)', 'Efectivo', 'Quién tiene el efectivo', 'Transferencias', 'Cuenta', 'Diferencia', 'Comisión Ana %', 'Comisión Ana', 'Otros pagos por merch', 'Comisión pagada', 'Notas'], [['Club 01/01', 'S01', new Date(2026, 0, 1), 3, 0, 1, 90000, '', '', '', '', 0, 0.1, 9000, '', '', ''], ['', '', '', 0, 0, 0, 0, '', '', '', '', 0, '', 0]]);
+  const mov = hoja(M, 'Movimientos', ['Show', 'Tipo', 'Producto', 'Talle', 'Color', 'Cantidad', 'Total cobrado', 'Moneda', 'Rubro', 'Notas'], [['Club 01/01', 'Venta', 'Remera Demo', 'M', '', 4, 90000, 'ARS', 'Remera', ''], ['', '', '', '', '', '', '', '', 'FORMULA', '']]);
+  const prov = hoja(M, 'Proveedor', ['Fecha', 'Tipo', 'Detalle', 'Rubro', 'Cantidad', 'Costo unitario', 'Pago', 'Compra', 'Saldo que se debe', 'Notas'], [['', 'Compra', 'Tanda 1', 'Remera', 10, 1000, '', 10000, 10000, ''], ['', '', '', '', '', '', '', 'F1', 'F2', '']]);
+  hoja(M, 'Productos', ['Producto', 'Rubro', 'Último costo', 'Último precio', 'Diferencia por unidad', 'Notas'], [['Remera Demo', 'Remera', 1000, 30000, 29000, '']]);
+  const tar = hoja(T, 'Tarifas', ['Persona', 'Rol', 'Tipo', 'Monto (ARS)', 'Desde', 'Show de referencia', 'Estado', 'Notas'], [['Uma Ficticia', 'Sonido', 'Show', 100, new Date(2026, 0, 1), '', 'Vigente', ''], ['', '', '', '', '', '', 'FE', '']]);
+  hoja(T, 'Acuerdos', ['Con quién', 'Tema', 'Acuerdo', 'Desde', '¿Por escrito?', 'Estado', 'Link', 'Notas'], [['Beto', 'Merch', '10%', '', '', 'Vigente', '', '']]);
+  const pre = hoja(P, 'Prensa', ['Fecha', 'Medio', 'Tipo', 'Contacto', 'Tema', 'Estado', 'Responsable', 'Link', 'Notas']);
+  const L = mb(B.links.tano);
+  ok(L.merch.shows.length === 1 && L.merch.shows[0].fecha === '2026-01-01' && L.merch.shows[0].com === 9000 && L.merch.shows[0].ef === null, 'merch: el show, la fecha, la comisión y lo que falta cargar');
+  ok(L.merch.prov.saldo === 10000 && L.merch.prov.remCompradas === 10 && L.merch.prov.remSalieron === 4, 'proveedor: saldo y remeras');
+  ok(op(B.links.tano, 'venta', { show: 'Club 01/01', tipo: 'Venta', producto: 'Remera Demo', cantidad: 2, total: 60000, moneda: 'ARS' }).estado === 'ok' && mov.getRange(6, 6).getValue() === 2 && mov.getRange(6, 9).getValue() === 'FORMULA', 'venta: en la primera fila libre y sin tocar la fórmula');
+  ok(op(B.links.tano, 'venta', { show: 'Teatro 02/02', id: 'S02', fecha: '2026-02-02', tipo: 'Regalo', producto: 'Remera Demo', cantidad: 1 }).estado === 'ok' && shows.getRange(6, 1).getValue() === 'Teatro 02/02' && shows.getRange(6, 7).getValue() === 0, 'show nuevo: se agrega solo, sin tocar fórmulas');
+  ok(op(B.links.tano, 'venta', { show: 'Club 01/01', producto: 'Otra cosa', cantidad: 1, total: 1 }).estado === 'error' && op(B.links.tano, 'venta', { show: 'Club 01/01', producto: 'Remera Demo', cantidad: -1, total: 1 }).estado === 'error', 'producto o cantidad inválidos: no entra');
+  const c1 = op(B.links.tano, 'cobro', { show: 'Club 01/01', ef: 50000, quien: 'Beto', tr: 40000, cuenta: '', pagada: '' }, { ef: null, quien: '', tr: null, cuenta: '', pagada: '' });
+  ok(c1.estado === 'ok' && shows.getRange(5, 8).getValue() === 50000 && !/50000/.test(c1.resumen), 'lo cobrado se escribe y el Historial no lleva montos');
+  ok(op(B.links.tano, 'cobro', { show: 'Club 01/01', ef: 1 }, { ef: null }).estado === 'error' && shows.getRange(5, 8).getValue() === 50000, 'si cambió en la planilla mientras tanto, no pisa');
+  ok(op(B.links.tano, 'proveedor', { tipo: 'Pago', fecha: '2026-03-03', det: 'Seña', pago: 4000 }).estado === 'ok' && prov.getRange(6, 7).getValue() === 4000 && prov.getRange(6, 8).getValue() === 'F1' && mb(B.links.tano).merch.prov.saldo === 6000, 'pago al proveedor: baja el saldo');
+  const t1 = op(B.links.tano, 'tarifa', { persona: 'Uma Ficticia', rol: 'Sonido', tipo: 'Show', monto: 777, desde: '2026-05-05' });
+  ok(t1.estado === 'ok' && !/777/.test(t1.resumen) && tar.getRange(5, 4).getValue() === 100 && tar.getRange(6, 4).getValue() === 777 && tar.getRange(6, 7).getValue() === 'FE', 'tarifa nueva: la anterior queda');
+  ok(op(B.links.tano, 'prensa', { medio: 'Radio Ficticia', tipo: 'Radio', url: 'javascript:x' }).estado === 'error' && op(B.links.tano, 'prensa', { medio: '=1+1', tipo: 'Radio' }).estado === 'ok' && !/^=/.test(pre.getRange(5, 2).getValue()), 'prensa: valida el link y no deja fórmulas');
+  const c = B.g.raiz.createFolder('Artistas').createFolder(art), rid = c.createFolder('Riders'), f1 = rid.createFile({ getName: () => 'Rider 1.pdf', getContentType: () => 'application/pdf' });
+  c.createFolder('Fotos');
+  const suelto = B.g.raiz.createFile({ getName: () => 'Rider viejo ' + art + '.pdf', getContentType: () => 'application/pdf' });
+  const A = mb(B.links.tano, { actualizar: true }).archivos, cR = A.carpetas.find(x => x.n === 'Riders');
+  ok(A.carpetas.length === 2 && cR.files[0].n === 'Rider 1.pdf' && cR.puede && A.sueltos.some(x => x.id === suelto.getId()) && !A.sueltos.some(x => x.id === f1.getId()), 'archivos: carpetas, riders y los sueltos');
+  ok(op(B.links.tano, 'vigente', { carpeta: cR.id, archivo: f1.getId() }).estado === 'ok' && mb(B.links.tano).archivos.carpetas.find(x => x.n === 'Riders').vig === f1.getId(), 'marca el rider vigente');
+  ok(op(B.links.tano, 'vigente', { carpeta: cR.id, archivo: suelto.getId() }).estado === 'error', 'un archivo de otra carpeta no se puede marcar');
+});
+
 intento('nombres repetidos entre archivos del script', () => {
   // en Apps Script todos los archivos comparten el mismo espacio: una función con el mismo nombre en dos archivos pisa a la otra sin error
   const dir = require('path').join(__dirname, '..', '..', 'base-operativa'), vistos = {}, rep = [];

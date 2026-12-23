@@ -159,7 +159,7 @@ function instalada() { return window.matchMedia('(display-mode: standalone)').ma
  * suave = redibujo automático (sincronización): si alguien está escribiendo, no se le toca la pantalla. */
 let claveAntes = '';
 function pintar(m, h, suave) {
-  const clave = [S.vista, S.vista === 'buscar' ? 'b' : '', S.alta ? S.alta.modo + S.alta.rev : '', S.post, S.ped ? 'ed' + S.ped.rev : '', S.pModo, S.pDia, S.pMes, S.show, S.tab, S.artGasto, S.agregando, S.formN, S.ed ? S.ed.clave + S.ed.parte : '', S.pen, S.lugEd, S.contEd, S.hoyDia, S.tF, S.adjLink, S.finEd, S.finV, S.fF, S.anio, S.invEd, S.invExp, S.cobEd, S.mapaVer, S.bf ? 'bf' + S.bf.ms.length + S.bf.sacar.length : '', S.pideLink ? 'pl' : '', S.linkOtro ? 'lo' + (S.linkOtro.nombre || '') : ''].join('|'), misma = clave === claveAntes, act = document.activeElement;
+  const clave = [S.vista, S.vista === 'buscar' ? 'b' : '', S.alta ? S.alta.modo + S.alta.rev : '', S.post, S.ped ? 'ed' + S.ped.rev : '', S.pModo, S.pDia, S.pMes, S.show, S.tab, S.artGasto, S.agregando, S.formN, S.ed ? S.ed.clave + S.ed.parte : '', S.pen, S.lugEd, S.contEd, S.hoyDia, S.tF, S.adjLink, S.finEd, S.finV, S.fF, S.anio, S.invEd, S.invExp, S.cobEd, S.mapaVer, S.bf ? 'bf' + S.bf.ms.length + S.bf.sacar.length : '', S.vista === 'mb' ? [S.mbArt, S.mbTab, S.mbF, S.mbAb, S.mbRev].join('~') : '', S.pideLink ? 'pl' : '', S.linkOtro ? 'lo' + (S.linkOtro.nombre || '') : ''].join('|'), misma = clave === claveAntes, act = document.activeElement;
   if (suave && misma && act && m.contains(act) && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName)) return;
   const campos = misma ? [...m.querySelectorAll('input[id],select[id],textarea[id],#gPrev')] : [];
   const det = m.querySelector('.det'), y = misma && det ? det.scrollTop : 0;
@@ -189,7 +189,7 @@ function render(suave) {
     if (S.datos.yo.esTano || S.datos.yo.conta) todas.push(['conta', 'Contabilidad', ICO.conta]); // Tano, o responsable de alguna producción
     if ((S.datos.gastos || []).length) todas.push(['gastos', 'Gastos', ICO.plata]);
     const tabs = todas.slice(0, 5), extra = todas.slice(5); // lo que no entra en la barra va al botón ⋯
-    if (S.datos.yo.esTano) extra.push(['equipo', 'Equipo', ICO.gente]);
+    if (S.datos.yo.esTano) { (ancho() ? tabs : extra).push(['mb', 'Mis bandas', ICO.disco]); extra.push(['equipo', 'Equipo', ICO.gente]); } // en PC entra en el menú; en el celu, en Más
     S.extra = extra; $('#masB').hidden = false; // ⋯ de arriba: lo que no entra en la barra, Por subir y el modo claro/oscuro
     nav.innerHTML = tabs.map(t => '<button data-v="' + t[0] + '" class="' + (S.vista === t[0] || (S.vista === 'show' && t[0] === S.volverA) || (S.vista === 'alta' && t[0] === S.volverAlta) ? 'on' : '') + '">' + t[2] + '<span>' + t[1] + '</span></button>').join('');
   }
@@ -231,6 +231,7 @@ function render(suave) {
   else if (S.vista === 'conv') h += vistaConv();
   else if (S.vista === 'post') h += vistaPost();
   else if (S.vista === 'panel') h += vistaPanel();
+  else if (S.vista === 'mb') h += vistaMb();
   else if (S.vista === 'pagos') h += vistaPT();
   else if (S.vista === 'banda') h += vistaBanda();
   else if (S.vista === 'bandas') h += esBanda() ? '' : vistaBandas();

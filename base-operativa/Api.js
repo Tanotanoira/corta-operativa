@@ -36,7 +36,7 @@ function doPost(e) {
 }
 
 /** Pedidos que solo leen: no esperan la copia de seguridad de una versión nueva (va en una tarea aparte). */
-const LECTURA_ = ['datos', 'tiempos', 'medir', 'panel', 'conta', 'quien', 'archivos', 'compararTano'];
+const LECTURA_ = ['datos', 'tiempos', 'medir', 'panel', 'mb', 'conta', 'quien', 'archivos', 'compararTano'];
 
 function doPostApp_(e) {
   let req;
@@ -93,6 +93,7 @@ function doPostApp_(e) {
   if (req.op === 'pagoTodos') return jsonOut_(pagoTodosApp_(yo, String(req.show || '')));
   if (req.op === 'avanceLink') return jsonOut_(avanceLinkApp_(yo, String(req.show || ''), !!req.renovar));
   if (req.op === 'panel') return jsonOut_(panelApp_(yo));
+  if (req.op === 'mb') return jsonOut_(mbApp_(yo, req)); // MisBandas.js: solo Tano
   if (req.op === 'recibo') return jsonOut_(emitirRecibo_(yo, { show: String(req.show || ''), tipo: String(req.tipo || ''), ref: String(req.ref || '') }));
   if (req.op === 'historial') return jsonOut_(historialStaff_(yo, String(req.nombre || '')));
   if (req.op === 'staffNota') return jsonOut_(notaStaff_(yo, String(req.nombre || ''), String(req.notas || '')));
@@ -380,6 +381,7 @@ function syncApp_(yo, ops) {
         else if (op.tipo === 'resp') r = opResp_(yo, op); // Responsables.js
         else if (op.tipo === 'acceso') r = opAcceso_(yo, op); // Accesos.js
         else if (op.tipo === 'banda') r = opBanda_(yo, op); // Bandas.js
+        else if (op.tipo === 'mb') r = opMb_(yo, op); // MisBandas.js
         else if (op.tipo === 'liq') r = opLiq_(yo, op); // Liquidacion.js
         else if (op.tipo === 'conv') r = opConv_(yo, op); // Convocatorias.js
         else if (op.tipo === 'pago') r = opPago_(yo, op); // PagoTodos.js
