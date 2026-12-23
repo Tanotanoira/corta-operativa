@@ -165,18 +165,27 @@ function crear(op = {}) {
       createFile(blob) { const a = archivo(blob.getName(), null, blob.getContentType(), null, f); return a; },
       addFile(a) { hijos.archivos.push(a); return f; }, removeFile(a) { const i = hijos.archivos.indexOf(a); if (i >= 0) hijos.archivos.splice(i, 1); return f; },
       getEditors: () => [...editores].map(e => ({ getEmail: () => e })), addEditor(e) { editores.add(String(e).toLowerCase()); return f; }, removeEditor(u) { editores.delete(typeof u === 'string' ? u : u.getEmail()); return f; },
-      getParents: () => iter(padre ? [padre] : []), _hijos: hijos
+      getParents: () => iter(padre ? [padre] : []), getDateCreated: () => new Date(), _hijos: hijos
     });
     carpetas[id] = f;
     return f;
   }
   const raiz = carpeta('Mi unidad');
+  function buscarDrive(xs, q) {
+    let r = [];
+    if (/title (=|contains) /.test(q) && !/modifiedDate/.test(q)) r = xs.filter(x => {
+      const n = x.getName().toLowerCase(), js = q.replace(/title = '((?:[^'\\]|\\.)*)'/g, (_, t) => String(n === t.replace(/\\(.)/g, '$1').toLowerCase())).replace(/title contains '((?:[^'\\]|\\.)*)'/g, (_, t) => String(n.includes(t.replace(/\\(.)/g, '$1').toLowerCase())))
+        .replace(/mimeType (!?=) '([^']*)'/g, (_, o, m) => String((x.getMimeType && x.getMimeType() === m) === (o === '='))).replace(/sharedWithMe = true/g, 'false').replace(/trashed = false|'me' in owners/g, 'true').replace(/\band\b/g, '&&').replace(/\bor\b/g, '||');
+      return /^[truefals&|() ]+$/.test(js) && new Function('return ' + js)();
+    });
+    let i = 0; return { hasNext: () => i < r.length, next: () => r[i++] };
+  }
   function archivo(nombre, id, mime, ss, padre) {
     id = id || nuevoId('fi');
     let papelera = false; const dueno = padre || raiz;
     const a = tolerante('File', {
       getId: () => id, getName: () => nombre, setName(n) { nombre = n; if (ss) ss.rename(n); return a; }, getUrl: () => (ss ? ss.getUrl() : 'https://drive.google.com/file/d/' + id + '/view'),
-      getMimeType: () => mime, isTrashed: () => papelera, setTrashed(x) { papelera = !!x; return a; }, getDateCreated: () => new Date(),
+      getMimeType: () => mime, isTrashed: () => papelera, setTrashed(x) { papelera = !!x; return a; }, getDateCreated: () => new Date(), getLastUpdated: () => new Date(),
       getParents: () => { let i = 0; const xs = [dueno]; return { hasNext: () => i < xs.length, next: () => xs[i++] }; },
       makeCopy(n, dest) { // copia (planillas: copia profunda de hojas)
         let nueva;
@@ -227,7 +236,8 @@ function crear(op = {}) {
       // ids que el código trae fijos (plantillas, carpetas de la Base real): se crean vacíos la primera vez
       getFileById: id => archivos[id] || (/^[A-Za-z0-9_-]{20,}$/.test(id) ? (registro.noop.add('Drive: archivo fijo ' + id.slice(0, 8)), archivos[plantillaFija(id).getId()]) : (() => { throw new Error('No existe el archivo ' + id); })()),
       getFolderById: id => carpetas[id] || (/^[A-Za-z0-9_-]{20,}$/.test(id) ? carpeta('Carpeta ' + id.slice(0, 6), raiz, id) : (() => { throw new Error('No existe la carpeta ' + id); })()),
-      searchFiles: () => ({ hasNext: () => false, next: () => null }), searchFolders: () => ({ hasNext: () => false, next: () => null }),
+      // búsquedas por nombre (title = 'x', title contains 'x' con and/or y paréntesis); el resto de las consultas no devuelve nada
+      searchFiles: q => buscarDrive(Object.values(archivos).filter(a => !a.isTrashed()), q), searchFolders: q => buscarDrive(Object.values(carpetas), q),
       getFilesByName: () => ({ hasNext: () => false, next: () => null }), getFoldersByName: () => ({ hasNext: () => false, next: () => null }),
       getRootFolder: () => raiz, createFolder: n => raiz.createFolder(n), createFile: b => raiz.createFile(b), Permission: { VIEW: 'VIEW', EDIT: 'EDIT' }, Access: { ANYONE_WITH_LINK: 'A' }
     }),

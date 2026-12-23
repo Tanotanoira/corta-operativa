@@ -229,6 +229,7 @@ function alSubir(op, x) {
   if (op.tipo === 'banda') alSubirBanda(op);
   if (op.tipo === 'liq') alSubirLiq(op, x);
   if (op.tipo === 'conv') alSubirConv(op, x);
+  if (op.tipo === 'mb') alSubirMb(op); // misbandas.js
   if (op.tipo === 'setlist' && x.setlist) (S.datos.setlists = S.datos.setlists || {})[op.show] = x.setlist;
   if (op.tipo === 'alim') (S.datos.alim = S.datos.alim || {})[op.nombre.toLowerCase()] = { r: op.r, d: op.d };
 }

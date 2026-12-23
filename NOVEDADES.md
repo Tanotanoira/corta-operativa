@@ -61,3 +61,10 @@ Los pedidos de `PEDIDOS-TANO.md` y los que Tano pidió aparte, cada uno con su P
 Pestañas nuevas que se crean solas: **Avisos**, **Avisos cola**, **Setlists**, **Reemplazos (app)**, **Liquidación (app)**, **Convocatorias**, **Staff notas (app)**, **Recibos**, **Datos de Corta** (la completa Tano: razón social, CUIT, domicilio, IVA) y **Problemas app**. Columna nueva: **Posteos** → Anuncio (al final).
 
 Pendiente: **B9 Instagram** (espera A4: cuenta profesional, app de Meta, `IG_TOKEN` e `IG_USER_ID`).
+
+## 6. Mis bandas (23/12, agente de Tano)
+Pantalla nueva **solo para Tano** (en PC en el menú, en el celular en Más): archivos de cada banda, merch, tarifas y acuerdos, prensa y lanzamientos.
+- **Dónde**: `base-operativa/MisBandas.js` (op `mb` de lectura, op `mb` de `sync`), `app-corta/public/misbandas.js`, demo en `demo/server.js`. No toca `datosApp_` ni `datos.js`.
+- **De dónde salen los datos**: planillas en el Drive de Tano que se buscan por nombre exacto (`<Artista> – Merch`, `<Artista> – Tarifas y acuerdos`, `<Artista> – Prensa y lanzamientos`: título en la fila 1, encabezados en la 4) y la carpeta `Artistas/<Artista>`. Si cambia un encabezado, cambia `MisBandas.js`. Sin IDs en el repo.
+- **Escribe solo columnas de carga**, en la primera fila libre; las fórmulas no se tocan. Los montos no van al "Historial app" (lo ve el equipo).
+- **Pruebas**: `pruebas/app/misbandas.js` y el grupo "mis bandas" del simulador. El simulador ahora responde `searchFiles`/`searchFolders` por nombre.
