@@ -226,6 +226,7 @@ function alSubir(op, x) {
   if (op.tipo === 'cobro' && S.conta) { const y = S.conta.filas.find(z => z.id === op.show); if (y) { if ('v' in op.cambios) y.cobro = op.cambios.v; if ('notas' in op.cambios) y.notas = op.cambios.notas; } }
   if (op.tipo === 'resp') alSubirResp(op, x);
   if (op.tipo === 'acceso') alSubirAcceso(op, x);
+  if (op.tipo === 'banda') alSubirBanda(op);
   if (op.tipo === 'liq') alSubirLiq(op, x);
   if (op.tipo === 'conv') alSubirConv(op, x);
   if (op.tipo === 'setlist' && x.setlist) (S.datos.setlists = S.datos.setlists || {})[op.show] = x.setlist;

@@ -73,6 +73,8 @@ Colores semánticos **solo** con su significado. Avatares de artistas: colores p
 - **Mapa del día** (`mapa.js`, en Hoy): los lugares del día en orden (encuentro, viajes, hotel, horarios con dirección, lugar) con "Cómo llegar" a cada uno, "Recorrido en Google Maps", el mapa solo si se pide y hay señal, y "Cerca del lugar" (farmacia, comida, cajero, estacionamiento, súper, guardia).
 - **Lectura nueva** (`lectura.js`: Tano en el Panel; el equipo en Más, sin la tilde): última comparación con chip Iguales / N diferencias, tiempos, "Comparar ahora" y tilde para usarla en ese dispositivo.
 - **Accesos del equipo** (`accesos.js`, solo Tano): en Datos del show, "También con acceso" con el panel de tildes (una por persona, y "Para toda la gira"). En Equipo, "+ Sumar persona" y "Dar de baja" (con confirmación).
+- **Guía de la primera vez** (`guia.js`): se abre sola la primera vez que alguien entra en un dispositivo y después desde Más → "Cómo se usa la app". Recorre las pantallas reales marcando dónde está cada cosa, según el rol (Tano, equipo, banda). Un título y una o dos frases por paso; siempre se puede saltar; nunca cambia datos.
+- **Bandas** (`bandas.js`, en Más, todo el equipo): "+ Añadir banda" y sus integrantes fijos, con chip Datos completos / Faltan datos. Nunca muestra DNI ni nacimiento. Errores al lado del campo.
 - **Banners**: avisos que requieren acción (instalar en iPhone, conflictos). No para decorar.
 
 ## Prohibido (estética genérica de IA y errores comunes)

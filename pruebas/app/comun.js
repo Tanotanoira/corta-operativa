@@ -15,13 +15,14 @@ async function abrir() {
   return pw[PERFIL.motor].launch(op);
 }
 async function contexto(b, extra) {
-  const { motor, ...p } = PERFIL;
-  const c = await b.newContext(Object.assign({ timezoneId: 'America/Argentina/Buenos_Aires', locale: 'es-AR' }, p, extra || {}));
+  const { motor, ...p } = PERFIL, { conGuia, ...mas } = extra || {};
+  const c = await b.newContext(Object.assign({ timezoneId: 'America/Argentina/Buenos_Aires', locale: 'es-AR' }, p, mas));
   // las pruebas no salen a internet: el clima (Open-Meteo) responde vacío salvo que la prueba lo simule
   await c.addInitScript(() => {
     const orig = window.fetch.bind(window);
     window.fetch = (u, o) => /open-meteo\.com/.test(String(u && u.url || u)) ? Promise.resolve(new Response('{"results":[]}', { headers: { 'Content-Type': 'application/json' } })) : orig(u, o);
   });
+  if (!(extra && extra.conGuia)) await c.addInitScript(() => { try { localStorage.setItem('guiaVista', '1'); } catch (e) {} }); // la guía de la primera vez taparía la pantalla: la prueba guia.js
   return c;
 }
 const esCel = DISP !== 'pc';

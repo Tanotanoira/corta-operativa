@@ -188,6 +188,12 @@ function sync(op, yo) {
     if (Number(op.base) !== ya.rev) return { uid: op.uid, estado: 'conflicto', msg: 'Mientras tanto alguien cambió esa línea.', actual: ya };
     Object.assign(ya, op.cambios, { rev: ya.rev + 1 }); return { uid: op.uid, estado: 'ok', linea: ya };
   }
+  if (op.tipo === 'banda') { // reglas completas en Bandas.js
+    let b = BANDAS.find(x => x.artista.toLowerCase() === op.artista.toLowerCase()); if (op.nueva && b && b.fijos.length) return { uid: op.uid, estado: 'error', msg: op.artista + ' ya está cargada' };
+    if (!b) BANDAS.push(b = { artista: op.artista, edita: true, fijos: [] });
+    b.fijos = b.fijos.filter(x => !op.sacar.includes(x.n) && !op.sumar.some(m => m.nombre === x.n)).concat(op.sumar.map(m => ({ n: m.nombre, rol: m.rol, completo: !!(m.dni && m.nac && m.pais) })));
+    return { uid: op.uid, estado: 'ok', artista: op.artista };
+  }
   if (op.tipo === 'acceso') { // mismas reglas que Accesos.js
     if (!yo.esTano) return { uid: op.uid, estado: 'error', msg: 'Los accesos los da Tano.' };
     const fs2 = fechas.filter(f => op.gira ? f.gira === op.gira : f.id === op.show); if (!fs2.length) return { uid: op.uid, estado: 'error', msg: 'No encuentro ' + (op.gira || op.show) };
@@ -250,6 +256,7 @@ datos.conv = [
 ];
 const CLAVE_PUSH = (() => { const e = require('crypto').createECDH('prime256v1'); e.generateKeys(); return e.getPublicKey('base64url'); })();
 datos.equipo = datos.equipo || ['Otra Persona'];
+const BANDAS = [{ artista: 'Los Ejemplos', edita: false, fijos: [{ n: 'Uma Ficticia', rol: 'Banda', completo: true }, { n: 'Leo Inventado', rol: 'Banda', completo: false }] }, { artista: 'Luna Ficticia', edita: true, fijos: [] }];
 const EQ = [{ nombre: 'Persona Demo', mail: 'demo@example.com', tel: '' }].concat(datos.equipo.filter(n => n !== 'Persona Demo').map(n => ({ nombre: n, mail: n.toLowerCase().replace(/ /g, '.') + '@example.com', tel: '' })));
 const linkDemo = x => Object.assign({ link: 'http://localhost:4173/#k=' + (x.nombre === 'Persona Demo' ? 'demodemodemodemodemodemo' : 'otra' + x.nombre.replace(/[^A-Za-z]/g, '').padEnd(22, 'x')) }, x);
 http.createServer((q, r) => {
@@ -261,6 +268,7 @@ http.createServer((q, r) => {
     : p.op === 'bandaLink' ? (((datos.banda = datos.banda || {})[p.artista] = [...new Set((datos.banda[p.artista] || []).concat(p.nombre))]), { ok: true, url: 'http://localhost:4173/#k=banda' + 'x'.repeat(26), nombre: p.nombre, artista: p.artista })
     : p.op === 'bandaLista' ? { ok: true, nombres: (datos.banda || {})[p.artista] || [] } : p.op === 'bandaBaja' ? (((datos.banda || {})[p.artista] = ((datos.banda || {})[p.artista] || []).filter(n => n !== p.nombre)), { ok: true })
     : p.op === 'datos' && yo.banda ? { ok: true, datos: Object.assign({}, datos, { fechas: fechas.filter(f => f.artista === yo.banda).map(f => Object.assign({}, f, { staff: [], contactos: [], reqs: [], resp: [], equipo: [], staffUrl: '', hdr: '', notas: '' })), yo: { nombre: yo.nombre, esTano: false, banda: yo.banda, conta: false }, fin: { shows: [] }, posteos: [], conv: [], liq: {}, gastos: [], staffDir: [], pendCfg: [], pend: {}, alim: {}, adj: {}, invitados: {}, roles: require('vm').runInContext('CONT.roles', HR), hdrs: HR.hdrsApp_(ssFalsa, fechas.filter(f => f.artista === yo.banda), datos.giras), lugares: HR.lugaresApp_(ssFalsa, fechas) }) }
+    : p.op === 'bandas' ? { ok: true, bandas: BANDAS.map(b => Object.assign({}, b, { edita: yo.esTano || b.edita })) }
     : p.op === 'links' ? { ok: true, equipo: EQ.map(linkDemo) }
     : p.op === 'equipoAlta' ? (EQ.some(x => x.mail === p.mail) ? { ok: false, campo: 'mail', msg: 'Ese mail ya está en el equipo.' } : (EQ.push({ nombre: p.nombre, mail: p.mail, tel: p.tel }), datos.equipo.push(p.nombre), { ok: true, equipo: EQ.map(linkDemo) }))
     : p.op === 'equipoBaja' ? (p.nombre === 'Otra Persona' ? { ok: false, msg: 'Otra Persona figura a cargo de S01. Poné a otra persona primero.' } : (EQ.splice(EQ.findIndex(x => x.nombre === p.nombre), 1), datos.equipo = datos.equipo.filter(n => n !== p.nombre), { ok: true, equipo: EQ.map(linkDemo), aviso: '' }))

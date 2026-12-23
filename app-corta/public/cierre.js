@@ -4,7 +4,7 @@ ICO.fin = svg('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>');
 ICO.conta = svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>');
 ICO.mas = svg('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>');
 const COBROS = ['Sin cobrar', 'Parcial', 'Cobrado'], NIVEL_COBRO = { 'Sin cobrar': 'bad', Parcial: 'warn', Cobrado: 'ok' };
-const TITULOS = { hoy: 'Hoy', tareas: 'Pendientes', fechas: 'Fechas', fin: 'Finalizados', conta: 'Contabilidad', gastos: 'Gastos', equipo: 'Equipo', pend: 'Por subir', mas: 'Más', posteos: 'Posteos', buscar: 'Buscar', calsus: 'Calendario', avisos: 'Avisos', liq: 'Liquidación', conv: 'Convocatorias', post: 'Postulaciones', pagos: 'Pago a todos', banda: 'Banda', panel: 'Panel' };
+const TITULOS = { hoy: 'Hoy', tareas: 'Pendientes', fechas: 'Fechas', fin: 'Finalizados', conta: 'Contabilidad', gastos: 'Gastos', equipo: 'Equipo', pend: 'Por subir', mas: 'Más', posteos: 'Posteos', buscar: 'Buscar', calsus: 'Calendario', avisos: 'Avisos', liq: 'Liquidación', conv: 'Convocatorias', post: 'Postulaciones', pagos: 'Pago a todos', bandas: 'Bandas', banda: 'Banda', panel: 'Panel' };
 
 /* ---------- Avisos de error junto al campo ---------- */
 function marcarFalta(sels, msg) {
@@ -120,11 +120,13 @@ function vistaMas() {
   return (S.datos && S.datos.yo.esTano ? '<div class="card"><button class="stf" data-v="panel"><span class="fila" style="gap:12px">' + svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>') + '<span>Panel</span></span><span class="t2">></span></button></div>' : '') +
     '<div class="card">' + xs.map(t => '<button class="stf" data-v="' + t[0] + '"><span class="fila" style="gap:12px">' + t[2] + '<span>' + t[1] + '</span></span><span class="t2">›</span></button>').join('') +
     '<button class="stf" data-v="pend"><span class="fila" style="gap:12px">' + ICO.nube + '<span>Por subir</span></span><span class="t2">' + (S.cola.length ? S.cola.length + ' ›' : '›') + '</span></button>' +
+    (esBanda() ? '' : '<button class="stf" data-v="bandas"><span class="fila" style="gap:12px">' + svg('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>') + '<span>Bandas: integrantes y seguro fijo</span></span><span class="t2">›</span></button>') +
     (esBanda() ? '' : '<button class="stf" data-v="banda"><span class="fila" style="gap:12px">' + ICO.gente + '<span>Banda: acceso a la app</span></span><span class="t2">></span></button>') +
     (esBanda() ? '' : '<button class="stf" data-v="conv"><span class="fila" style="gap:12px">' + svg('<path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/>') + '<span>Convocatorias y festivales</span></span><span class="t2">' + (typeof convNuevas === 'function' && convNuevas() ? convNuevas() + ' nuevas >' : '>') + '</span></button>') +
     (esBanda() ? '' : '<button class="stf" data-v="post"><span class="fila" style="gap:12px">' + svg('<path d="M5 12.5l4 4L19 6.5"/><path d="M4 20h16"/>') + '<span>Postulaciones: mercados y showcases</span></span><span class="t2">' + (typeof postPorHacer === 'function' && postPorHacer() ? postPorHacer() + ' por hacer >' : '>') + '</span></button>') +
     '<button class="stf" data-v="avisos"><span class="fila" style="gap:12px">' + svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/>') + '<span>Avisos</span></span><span class="t2">' + (typeof avCfg === 'function' && avCfg() && avCfg().on ? 'Activados >' : '>') + '</span></button>' +
     '<button class="stf" data-v="calsus"><span class="fila" style="gap:12px">' + ICO.cal + '<span>Sumar a mi calendario</span></span><span class="t2">›</span></button>' +
+    '<button class="stf" data-guia="abrir"><span class="fila" style="gap:12px">' + svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.9-1.1 1.8M12 16.8v.1"/>') + '<span>Cómo se usa la app</span></span><span class="t2">›</span></button>' +
     '<button class="stf" id="tema"><span class="fila" style="gap:12px">' + svg('<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>') + '<span>' + (document.documentElement.dataset.tema === 'claro' ? 'Pasar a modo oscuro' : 'Pasar a modo claro') + '</span></span><span class="t2">›</span></button></div>' +
     (S.datos && !S.datos.yo.esTano && !esBanda() ? cardLectura() : ''); // lectura.js: el equipo compara con sus permisos
 }

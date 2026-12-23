@@ -117,7 +117,7 @@ async function sincronizar() {
     }
     // 2) bajar lo último
     const t0 = Date.now(), r = await bajarDatos();
-    if (r.ok) { try { anotarTiempoDatos(Date.now() - t0, r.tiempos); } catch (e) {} S.datos = r.datos; try { window.Sentry && window.Sentry.setTag('rol', r.datos.yo && r.datos.yo.esTano ? 'tano' : r.datos.yo && r.datos.yo.banda ? 'banda' : 'equipo'); } catch (e) {} S.ult = new Date(); try { await alBajarDatos(S.datos); } catch (e) { console.warn(e); } await DB.set('datos', S.datos); await DB.set('ult', S.ult.toISOString()); S.authMal = ''; }
+    if (r.ok) { try { anotarTiempoDatos(Date.now() - t0, r.tiempos); } catch (e) {} if (!S.datos) setTimeout(guiaPrimeraVez, 500); /* guia.js */ S.datos = r.datos; try { window.Sentry && window.Sentry.setTag('rol', r.datos.yo && r.datos.yo.esTano ? 'tano' : r.datos.yo && r.datos.yo.banda ? 'banda' : 'equipo'); } catch (e) {} S.ult = new Date(); try { await alBajarDatos(S.datos); } catch (e) { console.warn(e); } await DB.set('datos', S.datos); await DB.set('ult', S.ult.toISOString()); S.authMal = ''; }
     S.online = true;
   } catch (e) {
     S.online = navigator.onLine && !(e && e.name === 'AbortError') ? S.online : false;
@@ -159,7 +159,7 @@ function instalada() { return window.matchMedia('(display-mode: standalone)').ma
  * suave = redibujo automático (sincronización): si alguien está escribiendo, no se le toca la pantalla. */
 let claveAntes = '';
 function pintar(m, h, suave) {
-  const clave = [S.vista, S.vista === 'buscar' ? 'b' : '', S.alta ? S.alta.modo + S.alta.rev : '', S.post, S.ped ? 'ed' + S.ped.rev : '', S.pModo, S.pDia, S.pMes, S.show, S.tab, S.artGasto, S.agregando, S.formN, S.ed ? S.ed.clave + S.ed.parte : '', S.pen, S.lugEd, S.contEd, S.hoyDia, S.tF, S.adjLink, S.finEd, S.finV, S.fF, S.anio, S.invEd, S.invExp, S.cobEd, S.mapaVer].join('|'), misma = clave === claveAntes, act = document.activeElement;
+  const clave = [S.vista, S.vista === 'buscar' ? 'b' : '', S.alta ? S.alta.modo + S.alta.rev : '', S.post, S.ped ? 'ed' + S.ped.rev : '', S.pModo, S.pDia, S.pMes, S.show, S.tab, S.artGasto, S.agregando, S.formN, S.ed ? S.ed.clave + S.ed.parte : '', S.pen, S.lugEd, S.contEd, S.hoyDia, S.tF, S.adjLink, S.finEd, S.finV, S.fF, S.anio, S.invEd, S.invExp, S.cobEd, S.mapaVer, S.bf ? 'bf' + S.bf.ms.length + S.bf.sacar.length : ''].join('|'), misma = clave === claveAntes, act = document.activeElement;
   if (suave && misma && act && m.contains(act) && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName)) return;
   const campos = misma ? [...m.querySelectorAll('input[id],select[id],textarea[id],#gPrev')] : [];
   const det = m.querySelector('.det'), y = misma && det ? det.scrollTop : 0;
@@ -232,6 +232,7 @@ function render(suave) {
   else if (S.vista === 'panel') h += vistaPanel();
   else if (S.vista === 'pagos') h += vistaPT();
   else if (S.vista === 'banda') h += vistaBanda();
+  else if (S.vista === 'bandas') h += esBanda() ? '' : vistaBandas();
   else if (S.vista === 'ficha') h += vistaFicha();
   else h += vistaFechas();
   pintar(m, h, suave);

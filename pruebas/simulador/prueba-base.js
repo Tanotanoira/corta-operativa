@@ -425,6 +425,35 @@ if (tiene('opResp_')) intento('responsables y reemplazo', () => {
   ok(!ve(B.links.ana, 'S02'), 'al sacarla, Ana deja de ver S02');
 });
 
+if (tiene('opBanda_')) intento('bandas y seguros fijos', () => {
+  const B = require('./base-prueba').armar(), corre = c => require('vm').runInContext(c, B.ctx), A = B.links.ana, BE = B.links.beto, T = B.links.tano;
+  const op = (k, x) => r0(B.sync(k, Object.assign({ tipo: 'banda', sumar: [], sacar: [] }, x))), ver = (k, art) => B.api(k, { op: 'bandas' }).bandas.find(b => b.artista === art);
+  const m = (nombre, dni, mas) => Object.assign({ nombre: nombre, dni: dni, nac: '1999-03-04', pais: 'Argentina', rol: 'Banda' }, mas);
+  const r = op(BE, { artista: 'Los Nuevos', nueva: true, sumar: [m('Uma Primera', '40.111.222'), m('Dos Segundo', '41222333', { rol: 'Management' }), { nombre: 'Tres Tercero' }] });
+  ok(r.estado === 'ok', 'cualquiera del equipo añade una banda con sus integrantes' + (r.msg ? ' → ' + r.msg : ''));
+  const b = ver(A, 'Los Nuevos'); ok(b && b.fijos.length === 3 && b.fijos[0].completo && b.fijos[1].rol === 'Management' && !b.fijos[2].completo, 'queda en la lista y avisa a quién le faltan datos');
+  ok(!/40111222|41222333|1999/.test(JSON.stringify(B.api(A, { op: 'bandas' }))) && !B.tabla('Historial app').some(x => /40111222|40\.111|1999/.test(JSON.stringify(x))), 'los DNI y nacimientos no vuelven a la app ni quedan en el historial');
+  const st = B.tabla('Base de staff').find(x => x['Nombre y apellido'] === 'Uma Primera'); ok(st && st.DNI === '40111222' && st['Fecha de nacimiento'] === '04/03/1999' && st.Nacionalidad === 'Argentina', 'la persona queda en la Base de staff con sus datos para el seguro' + (st ? '' : ' (no está)') + ' ' + (st && st['Fecha de nacimiento']));
+  // los shows del artista
+  const S = B.ss.getSheetByName('Shows'), e = B.enc('Shows'); S.getRange(4, e.indexOf('Artista') + 1).setValue('Los Nuevos'); corre("subirVer_('base'); subirVer_('fin'); sincronizarStaff_()");
+  const f = B.api(A, { op: 'datos' }).datos.fechas.find(x => x.id === 'S01'); ok(['Uma Primera', 'Dos Segundo', 'Tres Tercero'].every(n => f.staff.some(x => x.nombre === n && x.conf === 'Sí')), 'entran solos y confirmados en el staff de los shows de la banda, como La Grecia');
+  const sg = B.api(A, { op: 'seguro', show: 'S01' }); ok(sg.ok && sg.seguro.n >= 3 && sg.seguro.faltan.indexOf('Tres Tercero') >= 0 && sg.seguro.faltan.indexOf('Uma Primera') < 0, 'y en la planilla del seguro, marcando a quién le faltan datos' + (sg.ok ? '' : ' → ' + sg.msg));
+  // validaciones: nada a medias
+  const antes = B.tabla('Base de staff').length, err = (x, re, t) => { const z = op(T, x); ok(z.estado === 'error' && re.test(z.msg) && B.tabla('Base de staff').length === antes, t + ' → ' + z.msg); };
+  err({ artista: 'Otra Banda', nueva: true, sumar: [m('Bien Cargado', '42333444'), m('Mal Cargado', '123')] }, /Mal Cargado.*DNI/, 'un DNI mal escrito frena todo y no guarda nada');
+  err({ artista: 'Otra Banda', nueva: true, sumar: [m('Solo Nombre', '42333445', { nac: '2031-01-01' })] }, /nacimiento/, 'fecha de nacimiento imposible');
+  err({ artista: 'Otra Banda', nueva: true, sumar: [m('Pepe', '42333446')] }, /nombre y apellido/, 'sin apellido');
+  err({ artista: 'Otra Banda', nueva: true, sumar: [m('Uno Igual', '42333447'), m('Otro Igual', '42333447')] }, /repetido/, 'dos con el mismo DNI');
+  err({ artista: 'Otra Banda', nueva: true, sumar: [m('Impostora Prueba', '40111222')] }, /ya está cargado a nombre de Uma Primera/, 'un DNI que ya es de otra persona');
+  err({ artista: 'Otra Banda', nueva: true, sumar: [m('Uma Primera', '49999999')] }, /otro DNI/, 'no pisa el DNI ya cargado de alguien');
+  err({ artista: 'los nuevos', nueva: true, sumar: [m('Cuatro Cuarto', '42333448')] }, /ya está cargada/, 'no duplica una banda aunque cambien las mayúsculas');
+  ok(op(T, { artista: 'Con Pasaporte', nueva: true, sumar: [m('Ana Extranjera', 'AB123456', { pais: 'Uruguay' })] }).estado === 'ok', 'con otra nacionalidad acepta pasaporte');
+  // completar y permisos
+  ok(op(BE, { artista: 'Los Nuevos', sumar: [m('Tres Tercero', '43444555')] }).estado === 'ok' && ver(BE, 'Los Nuevos').fijos.length === 3 && ver(BE, 'Los Nuevos').fijos[2].completo, 'quien la cargó completa los datos que faltaban, sin duplicar a la persona');
+  op(T, { artista: 'De Tano', nueva: true, sumar: [m('Zoe Zeta', '44555666')] }); ok(op(BE, { artista: 'De Tano', sacar: ['Zoe Zeta'] }).estado === 'error' && ver(BE, 'De Tano').edita === false, 'una banda ya cargada no la cambia cualquiera');
+  ok(op(BE, { artista: 'Los Nuevos', sacar: ['Dos Segundo'] }).estado === 'ok' && ver(A, 'Los Nuevos').fijos.map(x => x.n).join() === 'Uma Primera,Tres Tercero' && B.tabla('Base de staff').some(x => x['Nombre y apellido'] === 'Dos Segundo'), 'sacar a alguien lo saca de los fijos y no borra sus datos');
+});
+
 if (tiene('formatoAlta_')) intento('formato que la Base no acepta (S29)', () => {
   const B = require('./base-prueba').armar(), corre = c => require('vm').runInContext(c, B.ctx);
   corre("['Shows','Giras'].forEach(n => { const s = base_().getSheetByName(n), k = encab_(s).indexOf('Formato') + 1; s.getRange(4, k, s.getMaxRows() - 3, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Show propio', 'Festival'], true).setAllowInvalid(false).build()); })");
