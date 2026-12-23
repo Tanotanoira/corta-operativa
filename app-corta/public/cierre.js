@@ -117,7 +117,7 @@ function vistaConta() {
 /* ---------- Más ---------- */
 function vistaMas() {
   const xs = S.extra || [];
-  return (S.datos && S.datos.yo.esTano ? '<div class="card"><button class="stf" data-v="panel"><span class="fila" style="gap:12px">' + svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>') + '<span>Panel</span></span><span class="t2">></span></button></div>' : '') +
+  return quienSoy() + (S.datos && S.datos.yo.esTano ? '<div class="card"><button class="stf" data-v="panel"><span class="fila" style="gap:12px">' + svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>') + '<span>Panel</span></span><span class="t2">></span></button></div>' : '') +
     '<div class="card">' + xs.map(t => '<button class="stf" data-v="' + t[0] + '"><span class="fila" style="gap:12px">' + t[2] + '<span>' + t[1] + '</span></span><span class="t2">›</span></button>').join('') +
     '<button class="stf" data-v="pend"><span class="fila" style="gap:12px">' + ICO.nube + '<span>Por subir</span></span><span class="t2">' + (S.cola.length ? S.cola.length + ' ›' : '›') + '</span></button>' +
     (esBanda() ? '' : '<button class="stf" data-v="bandas"><span class="fila" style="gap:12px">' + svg('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>') + '<span>Bandas: integrantes y seguro fijo</span></span><span class="t2">›</span></button>') +

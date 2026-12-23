@@ -12,7 +12,7 @@ function pendientes(f) {
   if (f.nuevo) return []; // fecha sin subir: todavía no tiene pendientes en la Base
   const cfg = S.datos.pendCfg || [], reg = (S.datos.pend || {})[f.id] || {};
   const xs = (f.reqs || []).map(q => { const c = cfg.find(y => y.i === q.r) || { g: 'Técnica', dias: null }, g = reg[q.r] || {}; return { r: q.r, v: q.v || 'No', d: q.d || '', resp: g.resp || '', vence: g.vence || '', g: c.g, dias: c.dias, extra: false, staff: esDeStaff(q.r) }; })
-    .concat(cfg.filter(c => c.extra && !(c.soloPropios && /festival/i.test(f.formato || ''))).map(c => { const g = reg[c.i] || {}; return { r: c.i, v: g.v || 'No', d: g.d || '', resp: g.resp || '', vence: g.vence || '', g: c.g, dias: c.dias, extra: true, siempre: !!c.siempre, porFecha: !!c.porFecha, staff: false }; }));
+    .concat(cfg.filter(c => c.extra && !(c.soloPropios && festivalAjeno(f))).map(c => { const g = reg[c.i] || {}; return { r: c.i, v: g.v || 'No', d: g.d || '', resp: g.resp || '', vence: g.vence || '', g: c.g, dias: c.dias, extra: true, siempre: !!c.siempre, porFecha: !!c.porFecha, staff: false }; }));
   S.cola.forEach(o => { if (o.op.tipo === 'pendiente' && o.op.show === f.id) { const x = xs.find(y => y.r === o.op.i); if (x) Object.assign(x, o.op.cambios, { pend: true }); } });
   // staff: misma regla que la Base, con lo que todavía no se subió
   const st = staffVista(f);

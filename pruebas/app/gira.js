@@ -24,7 +24,7 @@ const log = [], errs = []; const ok = (c, m) => log.push((c ? 'OK   ' : 'FALLA '
   ok(/Link de Integrante Demo/.test(await p.innerText('#main')) && await p.$('[data-copiar*="#k=banda"]') !== null, 'Más → Banda: link para un integrante');
   // vista del integrante
   const q = await c.newPage(); q.on('pageerror', e => errs.push(e.message));
-  await q.goto(URL + '/#k=bandabandabandabandabanda'); await q.waitForFunction(() => S.datos && S.ult, null, { timeout: 20000 }); await q.waitForTimeout(500);
+  await q.goto(URL + '/#k=bandabandabandabandabanda'); await q.click('[data-per="cambiar"]'); await q.waitForFunction(() => typeof S !== 'undefined' && S.datos && S.datos.yo.banda && S.ult, null, { timeout: 20000 }); await q.waitForTimeout(500);
   const nav = await q.$$eval('#nav button', xs => xs.map(x => x.dataset.v));
   ok(nav.join(',') === 'hoy,fechas', 'el integrante ve solo Hoy y Fechas: ' + nav.join(','));
   ok(await q.evaluate(() => S.datos.fechas.every(f => f.artista === 'Los Ejemplos' && !f.staff.length && !f.contactos.length)), 'solo su banda, sin staff ni contactos');

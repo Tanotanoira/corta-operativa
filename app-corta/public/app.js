@@ -159,7 +159,7 @@ function instalada() { return window.matchMedia('(display-mode: standalone)').ma
  * suave = redibujo automático (sincronización): si alguien está escribiendo, no se le toca la pantalla. */
 let claveAntes = '';
 function pintar(m, h, suave) {
-  const clave = [S.vista, S.vista === 'buscar' ? 'b' : '', S.alta ? S.alta.modo + S.alta.rev : '', S.post, S.ped ? 'ed' + S.ped.rev : '', S.pModo, S.pDia, S.pMes, S.show, S.tab, S.artGasto, S.agregando, S.formN, S.ed ? S.ed.clave + S.ed.parte : '', S.pen, S.lugEd, S.contEd, S.hoyDia, S.tF, S.adjLink, S.finEd, S.finV, S.fF, S.anio, S.invEd, S.invExp, S.cobEd, S.mapaVer, S.bf ? 'bf' + S.bf.ms.length + S.bf.sacar.length : ''].join('|'), misma = clave === claveAntes, act = document.activeElement;
+  const clave = [S.vista, S.vista === 'buscar' ? 'b' : '', S.alta ? S.alta.modo + S.alta.rev : '', S.post, S.ped ? 'ed' + S.ped.rev : '', S.pModo, S.pDia, S.pMes, S.show, S.tab, S.artGasto, S.agregando, S.formN, S.ed ? S.ed.clave + S.ed.parte : '', S.pen, S.lugEd, S.contEd, S.hoyDia, S.tF, S.adjLink, S.finEd, S.finV, S.fF, S.anio, S.invEd, S.invExp, S.cobEd, S.mapaVer, S.bf ? 'bf' + S.bf.ms.length + S.bf.sacar.length : '', S.pideLink ? 'pl' : '', S.linkOtro ? 'lo' + (S.linkOtro.nombre || '') : ''].join('|'), misma = clave === claveAntes, act = document.activeElement;
   if (suave && misma && act && m.contains(act) && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName)) return;
   const campos = misma ? [...m.querySelectorAll('input[id],select[id],textarea[id],#gPrev')] : [];
   const det = m.querySelector('.det'), y = misma && det ? det.scrollTop : 0;
@@ -199,12 +199,13 @@ function render(suave) {
   if (!S.k || S.authMal) {
     pintar(m, h + (S.authMal ? '<div class="banner"><b>Link no válido.</b> ' + esc(S.authMal) + '</div>' : '') +
       '<div class="card"><div class="t1">Entrá con tu link personal</div><div class="t2" style="margin:6px 0 10px">Te lo pasa Tano por WhatsApp. Copialo entero y pegalo acá (se pide una sola vez por teléfono). Funciona como contraseña: no lo compartas.</div>' +
-      '<input id="linkIn" placeholder="https://app.cortaproducciones.ar/#k=…" autocomplete="off" autocapitalize="off"><button class="btn p" data-a="entrar" style="width:100%;margin-top:10px">Entrar</button></div>', suave);
+      '<input id="linkIn" aria-label="Tu link personal" placeholder="https://app.cortaproducciones.ar/#k=…" autocomplete="off" autocapitalize="off"><button class="btn p" data-a="entrar" style="width:100%;margin-top:10px">Entrar</button></div>', suave);
     return;
   }
   if (esIOS() && !instalada() && S.vista === 'hoy' && !(() => { try { return Number(localStorage.getItem('iosHasta') || 0) > Date.now(); } catch (e) { return false; } })()) h += '<div class="banner ios"><b>En iPhone, instalá la app</b> para no perder lo que guardás sin señal: <button class="btn s p" data-a="copiarLink">Copiar mi link</button> → Compartir → Agregar a inicio → abrila y pegá el link. <button class="enl" data-a="ocultarIos">Ahora no</button></div>';
   else if (!instalada() && S.instalar) h += '<div class="banner info">Instalá la app en este dispositivo: queda con su ícono y funciona sin señal. <button class="btn s p" data-a="instalar">Instalar</button></div>';
   if (problemas && S.vista !== 'pend') h += '<div class="banner">Hay <b>' + problemas + '</b> cambio' + (problemas > 1 ? 's' : '') + ' para revisar. <button class="btn s" data-v="pend">Ver</button></div>';
+  h += avisoPersona(); // persona.js
   if (!S.datos) { pintar(m, h + '<div class="vacio">' + (S.online ? '<div class="esq" aria-hidden="true"><i></i><i></i><i></i></div>Bajando tus fechas… la primera vez tarda unos segundos.' : 'Sin señal y todavía no hay nada guardado. Abrila una vez con internet.') + '</div>', suave); return; }
 
   if (S.vista === 'fin') { S.vista = 'fechas'; S.modo = 'fin'; } // el viejo acceso directo lleva a Fechas → Finalizados
@@ -366,7 +367,7 @@ function tarjeta(f) {
       '<div class="t1">' + esc(f.venue || SIN_LUGAR) + '</div>' +
       '<div class="t2">' + esc(f.cat === 'Corta Producciones' ? f.artista + ' · Corta' : f.artista) + (f.ciudad ? ' · ' + esc(f.ciudad) : '') + '</div>' +
       '<span class="chip ' + (f.estado === 'Confirmado' ? 'ok' : 'warn') + '">' + esc(f.estado || 'A confirmar') + '</span>' +
-      (g ? '<span class="chip">' + esc(f.gira) + '</span>' : '') + (f.formato ? '<span class="chip">' + esc(f.formato) + '</span>' : '') +
+      (g ? '<span class="chip">' + esc(f.gira) + '</span>' : '') + (f.formato ? '<span class="chip">' + esc(formatoTxt(f)) + '</span>' : '') +
       (pend ? '<span class="chip n">⏳ sin subir</span>' : '') +
       (p !== null ? '<div class="barra"><i style="width:' + Math.round(p) + '%"></i></div>' : '') + '</div></div></div>';
 }
@@ -390,7 +391,7 @@ function vistaShow() {
   h += cardImportante(f) + cardCobro(f) + cardPendientes(f) + cardHosp(f) + cardLugar(f);
   h += '<h2 class="sec">Datos</h2><div class="card">' +
     kv('Fecha', d ? DIAS[d.getDay()] + ' ' + d.toLocaleDateString('es-AR') : f.fechaTxt || (f.estado === 'A confirmar' ? 'A confirmar' : '[A COMPLETAR]')) + kv('Ciudad', f.ciudad) + kv('ID', f.id + (g ? ' · ' + f.gira + ' ' + (g.nombre || '') : '')) +
-    kv('Estado', f.estado) + kv('Formato', f.formato) + kvResp(f) + kvAcceso(f) + '</div>';
+    kv('Estado', f.estado) + kv('Formato', formatoTxt(f)) + kvResp(f) + kvAcceso(f) + '</div>';
   h += '<div class="links">' + (f.hdr ? '<a href="' + esc(f.hdr) + '" target="_blank">Hoja de ruta (Drive)</a>' : '') + (f.staffUrl ? '<a href="' + esc(f.staffUrl) + '" target="_blank">Planilla de staff</a>' : '') +
     (f.conta ? '<a href="' + esc(f.conta) + '" target="_blank">Liquidación (Sheets)</a>' : '') + botonLiq(f.id) + botonAvance(f) + '</div>' + avanceInfo(f);
   h += pieShow(f);
@@ -437,7 +438,7 @@ function tabStaff(f) {
 /** Resumen para mandar por WhatsApp. No lleva arreglo, liquidación ni teléfonos. */
 function resumenShow(f) {
   const st = staffVista(f).filter(x => x.nombre && x.conf !== 'No' && x.conf !== 'No va');
-  return ['*' + f.artista + (f.venue ? ' · ' + f.venue : '') + '*', fechaCorta(f) + (f.ciudad ? ' · ' + f.ciudad : ''), f.formato ? 'Formato: ' + f.formato : '',
+  return ['*' + f.artista + (f.venue ? ' · ' + f.venue : '') + '*', fechaCorta(f) + (f.ciudad ? ' · ' + f.ciudad : ''), f.formato ? 'Formato: ' + formatoTxt(f) : '',
     st.length ? '\nStaff:\n' + st.map(x => '- ' + x.puesto + ': ' + x.nombre + (x.conf === 'Sí' ? '' : ' (a confirmar)')).join('\n') : '', lugar(f) ? '\nMapa: ' + mapa(f) : '', f.hdr ? 'Hoja de ruta: ' + f.hdr : ''].filter(Boolean).join('\n');
 }
 function kv(k, v) { return v ? '<div class="kv"><span>' + esc(k) + '</span><span style="text-align:right">' + esc(v) + '</span></div>' : ''; }
@@ -611,7 +612,7 @@ document.addEventListener('click', async e => {
   if (a === 'entrar') {
     const v = ($('#linkIn').value || '').trim(), m = /k=([A-Za-z0-9]{24,})/.exec(v) || /^([A-Za-z0-9]{24,})$/.exec(v);
     if (!m) { toast('Eso no parece tu link. Copialo entero del WhatsApp.'); return; }
-    S.k = m[1]; S.authMal = ''; S.datos = null; await DB.set('k', S.k); await DB.set('datos', null); render(); sincronizar(); return;
+    await cambiarPersona(m[1]); return;
   }
   if (a === 'copiarLink') { const l = location.origin + '/#k=' + S.k; try { await navigator.clipboard.writeText(l); toast('Link copiado. Ahora: Compartir → Agregar a inicio.'); } catch (err) { prompt('Copiá tu link:', l); } return; }
   if (a === 'ocultarIos') { try { localStorage.setItem('iosHasta', String(Date.now() + 7 * 864e5)); } catch (err) {} render(); return; }
@@ -683,7 +684,12 @@ function cargarVisitas() {
 async function inicio() {
   await DB.abrir();
   const m = /[#&]k=([A-Za-z0-9]+)/.exec(location.hash);
-  if (m) { await DB.set('k', m[1]); history.replaceState(null, '', '/'); }
+  if (m) {
+    const ant = await DB.get('k'), d = await DB.get('datos');
+    if (ant && ant !== m[1] && d && d.yo) S.linkOtro = { k: m[1] }; // este dispositivo ya es de alguien: no se cambia de persona sin preguntar (persona.js)
+    else await DB.set('k', m[1]);
+    history.replaceState(null, '', '/');
+  }
   cargarVisitas(); // Cloudflare Web Analytics: recién ahora, con la clave ya fuera de la dirección
   S.k = (await DB.get('k')) || '';
   S.datos = (await DB.get('datos')) || null;
@@ -695,6 +701,7 @@ async function inicio() {
   render();
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  mirarLinkOtro();
   sincronizar();
   setInterval(() => { if (navigator.onLine && (S.cola.length || Date.now() - (S.ult ? S.ult.getTime() : 0) > 5 * 60000)) sincronizar(); }, 60000);
 }

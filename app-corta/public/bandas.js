@@ -7,7 +7,9 @@ async function cargarBandas() {
   if (S.bfCarg) return; S.bfCarg = true;
   try { const r = await api({ op: 'bandas' }, 60000); if (r.ok) { S.bandas = r.bandas; S.bfMsg = ''; await DB.set('bandas', r.bandas); } else S.bfMsg = r.msg || 'No pude traer las bandas.'; }
   catch (e) { S.bfMsg = 'Hace falta señal para ver las bandas.'; if (!S.bandas) S.bandas = (await DB.get('bandas')) || null; }
-  S.bfCarg = false; S.bfLeido = true; if (S.vista === 'bandas') render(true);
+  S.bfCarg = false; S.bfLeido = true;
+  if (S.vista === 'alta' && S.alta) { leerAlta(); S.alta.rev++; }
+  if (S.vista === 'bandas' || S.vista === 'alta') render(true);
 }
 /** Bandas de la Base más lo que todavía no se subió. */
 function bandasVista() {
@@ -38,7 +40,7 @@ function vistaBandas() {
 function formBanda() {
   const F = S.bf, e = F.err || {}, roles = [...new Set(['Banda', 'Management'].concat(S.datos.puestos || []))];
   const inp = (k, c, t, tipo, extra) => { const id = 'bf_' + k + '_' + c, mal = e.k === k && e.c === c; return '<div><label for="' + id + '">' + t + '</label><input id="' + id + '" type="' + tipo + '" value="' + esc(F.ms[k][c]) + '" ' + (extra || '') + (mal ? ' class="err" aria-invalid="true"' : '') + '>' + (mal ? '<div class="errm">' + esc(e.msg) + '</div>' : '') + '</div>'; };
-  let h = '<button class="volver" data-bf="salir">‹ Bandas</button><h2>' + (F.nueva ? 'Añadir banda' : esc(F.artista)) + '</h2>';
+  let h = '<button class="volver" data-bf="salir">‹ ' + (F.desdeAlta ? 'Nueva fecha' : 'Bandas') + '</button><h2>' + (F.nueva ? 'Añadir banda' : esc(F.artista)) + '</h2>';
   if (F.nueva) h += '<div class="card"><label for="bf_art" style="margin-top:0">Nombre de la banda o artista</label><input id="bf_art" value="' + esc(F.artista) + '" autocomplete="off" maxlength="60"' + (e.c === 'art' ? ' class="err" aria-invalid="true"' : '') + '>' + (e.c === 'art' ? '<div class="errm">' + esc(e.msg) + '</div>' : '') + '</div>';
   if (F.fijos.length) h += '<h2 class="sec">Ya están fijos</h2><div class="card">' + F.fijos.map(x => { const s = F.sacar.indexOf(x.n) >= 0; return '<div class="kv"><span style="color:' + (s ? 'var(--mut);text-decoration:line-through' : 'var(--tx)') + '">' + esc(x.n) + (x.completo || s ? '' : ' <span class="chip warn" style="margin:0">Faltan datos</span>') + '</span><span style="display:flex;gap:6px">' + (x.completo || s || F.ms.some(m => igualN(m.nombre, x.n)) ? '' : '<button class="btn s" data-bf="completar" data-x="' + esc(x.n) + '">Completar</button>') + '<button class="btn s' + (s ? '' : ' peligro') + '" data-bf="sacar" data-x="' + esc(x.n) + '">' + (s ? 'Dejar' : 'Sacar') + '</button></span></div>'; }).join('') +
     (F.sacar.length ? '<p class="t2">Deja de sumarse a los shows nuevos. En los que ya está cargado, sacalo desde Staff.</p>' : '') + '</div>';
@@ -79,7 +81,7 @@ document.addEventListener('click', async ev => {
   if (a === 'nueva') { S.bf = { nueva: true, artista: '', fijos: [], sacar: [], ms: [vacioBf()] }; render(); window.scrollTo(0, 0); $('#bf_art').focus(); return; }
   if (a === 'editar') { const b = bandasVista().find(y => y.artista === x); if (!b) return; S.bf = { nueva: false, artista: b.artista, fijos: b.fijos, sacar: [], ms: b.fijos.length ? [] : [vacioBf()] }; render(); window.scrollTo(0, 0); return; }
   if (!F) return;
-  if (a === 'salir') { if (F.ms.some(usadoBf) && !confirm('¿Salir sin guardar? Se pierde lo que escribiste.')) return; S.bf = null; render(); return; }
+  if (a === 'salir') { if (F.ms.some(usadoBf) && !confirm('¿Salir sin guardar? Se pierde lo que escribiste.')) return; S.bf = null; if (F.desdeAlta) volverAlAlta(); else render(); return; }
   if (a === 'mas') { F.ms.push(vacioBf()); render(); const n = document.getElementById('bf_' + (F.ms.length - 1) + '_nombre'); if (n) { n.scrollIntoView({ block: 'center' }); n.focus(); } return; }
   if (a === 'quitar') { F.ms.splice(+x, 1); S.formN++; render(); return; }
   if (a === 'completar') { const f = F.fijos.find(y => y.n === x); F.ms.push(Object.assign(vacioBf(), { nombre: x, rol: f ? f.rol : 'Banda', fijo: true })); render(); const n = document.getElementById('bf_' + (F.ms.length - 1) + '_dni'); if (n) { n.scrollIntoView({ block: 'center' }); n.focus(); } return; }
@@ -89,7 +91,7 @@ document.addEventListener('click', async ev => {
     const ms = F.ms.filter(usadoBf), faltan = ms.filter(m => !m.dni || !m.nac || !m.pais).map(m => m.nombre);
     if (faltan.length && !confirm('A ' + faltan.join(', ') + (faltan.length === 1 ? ' le faltan' : ' les faltan') + ' datos para el seguro. ¿Guardar igual y completarlo después?')) return;
     const op = { uid: uid(), tipo: 'banda', artista: F.artista, nueva: F.nueva, sacar: F.sacar, sumar: ms.map(m => ({ nombre: m.nombre.replace(/\s+/g, ' '), dni: m.dni, nac: m.nac, pais: m.pais, rol: m.rol, tel: m.tel })) };
-    S.bf = null; window.scrollTo(0, 0);
+    S.bf = null; window.scrollTo(0, 0); if (F.desdeAlta) volverAlAlta(op.artista);
     await encolar(op, 'Banda ' + op.artista + (ms.length ? ' · ' + ms.map(m => m.nombre).join(', ') : '') + (op.sacar.length ? ' · sin ' + op.sacar.join(', ') : ''));
     toast('Guardado. En menos de una hora entran en el staff de los shows ya cargados.');
   }

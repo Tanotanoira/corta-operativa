@@ -20,7 +20,7 @@ function aplicarAltas() {
   let fs = S.srv.fechas.slice();
   const gs = Object.assign({}, S.srv.giras);
   const nueva = (op, x, gira, art) => {
-    const tipo = gira ? 'Gira' : (S.datos.yo.esTano && op.tipoShow) || 'Producción';
+    const tipo = gira ? 'Gira' : op.tipoShow || 'Producción';
     return { id: x.cid, nuevo: true, gira: gira || '', fecha: x.fecha || '', fechaTxt: '', artista: art, venue: x.venue || '', ciudad: x.ciudad || '', formato: x.formato || '',
       estado: x.estado || 'A confirmar', tipo: tipo, cat: ['Producción', 'Booking'].indexOf(tipo) >= 0 ? 'Corta Producciones' : art,
       resp: [yo], respP: yo, falta: '', pct: '', notas: '', reqs: [], hdr: '', hdrId: '', staffUrl: '', contactos: [], clave: '', staff: [], lug: '', equipo: [yo] };
@@ -73,7 +73,25 @@ const puedeSumarAGira = g => S.datos.yo.esTano || g.nuevo || S.datos.fechas.some
 
 /* ---------- Pantalla de alta ---------- */
 
-const ALTA_EST = ['A confirmar', 'Confirmado'], ALTA_TIPOS = ['Management', 'Producción', 'Booking'];
+const ALTA_EST = ['A confirmar', 'Confirmado'], ALTA_DE = [['Producción', 'Corta Producciones'], ['Management', 'Management'], ['Booking', 'Booking']];
+/** Corta: siempre propio. Management: puede ser propio o un festival de otro. En la Base, "Festival propio" es Festival + Tipo Producción. */
+const formatosDe = de => de === 'Producción' ? ['Show propio', 'Festival propio'] : ['', 'Show propio', 'Festival'];
+const esDeCorta = f => ['Producción', 'Booking'].indexOf(f.tipo) >= 0;
+const formatoTxt = f => f.formato === 'Festival' && f.tipo === 'Producción' ? 'Festival propio' : f.formato || '';
+const festivalAjeno = f => /festival/i.test(f.formato || '') && !esDeCorta(f);
+/** Las bandas de management: las cargadas en Bandas y las que ya tienen shows de management. */
+function bandasMgmt() {
+  const out = []; bandasVista().map(b => b.artista).concat(S.datos.fechas.filter(f => f.artista && !esDeCorta(f)).map(f => f.artista), Object.values(S.datos.giras).map(g => g.artista), S.alta.v.aBan && S.alta.v.aBan !== '+' ? [S.alta.v.aBan] : []).forEach(a => { if (a && !out.some(x => igualN(x, a))) out.push(a); });
+  return out.sort((x, y) => x.localeCompare(y, 'es'));
+}
+function campoDe(arts, yo) {
+  const de = S.alta.v.aDe || '';
+  let h = '<label id="aDeL" style="margin-top:0">¿De quién es el show?</label><div class="seg" id="aDe" role="group" aria-labelledby="aDeL" tabindex="-1">' + ALTA_DE.filter(x => yo.esTano || x[0] !== 'Booking').map(x => '<button data-al-de="' + x[0] + '" aria-pressed="' + (de === x[0]) + '" class="' + (de === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>';
+  if (de === 'Management') h += '<label for="aBan">Banda</label><select id="aBan"><option value="">Elegí la banda</option>' + bandasMgmt().map(x => '<option' + (igualN(S.alta.v.aBan, x) ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '<option value="+">+ Añadir banda</option></select>';
+  else if (de) h += campoArt(arts);
+  return h;
+}
+const campoArt = arts => '<label for="aArt">Artista</label><input id="aArt" list="aArts" value="' + valA('aArt') + '" placeholder="Elegí o escribí" autocomplete="off"><datalist id="aArts">' + arts.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist>';
 
 /* Borrador: si te interrumpen a mitad de una alta, lo escrito queda guardado en el teléfono */
 const BORR_ALTA = 'borradorAlta';
@@ -90,7 +108,7 @@ function abrirAlta(gid) {
   S.volverAlta = S.vista === 'show' ? S.volverA : S.vista;
   if (S.vista !== 'alta') history.pushState({ alta: 1 }, '');
   S.vista = 'alta'; render(); window.scrollTo(0, 0);
-  const i = $(gid ? '#aF0' : '#aArt'); if (i && !('ontouchstart' in window)) i.focus();
+  const i = $(gid ? '#aF0' : '#aArt'); if (!S.bfLeido) cargarBandas(); if (i && !('ontouchstart' in window)) i.focus();
 }
 
 /** Guarda lo escrito antes de redibujar (sumar / sacar renglones, cambiar de modo). */
@@ -118,7 +136,7 @@ function vistaAlta() {
   } else h += '<div class="seg" role="tablist">' + [['fecha', 'Fecha suelta'], ['gira', 'Gira']].map(x => '<button role="tab" aria-selected="' + (a.modo === x[0]) + '" data-al-modo="' + x[0] + '" class="' + (a.modo === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>';
   h += '<div class="card">';
   if (a.modo !== 'sumar') {
-    h += '<label for="aArt">Artista</label><input id="aArt" list="aArts" value="' + valA('aArt') + '" placeholder="Elegí o escribí" autocomplete="off"><datalist id="aArts">' + arts.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist>';
+    h += a.modo === 'fecha' ? campoDe(arts, yo) : campoArt(arts);
   }
   if (a.modo === 'gira') {
     h += '<label for="aNom">Nombre de la gira</label><input id="aNom" value="' + valA('aNom') + '" placeholder="Ej.: Gira Costa 2027" autocomplete="off"></div>';
@@ -129,11 +147,10 @@ function vistaAlta() {
   } else {
     h += campoFecha(0);
     h += '<div class="r2i"><div><label for="aEst">Estado</label><select id="aEst">' + ALTA_EST.map(x => '<option' + ((S.alta.v.aEst || 'A confirmar') === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></div>' +
-      '<div><label for="aForm">Formato <span class="opc">(opcional)</span></label><select id="aForm">' + ['', 'Show propio', 'Festival'].map(x => '<option value="' + x + '"' + ((S.alta.v.aForm || '') === x ? ' selected' : '') + '>' + (x || 'Sin definir') + '</option>').join('') + '</select></div></div>';
-    if (a.modo === 'fecha' && yo.esTano) h += '<label for="aTipo">Tipo</label><select id="aTipo">' + ALTA_TIPOS.map(x => '<option' + ((S.alta.v.aTipo || 'Management') === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>';
+      '<div><label for="aForm">Formato <span class="opc">' + (a.modo === 'fecha' && S.alta.v.aDe === 'Producción' ? '' : '(opcional)') + '</span></label><select id="aForm">' + formatosDe(a.modo === 'fecha' ? S.alta.v.aDe : '').map(x => '<option value="' + x + '"' + ((S.alta.v.aForm || '') === x ? ' selected' : '') + '>' + (x || 'Sin definir') + '</option>').join('') + '</select></div></div>';
     h += '</div>';
   }
-  h += '<p class="t2 nota-alta">Sin fecha queda <b>a confirmar</b>. Quedás como Responsable' + (yo.esTano ? '' : ' (el Tipo y los responsables los ajusta Tano)') + '; la hoja de ruta y el staff se crean solos cuando se sube. Sin señal queda guardado en el teléfono.</p>';
+  h += '<p class="t2 nota-alta">Sin fecha queda <b>a confirmar</b>. Quedás como Responsable' + (a.modo === 'fecha' && S.alta.v.aDe === 'Management' ? '; la liquidación la ve solo Tano' : '') + '; la hoja de ruta y el staff se crean solos cuando se sube. Sin señal queda guardado en el teléfono.</p>';
   h += '<div class="guardar"><button class="btn" data-al="cerrar">Cancelar</button><button class="btn p" data-al="guardar">' + (a.modo === 'gira' ? 'Guardar gira' : 'Guardar fecha') + '</button></div></div>';
   return h;
 }
@@ -151,11 +168,13 @@ async function guardarAlta(btn) {
     desc = 'Gira nueva · ' + op.artista + ' · ' + (op.nombre || 'Gira') + ' (' + fs.length + (fs.length === 1 ? ' fecha' : ' fechas') + ')';
   } else {
     const x = fila(0);
-    if (a.modo === 'fecha' && !v('aArt')) { marcarFalta(['#aArt'], 'Poné el artista.'); return; }
+    const de = v('aDe'), art = de === 'Management' ? v('aBan').replace(/^\+$/, '') : v('aArt');
+    if (a.modo === 'fecha' && !de) { marcarFalta(['#aDe'], 'Elegí si es de Corta o de management.'); return; }
+    if (a.modo === 'fecha' && !art) { marcarFalta([de === 'Management' ? '#aBan' : '#aArt'], de === 'Management' ? 'Elegí la banda.' : 'Poné el artista.'); return; }
     if (a.modo === 'sumar' && !(x.fecha || x.venue || x.ciudad)) { marcarFalta(['#aF0'], 'Cargá el día, la ciudad o el lugar.'); return; }
     op = Object.assign({ uid: uid(), tipo: 'fecha', accion: 'crear' }, x, { estado: v('aEst') || 'A confirmar', formato: v('aForm') });
     if (a.modo === 'sumar') { op.gira = a.gid; const g = S.datos.giras[a.gid]; desc = 'Fecha nueva en ' + (g ? g.nombre || g.gid : a.gid) + ' · ' + (x.venue || x.ciudad || 'a confirmar') + ' · ' + fechaTxt(x); }
-    else { op.artista = v('aArt'); if (yo.esTano) op.tipoShow = v('aTipo') || 'Management'; desc = 'Fecha nueva · ' + op.artista + ' · ' + (x.venue || 'a confirmar') + ' · ' + fechaTxt(x); }
+    else { op.artista = art; op.tipoShow = de; desc = 'Fecha nueva · ' + op.artista + ' · ' + (x.venue || 'a confirmar') + ' · ' + fechaTxt(x); }
   }
   if (btn) btn.disabled = true;
   borradorGuardar(BORR_ALTA, null);
@@ -244,7 +263,7 @@ function vistaShowNuevo(f) {
   return (ancho() ? '' : '<button class="volver" data-a="volver">‹ ' + esc(TITULOS[S.volverA] || 'Fechas') + '</button>') +
     '<div class="cab">' + avatar(f.cat || f.artista, 54) + '<div><h2>' + esc(f.venue || SIN_LUGAR) + '</h2><div class="t2">' + esc(f.artista) + (f.ciudad ? ' · ' + esc(f.ciudad) : '') + '</div></div></div>' +
     '<div class="banner info">' + (f.subido ? 'Ya está en la Base como <b>' + esc(f.id) + '</b>. Actualizando…' : subiendo ? 'Subiendo a la Base…' : '<b>⏳ Sin subir.</b> Cuando se suba vas a poder cargar staff, pendientes y hoja de ruta.') + '</div>' +
-    '<div class="card">' + kv('Fecha', d ? DIAS[d.getDay()] + ' ' + d.toLocaleDateString('es-AR') : 'A confirmar') + kv('Ciudad', f.ciudad) + kv('Gira', g ? g.nombre || g.gid : '') + kv('Estado', f.estado) + kv('Formato', f.formato) + kv('Responsable', f.respP) + '</div>' +
+    '<div class="card">' + kv('Fecha', d ? DIAS[d.getDay()] + ' ' + d.toLocaleDateString('es-AR') : 'A confirmar') + kv('Ciudad', f.ciudad) + kv('Gira', g ? g.nombre || g.gid : '') + kv('Estado', f.estado) + kv('Formato', formatoTxt(f)) + kv('Responsable', f.respP) + '</div>' +
     (f.subido || subiendo ? '' : '<button class="btn peligro ancho" data-al="descartar" data-id="' + esc(f.id) + '">Descartar</button>');
 }
 
@@ -263,7 +282,8 @@ function botonesGira(g) {
 
 /* ---------- Toques ---------- */
 document.addEventListener('click', async ev => {
-  const t = ev.target.closest('[data-al],[data-al-modo],[data-al-sacar]'); if (!t || !S.datos) return;
+  const t = ev.target.closest('[data-al],[data-al-modo],[data-al-sacar],[data-al-de]'); if (!t || !S.datos) return;
+  if (t.dataset.alDe) { leerAlta(); S.alta.v.aDe = t.dataset.alDe; S.alta.v.aForm = ''; S.alta.rev++; render(); return; }
   if (t.dataset.alModo) { leerAlta(); S.alta.modo = t.dataset.alModo; S.alta.rev++; render(); return; }
   if (t.dataset.alSacar != null) {
     leerAlta(); const k = +t.dataset.alSacar, v = S.alta.v;
@@ -297,3 +317,10 @@ document.addEventListener('input', e => { if (S.alta && S.vista === 'alta' && e.
 
 // Atrás del celular desde la pantalla de alta: vuelve a donde estaba
 window.addEventListener('popstate', () => { if (S.vista === 'alta') { S.alta = null; S.vista = S.volverAlta || 'fechas'; render(); window.scrollTo(0, 0); } });
+
+/** "+ Añadir banda" desde el alta: abre la carga de la banda y al guardar vuelve acá con esa banda elegida. */
+document.addEventListener('change', ev => {
+  if (ev.target.id !== 'aBan' || ev.target.value !== '+' || !S.alta) return;
+  leerAlta(); S.alta.v.aBan = ''; S.bf = { nueva: true, artista: '', fijos: [], sacar: [], ms: [vacioBf()], desdeAlta: true }; S.vista = 'bandas'; render(); window.scrollTo(0, 0); $('#bf_art').focus();
+});
+function volverAlAlta(artista) { if (!S.alta) return; if (artista) S.alta.v.aBan = artista; S.alta.rev++; S.vista = 'alta'; render(); window.scrollTo(0, 0); }

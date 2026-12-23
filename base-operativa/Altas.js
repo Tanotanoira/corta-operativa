@@ -78,7 +78,9 @@ function propagarApp() {
 
 /** Formato: la columna solo acepta estos dos y, con otra cosa, Google corta el alta por la mitad (S29, 22/12). Lo demás va a Notas. */
 const FORMATOS = ['Show propio', 'Festival'];
-const formatoAlta_ = v => FORMATOS.find(x => x.toLowerCase() === txtAlta_(v, 60).toLowerCase()) || '';
+const formatoAlta_ = v => { const t = txtAlta_(v, 60).toLowerCase(); return t === 'festival propio' ? 'Festival' : FORMATOS.find(x => x.toLowerCase() === t) || ''; }; // festival propio = Festival + Tipo Producción
+/** Un festival donde la producción es de otro (los de Corta sí llevan flyer, ticketera, etc.). */
+const festivalAjeno_ = (formato, tipo) => /festival/i.test(formato || '') && ['Producción', 'Booking'].indexOf(tipo) < 0;
 const formatoNota_ = v => { const t = txtAlta_(v, 60); return t && !formatoAlta_(t) ? ' Formato: ' + t + '.' : ''; };
 
 /** Fecha suelta en Shows. op: {cid, artista, fecha, venue, ciudad, formato, estado, tipoShow} */
@@ -94,7 +96,7 @@ function crearFechaSuelta_(yo, op) {
   set('Ciudad', txtAlta_(op.ciudad, 60));
   set('Formato', formatoAlta_(op.formato));
   set('Estado', ALTA.estados.indexOf(op.estado) >= 0 ? op.estado : 'A confirmar');
-  set('Tipo', yo.esTano && ALTA.tipos.indexOf(op.tipoShow) >= 0 ? op.tipoShow : 'Producción'); // el Tipo lo decide Tano; si no, queda Producción
+  set('Tipo', ALTA.tipos.indexOf(op.tipoShow) >= 0 && (yo.esTano || op.tipoShow !== 'Booking') ? op.tipoShow : 'Producción'); // al cargarlo, cada una elige Corta o Management (Tano, 23/12); Booking, solo Tano
   set('Notas', 'Cargado desde la app por ' + yo.nombre + '.' + formatoNota_(op.formato));
   SpreadsheetApp.flush();
   let archivos = '';

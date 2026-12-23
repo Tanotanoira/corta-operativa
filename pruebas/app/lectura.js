@@ -62,7 +62,7 @@ const log = [], errs = []; const ok = (c, m) => log.push((c ? 'OK   ' : 'FALLA '
   ok(await p2.$('[data-lec="comparar"]') && !(await p2.$('[data-lec="usar"]')), 'el equipo ve la comparación en Más, sin interruptor');
   await p2.click('[data-lec="comparar"]'); await p2.waitForFunction(() => !S.lecCargando && /Iguales/.test(document.querySelector('#main').innerText));
   ok(pe.length === 1 && pe[0].comparar === true, 'compara con su propio link'); await p2.locator('[data-lec="comparar"]').scrollIntoViewIfNeeded(); await p2.screenshot({ path: (process.env.CAPTURAS || '/tmp') + '/' + DISP + '-lectura-equipo.png' });
-  await p2.goto('about:blank'); await p2.goto(URL + '/#k=bandabandabandabandabanda'); await p2.waitForFunction(() => S.datos && S.datos.yo.banda && !S.sync, null, { timeout: 20000 }); await p2.evaluate(() => { S.vista = 'mas'; render(); });
+  await p2.goto('about:blank'); await p2.goto(URL + '/#k=bandabandabandabandabanda'); await p2.click('[data-per="cambiar"]'); await p2.waitForFunction(() => typeof S !== 'undefined' && S.datos && S.datos.yo.banda && !S.sync, null, { timeout: 20000 }); await p2.evaluate(() => { S.vista = 'mas'; render(); });
   ok(!(await p2.$('[data-lec]')), 'la banda no la ve');
   await b.close(); ok(!errs.length, errs.length ? 'errores: ' + errs.join(' | ') : 'Sin errores de consola');
   console.log(log.join('\n')); process.exitCode = log.some(l => l.startsWith('FALLA')) ? 1 : 0;
