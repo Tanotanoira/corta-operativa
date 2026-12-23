@@ -42,12 +42,12 @@ const cap = n => (process.env.CAPTURAS || '/tmp') + '/' + DISP + '-' + n + '.png
 
   // Borrador: empezar una alta, recargar, seguir
   await p.evaluate(() => { history.pushState({}, ''); S.vista = 'fechas'; render(); });
-  await p.click('[data-al="abrir"]'); await p.fill('#aArt', 'Borrador Inventado'); await p.fill('#aC0', 'Mendoza');
+  await p.click('[data-al="abrir"]'); await p.click('[data-al-de="Producción"]'); await p.fill('#aArt', 'Borrador Inventado'); await p.fill('#aC0', 'Mendoza');
   await p.reload(); await p.waitForFunction(() => S.datos, null, { timeout: 20000 }); await quieto();
   await p.evaluate(() => { S.vista = 'fechas'; render(); }); await p.click('[data-al="abrir"]'); await p.waitForTimeout(200);
   ok(await p.inputValue('#aArt') === 'Borrador Inventado' && await p.inputValue('#aC0') === 'Mendoza', 'el borrador sobrevive a una recarga');
   await p.click('#toast .deshacer'); await p.waitForTimeout(200);
-  ok(await p.inputValue('#aArt') === '', '"Empezar de cero" lo borra');
+  ok(!(await p.$('#aArt')) && await p.inputValue('#aC0') === '', '"Empezar de cero" lo borra');
   await p.click('[data-al="cerrar"]'); await p.waitForTimeout(200);
 
   // tema desde Más

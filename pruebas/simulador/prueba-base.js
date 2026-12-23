@@ -462,6 +462,12 @@ if (tiene('formatoAlta_')) intento('formato que la Base no acepta (S29)', () => 
   const alta = (cid, formato) => r0(B.sync(B.links.ana, { tipo: 'fecha', accion: 'crear', cid: cid, artista: 'Banda Formato', fecha: '2027-03-14', venue: 'Club', ciudad: 'Tandil', formato: formato })), fila = id => B.tabla('Shows').find(x => x.ID === id) || {};
   const a = alta('nFORM1', 'Banda completa'), fa = fila(a.id); ok(a.estado === 'ok' && fa.Estado === 'A confirmar' && fa.Tipo === 'Producción' && fa.Formato === '' && /Formato: Banda completa/.test(fa.Notas) && fa['Staff y seguro'], 'un formato libre no corta el alta: queda completa, con archivos, y el texto va a Notas' + (a.msg ? ' → ' + a.msg : ''));
   const b = alta('nFORM2', 'festival'); ok(fila(b.id).Formato === 'Festival', 'reconoce "festival" en minúsculas');
+  const T = (k, cid, tipoShow, formato) => fila(r0(B.sync(k, { tipo: 'fecha', accion: 'crear', cid: cid, artista: 'Banda Tipo', fecha: '2027-03-15', venue: 'Club', tipoShow: tipoShow, formato: formato })).id);
+  const fp = T(B.links.ana, 'nT1', 'Producción', 'Festival propio'); ok(fp.Tipo === 'Producción' && fp.Formato === 'Festival' && !/Formato:/.test(fp.Notas), 'Festival propio = Festival + Tipo Producción, sin tocar la lista de Google');
+  const mg = T(B.links.ana, 'nT2', 'Management', 'Show propio'); ok(mg.Tipo === 'Management' && mg.Formato === 'Show propio', 'el equipo elige Management al cargar la fecha');
+  const fm = B.api(B.links.ana, { op: 'datos' }).datos.fechas.find(x => x.id === mg.ID); ok(fm && fm.cat === 'Banda Tipo' && !fm.conta && fm.pago === undefined, 'la ve, pero sin la plata');
+  ok(T(B.links.ana, 'nT3', 'Booking').Tipo === 'Producción' && T(B.links.tano, 'nT4', 'Booking').Tipo === 'Booking', 'Booking lo elige solo Tano');
+  ok(corre("!festivalAjeno_('Festival', 'Producción') && festivalAjeno_('Festival', 'Management')"), 'un festival de Corta lleva los pendientes de producción; uno ajeno no');
   const g = r0(B.sync(B.links.ana, { tipo: 'gira', accion: 'crear', cid: 'nFG', artista: 'Banda Formato', nombre: 'Gira F', fechas: [{ cid: 'nFG1', fecha: '2027-04-01', venue: 'Bar', ciudad: 'Azul', formato: 'Dúo' }] }));
   const h = r0(B.sync(B.links.ana, { tipo: 'fecha', accion: 'crear', gira: g.gid, cid: 'nFG2', ciudad: 'Tandil', formato: 'Acústico' })); ok(g.estado === 'ok' && h.estado === 'ok', 'tampoco corta las fechas de gira' + (h.msg ? ' → ' + h.msg : ''));
 });

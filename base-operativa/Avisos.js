@@ -106,7 +106,7 @@ function revisarAvisos_(ss) {
       const id = idFila_(d, i), gid = esGira ? giraFila_(d, i) : '';
       const f = d.vals[i][d.enc.indexOf('Fecha')];
       shows.push({ d: d, i: i, id: id || gid, esFilaGira: esGira && !id, gira: gid, fecha: f instanceof Date ? Utilities.formatDate(f, APP.tz, 'yyyy-MM-dd') : '',
-        artista: g('Artista'), venue: g('Evento / Venue'), estado: g('Estado'), formato: g('Formato'),
+        artista: g('Artista'), venue: g('Evento / Venue'), estado: g('Estado'), formato: g('Formato'), tipo: g('Tipo'),
         resp: ['Responsable', '2° responsable'].map(g).concat(terceroFila_(d, i)).filter(Boolean), asig: asignados_(d, i) });
     });
   });
@@ -171,7 +171,7 @@ function avisosPendientes_(ss, vivos, tano, desc, url) {
   vivos.filter(s => !s.esFilaGira && s.fecha).forEach(s => {
     const por = {};
     PEND.items.forEach(c => {
-      if (c.soloPropios && /festival/i.test(s.formato)) return;
+      if (c.soloPropios && festivalAjeno_(s.formato, s.tipo)) return;
       const reg = ((pend[s.id] || {})[c.i] || {}).d || {};
       let v;
       if (c.extra) { if (!c.siempre && !reg.resp && !reg.vence) return; v = reg.v || 'No'; }

@@ -14,7 +14,7 @@ const log = [], errs = []; const ok = (c, m) => log.push((c ? 'OK   ' : 'FALLA '
   ok(otro.length === 1 && otro[0] > 1, 'Seguros sigue juntando la gira ' + JSON.stringify(otro));
   // fecha suelta → gira existente
   await p.click('#nav button[data-v="fechas"]'); await p.click('[data-al="abrir"]');
-  await p.fill('#aArt', 'Los Ejemplos'); await p.fill('#aF0', '2027-01-09'); await p.fill('#aC0', 'Santa Fe'); await p.fill('#aV0', 'Sala Suelta');
+  await p.click('[data-al-de="Producción"]'); await p.fill('#aArt', 'Los Ejemplos'); await p.fill('#aF0', '2027-01-09'); await p.fill('#aC0', 'Santa Fe'); await p.fill('#aV0', 'Sala Suelta');
   await p.click('[data-al="guardar"]'); await quieto();
   const s1 = await p.evaluate(() => S.datos.fechas.find(f => f.venue === 'Sala Suelta').id);
   await p.click('.card[data-show="' + s1 + '"]'); await p.waitForTimeout(200); await p.click('[data-al="agiraAbrir"]'); await p.waitForTimeout(150);
@@ -23,7 +23,7 @@ const log = [], errs = []; const ok = (c, m) => log.push((c ? 'OK   ' : 'FALLA '
   ok(await p.evaluate(id => S.datos.fechas.find(f => f.id === id).gira === 'G1', s1), s1 + ' pasó a G1 con el mismo ID');
   // otra suelta → gira nueva desde el detalle
   await p.evaluate(() => { S.vista = 'fechas'; render(); }); await p.click('[data-al="abrir"]');
-  await p.fill('#aArt', 'Luna Ficticia'); await p.fill('#aF0', '2027-02-01'); await p.fill('#aC0', 'Neuquén'); await p.fill('#aV0', 'Casa Sur'); await p.click('[data-al="guardar"]'); await quieto();
+  await p.click('[data-al-de="Producción"]'); await p.fill('#aArt', 'Luna Ficticia'); await p.fill('#aF0', '2027-02-01'); await p.fill('#aC0', 'Neuquén'); await p.fill('#aV0', 'Casa Sur'); await p.click('[data-al="guardar"]'); await quieto();
   const s2 = await p.evaluate(() => S.datos.fechas.find(f => f.venue === 'Casa Sur').id);
   await p.click('.card[data-show="' + s2 + '"]'); await p.click('[data-al="agiraAbrir"]');
   const opts = await p.$$eval('#aGira option', xs => xs.map(x => x.textContent));
@@ -33,7 +33,7 @@ const log = [], errs = []; const ok = (c, m) => log.push((c ? 'OK   ' : 'FALLA '
   ok(/^Gira Patagonia G\d+$/.test(g2 || ''), s2 + ' arrancó la gira nueva: ' + g2);
   // sin señal: suelta → traer desde "Sumar fecha"
   await p.evaluate(() => { S.vista = 'fechas'; render(); }); await p.click('[data-al="abrir"]');
-  await p.fill('#aArt', 'Luna Ficticia'); await p.fill('#aF0', '2027-02-03'); await p.fill('#aC0', 'Bariloche'); await p.fill('#aV0', 'Refugio'); await p.click('[data-al="guardar"]'); await quieto();
+  await p.click('[data-al-de="Producción"]'); await p.fill('#aArt', 'Luna Ficticia'); await p.fill('#aF0', '2027-02-03'); await p.fill('#aC0', 'Bariloche'); await p.fill('#aV0', 'Refugio'); await p.click('[data-al="guardar"]'); await quieto();
   const s3 = await p.evaluate(() => S.datos.fechas.find(f => f.venue === 'Refugio').id), gid2 = g2.split(' ').pop();
   await c.setOffline(true); await p.evaluate(() => window.dispatchEvent(new Event('offline')));
   await p.click('[data-modo="gira"]'); await p.click('[data-al="sumar"][data-gid="' + gid2 + '"]'); await p.waitForTimeout(200);
@@ -44,7 +44,7 @@ const log = [], errs = []; const ok = (c, m) => log.push((c ? 'OK   ' : 'FALLA '
   ok(await p.evaluate(([id, g]) => S.datos.fechas.find(f => f.id === id).gira === g, [s3, gid2]), 'con señal: quedó en la gira');
   // gira nueva sin señal desde una fecha, y descartarla devuelve la fecha a suelta
   await p.click('[data-al="abrir"]'); await p.click('[data-al-modo="fecha"]').catch(() => {});
-  await p.fill('#aArt', 'Los Ejemplos'); await p.fill('#aC0', 'Tigre'); await p.fill('#aV0', 'Muelle'); await p.click('[data-al="guardar"]'); await quieto();
+  await p.click('[data-al-de="Producción"]'); await p.fill('#aArt', 'Los Ejemplos'); await p.fill('#aC0', 'Tigre'); await p.fill('#aV0', 'Muelle'); await p.click('[data-al="guardar"]'); await quieto();
   const s4 = await p.evaluate(() => S.datos.fechas.find(f => f.venue === 'Muelle').id);
   await c.setOffline(true); await p.evaluate(() => window.dispatchEvent(new Event('offline')));
   await p.evaluate(() => { S.modo = ''; render(); }); await p.click('.card[data-show="' + s4 + '"]'); await p.click('[data-al="agiraAbrir"]'); await p.selectOption('#aGira', ''); await p.fill('#aGNom', 'Gira Delta'); await p.click('[data-al="agiraOk"]'); await p.waitForTimeout(300);

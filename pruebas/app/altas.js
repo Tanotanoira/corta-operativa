@@ -16,11 +16,11 @@ const ok = (c, m) => log.push((c ? 'OK   ' : 'FALLA ') + m);
   await p.screenshot({ path: (process.env.CAPTURAS || '/tmp') + '/' + DISP + '-a1-form-fecha.png', fullPage: true });
   await p.click('[data-al="guardar"]'); await p.waitForTimeout(200);
   ok(await p.evaluate(() => S.vista === 'alta'), 'sin artista no guarda');
-  await p.fill('#aArt', 'Luna Ficticia'); await p.fill('#aF0', '2027-03-14'); await p.fill('#aC0', 'Tandil'); await p.fill('#aV0', 'Club Nuevo');
-  ok(await p.evaluate(() => [...document.querySelectorAll('#aForm option')].map(o => o.value).join() === ',Show propio,Festival'), 'Formato se elige de la lista que acepta la Base'); await p.selectOption('#aForm', 'Festival');
+  await p.click('[data-al-de="Producción"]'); await p.fill('#aArt', 'Luna Ficticia'); await p.fill('#aF0', '2027-03-14'); await p.fill('#aC0', 'Tandil'); await p.fill('#aV0', 'Club Nuevo');
+  ok(await p.evaluate(() => [...document.querySelectorAll('#aForm option')].map(o => o.value).join() === 'Show propio,Festival propio'), 'de Corta: Formato se elige entre Show propio y Festival propio'); await p.selectOption('#aForm', 'Festival propio');
   await p.click('[data-al="guardar"]'); await quieto();
   const nueva = await p.evaluate(() => S.datos.fechas.find(f => f.venue === 'Club Nuevo'));
-  ok(nueva && /^S\d+$/.test(nueva.id) && !nueva.nuevo, 'fecha suelta creada en la Base como ' + (nueva && nueva.id)); ok(nueva && nueva.formato === 'Festival', 'con su formato');
+  ok(nueva && /^S\d+$/.test(nueva.id) && !nueva.nuevo, 'fecha suelta creada en la Base como ' + (nueva && nueva.id)); ok(nueva && nueva.formato === 'Festival' && nueva.tipo === 'Producción' && await p.evaluate(id => formatoTxt(S.datos.fechas.find(f => f.id === id)), nueva.id) === 'Festival propio', 'con su formato: se ve Festival propio');
   // 2) gira con 2 fechas (y una de más que se saca)
   await p.click('[data-al="abrir"]'); await p.click('[data-al-modo="gira"]');
   await p.fill('#aArt', 'Los Ejemplos'); await p.fill('#aNom', 'Gira Costa');
@@ -49,7 +49,7 @@ const ok = (c, m) => log.push((c ? 'OK   ' : 'FALLA ') + m);
   ok(await p.evaluate(() => !S.datos.giras.G1 && !S.datos.fechas.some(f => f.gira === 'G1')), 'gira G1 eliminada con sus fechas');
   // 6) sin señal: se ve como sin subir y se puede descartar
   await c.setOffline(true); await p.evaluate(() => window.dispatchEvent(new Event('offline')));
-  await p.click('[data-al="abrir"]'); await p.fill('#aArt', 'Fiesta Inventada'); await p.fill('#aV0', 'Galpón Sin Señal');
+  await p.click('[data-al="abrir"]'); await p.click('[data-al-de="Producción"]'); await p.fill('#aArt', 'Fiesta Inventada'); await p.fill('#aV0', 'Galpón Sin Señal');
   await p.click('[data-al="guardar"]'); await p.waitForTimeout(500); await p.click('[data-modo=""]'); await p.waitForTimeout(200);
   const prov = await p.evaluate(() => S.datos.fechas.find(f => f.venue === 'Galpón Sin Señal'));
   ok(prov && prov.nuevo && (await p.textContent('#estado')).includes('Sin señal'), 'sin señal: queda provisoria (' + (prov && prov.id) + ') y el estado dice ' + await p.textContent('#estado'));
