@@ -103,7 +103,7 @@ function crear(op = {}) {
         getRichTextValues: () => recorrer('l', (r, k) => { const x = celda('v', r, k); if (x instanceof Date || typeof x === 'number' || typeof x === 'boolean') return null; return rich(mostrar(x), celda('l', r, k)); }),
         getRichTextValue: () => P.getRichTextValues()[0][0],
         setValues(xs) { cadaUno((r, k, i, j) => { poner('v', r, k, xs[i][j]); poner('f', r, k, ''); poner('l', r, k, null); }); return P; },
-        setValue(x) { cadaUno((r, k) => { poner('v', r, k, x); poner('f', r, k, ''); poner('l', r, k, null); }); return P; },
+        setValue(x) { cadaUno((r, k) => { const dv = celda('dv', r, k); if (dv && dv.lista && dv.estricta && x !== '' && x != null && dv.lista.indexOf(String(x)) < 0) throw new Error('Los datos que ingresaste en la celda R' + r + 'C' + k + ' infringen las reglas de validación de datos establecidas.'); poner('v', r, k, x); poner('f', r, k, ''); poner('l', r, k, null); }); return P; },
         setFormula(f) { cadaUno((r, k) => { poner('f', r, k, f); poner('v', r, k, ''); }); return P; },
         setFormulas(fs) { cadaUno((r, k, i, j) => { poner('f', r, k, fs[i][j]); poner('v', r, k, ''); }); return P; },
         setFormulaR1C1(f) { return rg.setFormula(f); },
@@ -219,7 +219,7 @@ function crear(op = {}) {
       openById: id => planillas[id] || (() => { throw new Error('No existe la planilla ' + id); })(),
       openByUrl: u => contexto.SpreadsheetApp.openById((/\/d\/([^/]+)/.exec(u) || [])[1]), getActive: () => contexto._activa, getActiveSpreadsheet: () => contexto._activa,
       create: n => planilla(n), flush() {}, newRichTextValue: constructorRich, getUi: () => ui,
-      newDataValidation: () => { const o = tolerante('DVBuilder', { build: () => ({ dv: true }) }); return o; },
+      newDataValidation: () => { const d = { dv: true, estricta: true }; const o = tolerante('DVBuilder', { requireValueInList: l => { d.lista = l.map(String); return o; }, setAllowInvalid: x => { d.estricta = !x; return o; }, build: () => d }); return o; },
       CopyPasteType: { PASTE_DATA_VALIDATION: 'PASTE_DATA_VALIDATION', PASTE_VALUES: 'PASTE_VALUES', PASTE_FORMAT: 'PASTE_FORMAT', PASTE_NORMAL: 'PASTE_NORMAL' },
       BorderStyle: {}, WrapStrategy: {}, ProtectionType: {}, DataValidationCriteria: {}, Dimension: {}, GroupControlTogglePosition: {}
     }),

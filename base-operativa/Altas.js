@@ -76,6 +76,11 @@ function propagarApp() {
 
 /* ---------- Altas ---------- */
 
+/** Formato: la columna solo acepta estos dos y, con otra cosa, Google corta el alta por la mitad (S29, 22/12). Lo demás va a Notas. */
+const FORMATOS = ['Show propio', 'Festival'];
+const formatoAlta_ = v => FORMATOS.find(x => x.toLowerCase() === txtAlta_(v, 60).toLowerCase()) || '';
+const formatoNota_ = v => { const t = txtAlta_(v, 60); return t && !formatoAlta_(t) ? ' Formato: ' + t + '.' : ''; };
+
 /** Fecha suelta en Shows. op: {cid, artista, fecha, venue, ciudad, formato, estado, tipoShow} */
 function crearFechaSuelta_(yo, op) {
   const artista = txtAlta_(op.artista); if (!artista) return { estado: 'error', msg: 'Falta el artista' };
@@ -87,10 +92,10 @@ function crearFechaSuelta_(yo, op) {
   set('Fecha', fechaAlta_(op.fecha));
   set('Evento / Venue', txtAlta_(op.venue));
   set('Ciudad', txtAlta_(op.ciudad, 60));
-  set('Formato', txtAlta_(op.formato, 60));
+  set('Formato', formatoAlta_(op.formato));
   set('Estado', ALTA.estados.indexOf(op.estado) >= 0 ? op.estado : 'A confirmar');
   set('Tipo', yo.esTano && ALTA.tipos.indexOf(op.tipoShow) >= 0 ? op.tipoShow : 'Producción'); // el Tipo lo decide Tano; si no, queda Producción
-  set('Notas', 'Cargado desde la app por ' + yo.nombre + '.');
+  set('Notas', 'Cargado desde la app por ' + yo.nombre + '.' + formatoNota_(op.formato));
   SpreadsheetApp.flush();
   let archivos = '';
   try { const r = crearArchivosFila_(sh, s.fila, !!yo.esTano); archivos = r.hechos.join(', '); } catch (e) { console.error('archivos ' + s.id + ': ' + e); }
@@ -109,7 +114,7 @@ function crearFechaGira_(yo, op) {
   const enc = encab_(sh), disp = sh.getRange(b.header, 1, 1, enc.length).getDisplayValues();
   if (!yo.esTano && asignados_({ enc: enc, disp: disp }, 0).indexOf(yo.nombre.toLowerCase()) < 0) return { estado: 'error', msg: 'No tenés asignada la gira ' + gid };
   const id = agregarShowGira_(sh, gid, yo, {
-    'Fecha': fechaAlta_(op.fecha), 'Evento / Venue': txtAlta_(op.venue), 'Ciudad': txtAlta_(op.ciudad, 60), 'Formato': txtAlta_(op.formato, 60),
+    'Fecha': fechaAlta_(op.fecha), 'Evento / Venue': txtAlta_(op.venue), 'Ciudad': txtAlta_(op.ciudad, 60), 'Formato': formatoAlta_(op.formato), 'Notas': 'Cargado por ' + yo.nombre + '.' + formatoNota_(op.formato),
     'Estado': ALTA.estados.indexOf(op.estado) >= 0 ? op.estado : 'A confirmar'
   });
   if (!id) return { estado: 'error', msg: 'No pude sumar la fecha a ' + gid };
@@ -127,7 +132,7 @@ function crearGira_(yo, op) {
   if (!fs.length) return { estado: 'error', msg: 'Una gira necesita al menos una fecha' };
   const ya = idDeCid_(op.cid); if (ya) return { estado: 'ok', gid: ya, resumen: 'Gira nueva ' + ya + ' (ya estaba cargada)' };
   const ss = base_(), sh = ss.getSheetByName(GIRA.hoja); if (!sh) return { estado: 'error', msg: 'No encuentro la pestaña Giras' };
-  const dato = x => ({ 'Fecha': fechaAlta_(x.fecha), 'Evento / Venue': txtAlta_(x.venue), 'Ciudad': txtAlta_(x.ciudad, 60), 'Formato': txtAlta_(x.formato, 60) });
+  const dato = x => ({ 'Fecha': fechaAlta_(x.fecha), 'Evento / Venue': txtAlta_(x.venue), 'Ciudad': txtAlta_(x.ciudad, 60), 'Formato': formatoAlta_(x.formato), 'Notas': 'Cargado por ' + yo.nombre + '.' + formatoNota_(x.formato) });
   const gid = nuevaGira_(sh, yo, { 'Artista': artista, 'Evento / Venue': nombre || 'Gira', 'Notas': 'Gira cargada desde la app por ' + yo.nombre + '.' }, dato(fs[0]));
   guardarCid_(op.cid, gid);
   const b0 = bloquesSh_(sh)[gid], ids = b0 ? b0.shows.map(f => sh.getRange(f, encab_(sh).indexOf('ID') + 1).getDisplayValue().trim()) : [];
